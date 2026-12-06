@@ -15,6 +15,7 @@ export default defineConfig({
       "tests/components/safe-markdown.test.tsx",
       "tests/components/phase7-components.test.tsx",
       "tests/components/diff-viewer.test.tsx",
+      "tests/components/pr-status-card.test.tsx",
     ],
   },
   resolve: {

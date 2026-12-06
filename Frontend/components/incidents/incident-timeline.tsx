@@ -6,8 +6,11 @@ import {
   CheckCircle2,
   Clock,
   Code2,
+  GitMerge,
+  GitPullRequest,
   MessageSquare,
   Rocket,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { RelativeTime } from "@/components/feedback/relative-time";
@@ -81,6 +84,32 @@ function renderEventMeta(ev: IncidentEventRead) {
           ? `Code suggestion rejected by ${ev.actor_name}`
           : "Code suggestion rejected",
       };
+    case "pr_approved":
+      return {
+        icon: GitPullRequest,
+        color: "border-accent/40 bg-accent/10 text-accent",
+        title: ev.actor_name
+          ? `Draft PR approved by ${ev.actor_name}`
+          : "Draft PR approved",
+      };
+    case "pr_created":
+      return {
+        icon: GitPullRequest,
+        color: "border-status-up/40 bg-status-up/10 text-status-up",
+        title: "Draft pull request opened",
+      };
+    case "pr_merged":
+      return {
+        icon: GitMerge,
+        color: "border-status-up/40 bg-status-up/10 text-status-up",
+        title: "Pull request merged in GitHub",
+      };
+    case "pr_verified":
+      return {
+        icon: ShieldCheck,
+        color: "border-status-up/40 bg-status-up/10 text-status-up",
+        title: "Post-fix health verification evaluated",
+      };
     default:
       return {
         icon: Clock,
@@ -113,6 +142,15 @@ function formatEventDetails(ev: IncidentEventRead): string | null {
   }
   if (typeof data.validation_error === "string" && data.validation_error) {
     parts.push(data.validation_error);
+  }
+  if (typeof data.github_pr_number === "number") {
+    parts.push(`PR #${data.github_pr_number}`);
+  }
+  if (typeof data.branch_name === "string" && data.branch_name) {
+    parts.push(data.branch_name);
+  }
+  if (typeof data.verification_status === "string" && data.verification_status) {
+    parts.push(`status: ${data.verification_status.replace(/_/g, " ")}`);
   }
   return parts.length > 0 ? parts.join(" • ") : null;
 }

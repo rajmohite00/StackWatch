@@ -615,6 +615,8 @@ def process_suggestions_webhook_event(
                 if action == "closed":
                     if pr_obj.get("merged") is True:
                         proposal.status = PullRequestStatus.MERGED
+                        if proposal.verification_status == VerificationStatus.NOT_STARTED:
+                            proposal.verification_status = VerificationStatus.PENDING
                         proposal.merge_commit_sha = (
                             str(pr_obj["merge_commit_sha"])[:40]
                             if pr_obj.get("merge_commit_sha")
@@ -647,10 +649,10 @@ def process_suggestions_webhook_event(
                         }
                 elif action == "reopened":
                     proposal.status = PullRequestStatus.OPEN
-                    proposal.verification_status = VerificationStatus.PENDING
+                    proposal.verification_status = VerificationStatus.NOT_STARTED
 
     elif event in ("check_suite", "check_run", "status"):
-        head_sha: str | None = None
+        head_sha = None
         check_name = event
         check_state = "pending"
 

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, GitPullRequest, Loader2, ShieldAlert, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { DiffViewer } from "@/components/code/diff-viewer";
+import { PullRequestStatusCard } from "@/components/code/pr-status-card";
 import { ErrorState } from "@/components/feedback/error-state";
 import { RelativeTime } from "@/components/feedback/relative-time";
+import { TypedConfirmDialog } from "@/components/feedback/typed-confirm-dialog";
 import { SafeMarkdown } from "@/components/incidents/safe-markdown";
 import { ConfidenceBadge } from "@/components/status/confidence-badge";
 import { Badge } from "@/components/ui/badge";
@@ -28,9 +30,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { useActiveOrg } from "@/hooks/use-active-org";
 import { ApiError } from "@/lib/api/errors";
 import {
+  approveCodeSuggestionPr,
   rejectCodeSuggestion,
   suggestionDetailQueryOptions,
   suggestionKeys,
+  suggestionPrQueryOptions,
 } from "@/lib/api/queries/suggestions";
 import { can } from "@/lib/permissions";
 
@@ -52,9 +56,46 @@ export default function CodeSuggestionDetailPage() {
   const { org } = useActiveOrg();
 
   const suggestionQuery = useQuery(suggestionDetailQueryOptions(params.suggestionId));
+  const prQuery = useQuery(
+    suggestionPrQueryOptions(params.suggestionId, Boolean(suggestionQuery.data))
+  );
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
+  const [prConfirmOpen, setPrConfirmOpen] = useState(false);
+
+  const approvePrMutation = useMutation({
+    mutationFn: async () => {
+      const s = suggestionQuery.data;
+      if (!s || !s.diff_sha256) {
+        throw new Error("Code suggestion diff is not ready yet.");
+      }
+      return approveCodeSuggestionPr(s.id, {
+        diff_sha256: s.diff_sha256,
+        confirm_repository_full_name: s.repository.full_name,
+        draft: true,
+      });
+    },
+    onSuccess: async () => {
+      const s = suggestionQuery.data;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: suggestionKeys.pr(params.suggestionId) }),
+        queryClient.invalidateQueries({ queryKey: suggestionKeys.detail(params.suggestionId) }),
+        ...(s
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: suggestionKeys.incidentList(s.incident_id),
+              }),
+            ]
+          : []),
+      ]);
+      setPrConfirmOpen(false);
+      toast.success("Draft pull request queued for creation.");
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : "Failed to approve draft pull request.");
+    },
+  });
 
   if (suggestionQuery.isLoading) {
     return <Skeleton className="h-80 w-full" />;
@@ -69,8 +110,14 @@ export default function CodeSuggestionDetailPage() {
   }
 
   const suggestion = suggestionQuery.data;
+  const prProposal = prQuery.data ?? null;
   const canReject = can(org?.role, "generate_suggestions");
   const canApprovePr = can(org?.role, "approve_pr");
+  const canClickApprovePr =
+    canApprovePr &&
+    suggestion.status === "ready" &&
+    Boolean(suggestion.diff_sha256) &&
+    (!prProposal || prProposal.status === "failed");
 
   async function handleConfirmReject(e: React.FormEvent) {
     e.preventDefault();
@@ -163,15 +210,20 @@ export default function CodeSuggestionDetailPage() {
             <Button
               type="button"
               size="sm"
-              disabled
+              disabled={!canClickApprovePr || approvePrMutation.isPending}
+              onClick={() => setPrConfirmOpen(true)}
               title={
-                canApprovePr
-                  ? "Draft pull request creation arrives in Phase 9."
-                  : "Only organization admins or owners can approve pull requests."
+                !canApprovePr
+                  ? "Only organization admins or owners can approve pull requests."
+                  : suggestion.status !== "ready"
+                    ? "Pull requests can only be created from a ready suggestion."
+                    : prProposal && prProposal.status !== "failed"
+                      ? `Pull request is already ${prProposal.status}.`
+                      : "Approve and open a draft pull request in GitHub."
               }
             >
               <GitPullRequest className="h-4 w-4" />
-              <span>Create draft Pull Request</span>
+              <span>{prProposal && prProposal.status !== "failed" ? "PR Requested" : "Create draft Pull Request"}</span>
             </Button>
           </div>
         </CardHeader>
@@ -222,6 +274,21 @@ export default function CodeSuggestionDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {prProposal && <PullRequestStatusCard proposal={prProposal} />}
+
+      <TypedConfirmDialog
+        open={prConfirmOpen}
+        onOpenChange={setPrConfirmOpen}
+        title="Approve and create draft pull request"
+        description={`This creates branch stackwatch/suggestion-${suggestion.id.slice(0, 8)} and opens a DRAFT pull request in ${suggestion.repository.full_name}. StackWatch will never merge or deploy automatically.`}
+        expectedText={suggestion.repository.full_name}
+        confirmLabel="Create draft Pull Request"
+        loading={approvePrMutation.isPending}
+        onConfirm={async () => {
+          await approvePrMutation.mutateAsync();
+        }}
+      />
 
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
         <DialogContent>

@@ -1084,6 +1084,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/code-suggestions/{suggestion_id}/pull-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Code Suggestion Pull Request
+         * @description Fetch the pull request proposal and verification state for a code suggestion.
+         */
+        get: operations["get_code_suggestion_pull_request_api_v1_code_suggestions__suggestion_id__pull_request_get"];
+        put?: never;
+        /**
+         * Approve And Create Pull Request
+         * @description Approve a ready code suggestion and enqueue draft PR creation (admin+ only).
+         */
+        post: operations["approve_and_create_pull_request_api_v1_code_suggestions__suggestion_id__pull_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}/notification-channels": {
         parameters: {
             query?: never;
@@ -3177,6 +3201,12 @@ export interface components {
             new_password: string;
         };
         /**
+         * PrChecksStatus
+         * @description Aggregated GitHub CI check status on a PR head SHA.
+         * @enum {string}
+         */
+        PrChecksStatus: "none" | "pending" | "success" | "failure";
+        /**
          * ProjectCreate
          * @description Payload to create a project.
          */
@@ -3334,6 +3364,84 @@ export interface components {
             /** D30 */
             d30?: number | null;
         };
+        /**
+         * PullRequestCreateRequest
+         * @description Payload for POST /code-suggestions/{suggestion_id}/pull-request.
+         */
+        PullRequestCreateRequest: {
+            /** Diff Sha256 */
+            diff_sha256: string;
+            /** Confirm Repository Full Name */
+            confirm_repository_full_name: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * Draft
+             * @default true
+             */
+            draft: boolean;
+        };
+        /**
+         * PullRequestProposalRead
+         * @description Public representation of a PullRequestProposal and its verification state.
+         */
+        PullRequestProposalRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Code Suggestion Id
+             * Format: uuid
+             */
+            code_suggestion_id: string;
+            status: components["schemas"]["PullRequestStatus"];
+            /** Branch Name */
+            branch_name: string;
+            /** Github Pr Number */
+            github_pr_number?: number | null;
+            /** Github Pr Url */
+            github_pr_url?: string | null;
+            /** Head Sha */
+            head_sha?: string | null;
+            /** Approved By User Id */
+            approved_by_user_id?: string | null;
+            /** Approved By Name */
+            approved_by_name?: string | null;
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /** Approved Diff Sha256 */
+            approved_diff_sha256: string;
+            checks_status: components["schemas"]["PrChecksStatus"];
+            /** Merge Commit Sha */
+            merge_commit_sha?: string | null;
+            verification_status: components["schemas"]["VerificationStatus"];
+            /** Verification Deployment Id */
+            verification_deployment_id?: string | null;
+            /** Verification Window Ends At */
+            verification_window_ends_at?: string | null;
+            /** Verification Details */
+            verification_details?: {
+                [key: string]: unknown;
+            };
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * PullRequestStatus
+         * @description Lifecycle states for an approval-based PullRequestProposal.
+         * @enum {string}
+         */
+        PullRequestStatus: "creating" | "open" | "merged" | "closed" | "failed";
         /**
          * QueuedSyncRead
          * @description Response confirming an installation sync job was enqueued.
@@ -3552,6 +3660,10 @@ export interface components {
         SingleResponse_ProjectSummaryRead_: {
             data: components["schemas"]["ProjectSummaryRead"];
         };
+        /** SingleResponse[PullRequestProposalRead] */
+        SingleResponse_PullRequestProposalRead_: {
+            data: components["schemas"]["PullRequestProposalRead"];
+        };
         /** SingleResponse[QueuedSyncRead] */
         SingleResponse_QueuedSyncRead_: {
             data: components["schemas"]["QueuedSyncRead"];
@@ -3559,6 +3671,10 @@ export interface components {
         /** SingleResponse[TestNotificationResponse] */
         SingleResponse_TestNotificationResponse_: {
             data: components["schemas"]["TestNotificationResponse"];
+        };
+        /** SingleResponse[Union[PullRequestProposalRead, NoneType]] */
+        SingleResponse_Union_PullRequestProposalRead__NoneType__: {
+            data: components["schemas"]["PullRequestProposalRead"] | null;
         };
         /** SingleResponse[Union[SslCheckRead, NoneType]] */
         SingleResponse_Union_SslCheckRead__NoneType__: {
@@ -3798,6 +3914,12 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * VerificationStatus
+         * @description Post-merge live monitoring verification status.
+         * @enum {string}
+         */
+        VerificationStatus: "not_started" | "pending" | "verified" | "not_verified" | "inconclusive";
         /**
          * VerifyEmailRequest
          * @description Token payload for email verification.
@@ -5859,6 +5981,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_CodeSuggestionRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_code_suggestion_pull_request_api_v1_code_suggestions__suggestion_id__pull_request_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_Union_PullRequestProposalRead__NoneType__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_and_create_pull_request_api_v1_code_suggestions__suggestion_id__pull_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PullRequestCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_PullRequestProposalRead_"];
                 };
             };
             /** @description Validation Error */

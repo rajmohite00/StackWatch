@@ -41,6 +41,11 @@ const EVENT_OPTIONS: { value: string; label: string; description: string }[] = [
     label: "AI analysis completed",
     description: "Notify when an incident root cause analysis finishes.",
   },
+  {
+    value: "pull_request.created",
+    label: "Draft PR created",
+    description: "Notify when a StackWatch-approved draft pull request is opened.",
+  },
 ];
 
 const DISCORD_WEBHOOK_REGEX =

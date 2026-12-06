@@ -3129,6 +3129,102 @@
         }
       }
     },
+    "/api/v1/code-suggestions/{suggestion_id}/pull-request": {
+      "post": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "Approve And Create Pull Request",
+        "description": "Approve a ready code suggestion and enqueue draft PR creation (admin+ only).",
+        "operationId": "approve_and_create_pull_request_api_v1_code_suggestions__suggestion_id__pull_request_post",
+        "parameters": [
+          {
+            "name": "suggestion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Suggestion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PullRequestCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_PullRequestProposalRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "Get Code Suggestion Pull Request",
+        "description": "Fetch the pull request proposal and verification state for a code suggestion.",
+        "operationId": "get_code_suggestion_pull_request_api_v1_code_suggestions__suggestion_id__pull_request_get",
+        "parameters": [
+          {
+            "name": "suggestion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Suggestion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_Union_PullRequestProposalRead__NoneType__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{org_id}/notification-channels": {
       "get": {
         "tags": [
@@ -8694,6 +8790,17 @@
         "title": "PasswordChangeRequest",
         "description": "Payload to change the current user's password."
       },
+      "PrChecksStatus": {
+        "type": "string",
+        "enum": [
+          "none",
+          "pending",
+          "success",
+          "failure"
+        ],
+        "title": "PrChecksStatus",
+        "description": "Aggregated GitHub CI check status on a PR head SHA."
+      },
       "ProjectCreate": {
         "properties": {
           "name": {
@@ -9144,6 +9251,220 @@
         "type": "object",
         "title": "ProjectUptimeRead",
         "description": "Project uptime percentages over standard windows."
+      },
+      "PullRequestCreateRequest": {
+        "properties": {
+          "diff_sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Diff Sha256"
+          },
+          "confirm_repository_full_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Confirm Repository Full Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "draft": {
+            "type": "boolean",
+            "title": "Draft",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "diff_sha256",
+          "confirm_repository_full_name"
+        ],
+        "title": "PullRequestCreateRequest",
+        "description": "Payload for POST /code-suggestions/{suggestion_id}/pull-request."
+      },
+      "PullRequestProposalRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code_suggestion_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Code Suggestion Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PullRequestStatus"
+          },
+          "branch_name": {
+            "type": "string",
+            "title": "Branch Name"
+          },
+          "github_pr_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Pr Number"
+          },
+          "github_pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Pr Url"
+          },
+          "head_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Sha"
+          },
+          "approved_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By User Id"
+          },
+          "approved_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Name"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approved At"
+          },
+          "approved_diff_sha256": {
+            "type": "string",
+            "title": "Approved Diff Sha256"
+          },
+          "checks_status": {
+            "$ref": "#/components/schemas/PrChecksStatus"
+          },
+          "merge_commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Commit Sha"
+          },
+          "verification_status": {
+            "$ref": "#/components/schemas/VerificationStatus"
+          },
+          "verification_deployment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Deployment Id"
+          },
+          "verification_window_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Window Ends At"
+          },
+          "verification_details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Verification Details"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code_suggestion_id",
+          "status",
+          "branch_name",
+          "approved_at",
+          "approved_diff_sha256",
+          "checks_status",
+          "verification_status",
+          "created_at"
+        ],
+        "title": "PullRequestProposalRead",
+        "description": "Public representation of a PullRequestProposal and its verification state."
+      },
+      "PullRequestStatus": {
+        "type": "string",
+        "enum": [
+          "creating",
+          "open",
+          "merged",
+          "closed",
+          "failed"
+        ],
+        "title": "PullRequestStatus",
+        "description": "Lifecycle states for an approval-based PullRequestProposal."
       },
       "QueuedSyncRead": {
         "properties": {
@@ -9694,6 +10015,18 @@
         ],
         "title": "SingleResponse[ProjectSummaryRead]"
       },
+      "SingleResponse_PullRequestProposalRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PullRequestProposalRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[PullRequestProposalRead]"
+      },
       "SingleResponse_QueuedSyncRead_": {
         "properties": {
           "data": {
@@ -9717,6 +10050,25 @@
           "data"
         ],
         "title": "SingleResponse[TestNotificationResponse]"
+      },
+      "SingleResponse_Union_PullRequestProposalRead__NoneType__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PullRequestProposalRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[Union[PullRequestProposalRead, NoneType]]"
       },
       "SingleResponse_Union_SslCheckRead__NoneType__": {
         "properties": {
@@ -10334,6 +10686,18 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerificationStatus": {
+        "type": "string",
+        "enum": [
+          "not_started",
+          "pending",
+          "verified",
+          "not_verified",
+          "inconclusive"
+        ],
+        "title": "VerificationStatus",
+        "description": "Post-merge live monitoring verification status."
       },
       "VerifyEmailRequest": {
         "properties": {

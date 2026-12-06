@@ -9,10 +9,16 @@ export type DiffHunk = components["schemas"]["DiffHunk"];
 export type DiffLine = components["schemas"]["DiffLine"];
 export type SuggestionStatus = components["schemas"]["SuggestionStatus"];
 export type RiskLevel = components["schemas"]["RiskLevel"];
+export type PullRequestProposalRead = components["schemas"]["PullRequestProposalRead"];
+export type PullRequestCreateRequest = components["schemas"]["PullRequestCreateRequest"];
+export type PullRequestStatus = components["schemas"]["PullRequestStatus"];
+export type PrChecksStatus = components["schemas"]["PrChecksStatus"];
+export type VerificationStatus = components["schemas"]["VerificationStatus"];
 
 export const suggestionKeys = {
   incidentList: (incidentId: string) => ["incident", incidentId, "code-suggestions"] as const,
   detail: (suggestionId: string) => ["code-suggestion", suggestionId] as const,
+  pr: (suggestionId: string) => ["code-suggestion", suggestionId, "pull-request"] as const,
 };
 
 export const incidentSuggestionsQueryOptions = (incidentId: string) =>
@@ -61,6 +67,39 @@ export async function rejectCodeSuggestion(
     {
       method: "POST",
       body: { reason: reason ?? null },
+    }
+  );
+  return res.data;
+}
+
+export const suggestionPrQueryOptions = (suggestionId: string, enabled = true) =>
+  queryOptions({
+    queryKey: suggestionKeys.pr(suggestionId),
+    enabled,
+    queryFn: () =>
+      apiFetch<{ data: PullRequestProposalRead | null }>(
+        `/code-suggestions/${suggestionId}/pull-request`
+      ).then((r) => r.data),
+    refetchInterval: (query) => {
+      const pr = query.state.data;
+      if (!pr) return false;
+      if (pr.status === "creating") return 3_000;
+      if (pr.status === "open" || (pr.status === "merged" && pr.verification_status === "pending")) {
+        return 15_000;
+      }
+      return false;
+    },
+  });
+
+export async function approveCodeSuggestionPr(
+  suggestionId: string,
+  payload: PullRequestCreateRequest
+): Promise<PullRequestProposalRead> {
+  const res = await apiFetch<{ data: PullRequestProposalRead }>(
+    `/code-suggestions/${suggestionId}/pull-request`,
+    {
+      method: "POST",
+      body: payload,
     }
   );
   return res.data;
