@@ -2,4 +2,6 @@
 
 from __future__ import annotations
 
+from app.modules.auth import tasks as auth_tasks  # noqa: F401
+from app.modules.organizations import tasks as org_tasks  # noqa: F401
 from app.workers import maintenance  # noqa: F401

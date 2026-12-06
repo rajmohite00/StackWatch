@@ -1,0 +1,129 @@
+"""Plain test factory helpers for persisted StackWatch models."""
+
+from __future__ import annotations
+
+import secrets
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.core.security import generate_token, hash_password, hash_token
+from app.core.time import utcnow
+from app.modules.auth.enums import EmailTokenPurpose
+from app.modules.auth.models import EmailToken, UserSession
+from app.modules.organizations.enums import MembershipRole
+from app.modules.organizations.models import Invitation, Membership, Organization
+from app.modules.users.models import User
+
+
+def make_user(
+    db: Session,
+    *,
+    email: str | None = None,
+    password: str = "StrongPassphrase#2026",
+    full_name: str = "Test User",
+    verified: bool = True,
+) -> User:
+    suffix = secrets.token_hex(4)
+    user = User(
+        email=(email or f"user-{suffix}@example.com").lower(),
+        password_hash=hash_password(password),
+        full_name=full_name,
+        email_verified_at=utcnow() if verified else None,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def make_org(
+    db: Session,
+    *,
+    owner: User,
+    name: str = "Acme Corp",
+    slug: str | None = None,
+    is_personal: bool = False,
+    limits: dict[str, Any] | None = None,
+) -> Organization:
+    org = Organization(
+        name=name,
+        slug=slug or f"org-{secrets.token_hex(4)}",
+        is_personal=is_personal,
+        limits=limits or {},
+        created_by_user_id=owner.id,
+    )
+    db.add(org)
+    db.flush()
+    db.add(Membership(organization_id=org.id, user_id=owner.id, role=MembershipRole.OWNER))
+    db.flush()
+    return org
+
+
+def make_membership(
+    db: Session,
+    *,
+    org: Organization,
+    user: User,
+    role: MembershipRole = MembershipRole.MEMBER,
+) -> Membership:
+    membership = Membership(organization_id=org.id, user_id=user.id, role=role)
+    db.add(membership)
+    db.flush()
+    return membership
+
+
+def make_invitation(
+    db: Session,
+    *,
+    org: Organization,
+    email: str,
+    role: MembershipRole = MembershipRole.MEMBER,
+    invited_by: User | None = None,
+) -> tuple[Invitation, str]:
+    raw_token = generate_token(32)
+    inv = Invitation(
+        organization_id=org.id,
+        email=email.lower(),
+        role=role,
+        token_hash=hash_token(raw_token),
+        invited_by_user_id=invited_by.id if invited_by else None,
+        expires_at=utcnow() + timedelta(days=7),
+    )
+    db.add(inv)
+    db.flush()
+    return inv, raw_token
+
+
+def make_session(db: Session, *, user: User) -> tuple[UserSession, str]:
+    now = utcnow()
+    raw_token = generate_token(32)
+    sess = UserSession(
+        user_id=user.id,
+        token_hash=hash_token(raw_token),
+        created_at=now,
+        last_seen_at=now,
+        expires_at=now + timedelta(days=30),
+    )
+    db.add(sess)
+    db.flush()
+    return sess, raw_token
+
+
+def make_email_token(
+    db: Session,
+    *,
+    user: User,
+    purpose: EmailTokenPurpose,
+    ttl_minutes: int = 30,
+) -> tuple[EmailToken, str]:
+    raw_token = generate_token(32)
+    tok = EmailToken(
+        user_id=user.id,
+        purpose=purpose,
+        token_hash=hash_token(raw_token),
+        expires_at=utcnow() + timedelta(minutes=ttl_minutes),
+    )
+    db.add(tok)
+    db.flush()
+    return tok, raw_token

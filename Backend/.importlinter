@@ -9,6 +9,14 @@ source_modules =
 forbidden_modules =
     app.modules
     app.workers
+ignore_imports =
+    app.core.deps -> app.modules.audit.schemas
+    app.core.deps -> app.modules.auth.models
+    app.core.deps -> app.modules.auth.service
+    app.core.deps -> app.modules.organizations.enums
+    app.core.deps -> app.modules.organizations.models
+    app.core.deps -> app.modules.organizations.queries
+    app.core.deps -> app.modules.users.models
 
 [importlinter:contract:module_layers]
 name = Modular monolith dependency directions
@@ -25,8 +33,13 @@ layers =
     app.modules.reports
     app.modules.github
     app.modules.projects
-    app.modules.organizations
     app.modules.auth
+    app.modules.organizations
     app.modules.users
     app.modules.audit
     app.modules.meta
+ignore_imports =
+    app.modules.meta.router -> app.core.deps
+    app.modules.users.router -> app.core.deps
+    app.modules.organizations.router -> app.core.deps
+    app.modules.auth.router -> app.core.deps

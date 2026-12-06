@@ -1,0 +1,127 @@
+"""Tenant isolation suite: verifies every org/resource route returns 404 to foreign users."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.main import create_app
+from tests.factories import make_invitation, make_org, make_session, make_user
+
+# Every route accepting org/member/invitation path params must be registered here.
+COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
+    ("GET", "/api/v1/organizations/{org_id}"),
+    ("PATCH", "/api/v1/organizations/{org_id}"),
+    ("DELETE", "/api/v1/organizations/{org_id}"),
+    ("GET", "/api/v1/organizations/{org_id}/members"),
+    ("PATCH", "/api/v1/organizations/{org_id}/members/{membership_id}"),
+    ("DELETE", "/api/v1/organizations/{org_id}/members/{membership_id}"),
+    ("POST", "/api/v1/organizations/{org_id}/transfer-ownership"),
+    ("GET", "/api/v1/organizations/{org_id}/invitations"),
+    ("POST", "/api/v1/organizations/{org_id}/invitations"),
+    ("DELETE", "/api/v1/invitations/{invitation_id}"),
+}
+
+
+def test_all_tenant_routes_are_covered_by_isolation_suite() -> None:
+    app = create_app(
+        Settings(
+            app_env="development",
+            secret_key="isolation-check-secret",
+            llm_provider="fake",
+        )
+    )
+    tenant_routes: set[tuple[str, str]] = set()
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        if any(
+            param in route.path
+            for param in ("{org_id}", "{membership_id}", "{invitation_id}", "{project_id}")
+        ):
+            for method in route.methods:
+                if method not in ("HEAD", "OPTIONS"):
+                    tenant_routes.add((method, route.path))
+
+    uncovered = tenant_routes - COVERED_TENANT_ROUTES
+    assert not uncovered, f"Uncovered tenant routes: {sorted(uncovered)}"
+
+
+@pytest.mark.db
+def test_ac_24_1_foreign_org_resources_return_404(
+    pg_client: TestClient, db_session: Session
+) -> None:
+    owner_a = make_user(db_session, email="ownera@example.com")
+    org_a = make_org(db_session, owner=owner_a, name="Org A", slug="org-a")
+    inv_a, _ = make_invitation(
+        db_session, org=org_a, email="someone@example.com", invited_by=owner_a
+    )
+
+    user_b = make_user(db_session, email="userb@example.com")
+    make_org(db_session, owner=user_b, name="Org B", slug="org-b")
+    _, token_b = make_session(db_session, user=user_b)
+
+    pg_client.cookies.set("sw_session", token_b)
+    pg_client.cookies.set("sw_csrf", "csrf-b")
+    headers = {"X-CSRF-Token": "csrf-b", "Origin": "http://localhost:3000"}
+
+    # Membership ID in Org A
+    from sqlalchemy import select
+
+    from app.modules.organizations.models import Membership
+
+    mem_a = db_session.scalar(select(Membership).where(Membership.organization_id == org_a.id))
+    assert mem_a is not None
+
+    assert pg_client.get(f"/api/v1/organizations/{org_a.id}").status_code == 404
+    assert (
+        pg_client.patch(
+            f"/api/v1/organizations/{org_a.id}", json={"name": "Hacked"}, headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.request(
+            "DELETE",
+            f"/api/v1/organizations/{org_a.id}",
+            json={"confirm_slug": org_a.slug},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert pg_client.get(f"/api/v1/organizations/{org_a.id}/members").status_code == 404
+    assert (
+        pg_client.patch(
+            f"/api/v1/organizations/{org_a.id}/members/{mem_a.id}",
+            json={"role": "viewer"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.delete(
+            f"/api/v1/organizations/{org_a.id}/members/{mem_a.id}", headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.post(
+            f"/api/v1/organizations/{org_a.id}/transfer-ownership",
+            json={"membership_id": str(mem_a.id)},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert pg_client.get(f"/api/v1/organizations/{org_a.id}/invitations").status_code == 404
+    assert (
+        pg_client.post(
+            f"/api/v1/organizations/{org_a.id}/invitations",
+            json={"email": "x@example.com", "role": "viewer"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert pg_client.delete(f"/api/v1/invitations/{inv_a.id}", headers=headers).status_code == 404

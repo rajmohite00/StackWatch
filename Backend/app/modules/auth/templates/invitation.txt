@@ -1,0 +1,5 @@
+You have been invited to join $org_name on StackWatch.
+
+Accept your invitation using the link below (expires in 7 days):
+
+$invite_url

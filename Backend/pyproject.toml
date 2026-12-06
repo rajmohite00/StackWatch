@@ -42,7 +42,7 @@ select = ["E", "F", "I", "UP", "B", "S", "SIM"]
 ignore = ["B008"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["S101", "S105", "S106"]
+"tests/**/*.py" = ["S101", "S105", "S106", "S107"]
 "alembic/versions/*.py" = ["E501"]
 
 [tool.mypy]
@@ -59,7 +59,7 @@ module = ["app.core.*", "app.modules.*.service"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["app.workers.*"]
+module = ["app.workers.*", "app.modules.*.tasks"]
 disallow_untyped_decorators = false
 disallow_untyped_calls = false
 
@@ -67,3 +67,6 @@ disallow_untyped_calls = false
 testpaths = ["tests"]
 addopts = "-q"
 pythonpath = ["."]
+markers = [
+    "db: tests requiring a running PostgreSQL test database",
+]

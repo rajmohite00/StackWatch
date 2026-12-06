@@ -1,14 +1,20 @@
-"""Shared pytest fixtures for Backend tests."""
+"""Shared pytest fixtures for unit, integration, and API tests."""
 
 from __future__ import annotations
 
 from collections.abc import Generator
+from pathlib import Path
 from typing import Any
 
 import pytest
+from alembic.config import Config as AlembicConfig
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import Settings
+from alembic import command
+from app.core.config import Settings, get_settings
+from app.core.db import get_db
 from app.main import create_app
 
 
@@ -60,13 +66,31 @@ class FakePipeline:
 
 
 class FakeRedis:
-    """In-memory Redis stub implementing ping and pipeline for Phase 0 tests."""
+    """In-memory Redis stub implementing ping, get/set/delete, and pipeline for tests."""
 
     def __init__(self) -> None:
         self._zsets: dict[str, list[tuple[str, int]]] = {}
+        self._kv: dict[str, str] = {}
 
     def ping(self) -> bool:
         return True
+
+    def get(self, key: str) -> str | None:
+        return self._kv.get(key)
+
+    def set(self, key: str, value: str, ex: int | None = None, nx: bool = False) -> bool:  # noqa: ARG002
+        if nx and key in self._kv:
+            return False
+        self._kv[key] = value
+        return True
+
+    def delete(self, *keys: str) -> int:
+        removed = 0
+        for key in keys:
+            if key in self._kv:
+                del self._kv[key]
+                removed += 1
+        return removed
 
     def pipeline(self, transaction: bool = True) -> FakePipeline:  # noqa: ARG002
         return FakePipeline(self._zsets)
@@ -95,6 +119,56 @@ def fake_redis() -> FakeRedis:
 @pytest.fixture
 def client(test_settings: Settings, fake_redis: FakeRedis) -> Generator[TestClient, None, None]:
     app = create_app(test_settings)
+    with TestClient(app) as test_client:
+        app.state.redis = fake_redis
+        yield test_client
+
+
+@pytest.fixture(scope="session")
+def migrated_pg_engine() -> Generator[Any, None, None]:
+    """Run Alembic migrations once per session against the configured PostgreSQL DB."""
+    settings = get_settings()
+    engine = create_engine(settings.database_url, future=True)
+    alembic_ini = Path(__file__).resolve().parents[1] / "alembic.ini"
+    cfg = AlembicConfig(str(alembic_ini))
+    cfg.set_main_option("script_location", str(alembic_ini.parent / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", settings.database_url)
+    command.upgrade(cfg, "head")
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def db_session(migrated_pg_engine: Any) -> Generator[Session, None, None]:
+    """Run each DB test inside a rolled-back transaction (SAVEPOINT pattern)."""
+    connection = migrated_pg_engine.connect()
+    transaction = connection.begin()
+    session_factory = sessionmaker(bind=connection, expire_on_commit=False)
+    session = session_factory()
+    session.begin_nested()
+
+    @event.listens_for(session, "after_transaction_end")
+    def _restart_savepoint(sess: Session, trans: Any) -> None:
+        if trans.nested and not trans._parent.nested:
+            sess.begin_nested()
+
+    try:
+        yield session
+    finally:
+        session.close()
+        transaction.rollback()
+        connection.close()
+
+
+@pytest.fixture
+def pg_client(
+    test_settings: Settings,
+    fake_redis: FakeRedis,
+    db_session: Session,
+) -> Generator[TestClient, None, None]:
+    """TestClient backed by the rolled-back PostgreSQL session."""
+    app = create_app(test_settings)
+    app.dependency_overrides[get_db] = lambda: db_session
     with TestClient(app) as test_client:
         app.state.redis = fake_redis
         yield test_client

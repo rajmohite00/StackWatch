@@ -1,0 +1,7 @@
+Welcome to StackWatch,
+
+Please verify your email address to activate monitor creation and integrations:
+
+$verify_url
+
+This link expires in 48 hours. If you did not create a StackWatch account, you can ignore this email.

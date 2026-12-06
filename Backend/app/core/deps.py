@@ -1,14 +1,43 @@
-"""FastAPI shared dependencies for settings, Redis, and authentication stubs."""
+"""FastAPI shared dependencies for settings, Redis, session auth, and org roles."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from functools import lru_cache
+from uuid import UUID
 
-from fastapi import Request
+from fastapi import Depends, Request
 from redis import Redis
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.errors import UnauthenticatedError
+from app.core.db import get_db
+from app.core.errors import BadRequestError, ForbiddenError, NotFoundError, UnauthenticatedError
+from app.modules.audit.schemas import AuditRequestContext
+from app.modules.auth import service as auth_service
+from app.modules.auth.models import UserSession
+from app.modules.organizations import queries as org_queries
+from app.modules.organizations.enums import MembershipRole, has_min_role
+from app.modules.organizations.models import Membership, Organization
+from app.modules.users.models import User
+
+
+@dataclass(frozen=True, slots=True)
+class AuthContext:
+    """Resolved authenticated user and session."""
+
+    user: User
+    session: UserSession
+
+
+@dataclass(frozen=True, slots=True)
+class OrgContext:
+    """Resolved organization and current user's membership."""
+
+    organization: Organization
+    membership: Membership
+    user: User
 
 
 @lru_cache(maxsize=1)
@@ -29,9 +58,57 @@ def get_app_settings() -> Settings:
     return get_settings()
 
 
-def require_session_cookie_placeholder(request: Request) -> str:
-    """Placeholder session extractor until Phase 1 auth module is implemented."""
-    token = request.cookies.get("sw_session")
-    if not token:
+def get_request_context(request: Request) -> AuditRequestContext:
+    """Extract client IP, user agent, and request ID for audit logging."""
+    ip = request.client.host if request.client else None
+    return AuditRequestContext(
+        ip_address=ip,
+        user_agent=request.headers.get("User-Agent"),
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
+def get_auth_context(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> AuthContext:
+    """Resolve the current authenticated session and user from sw_session cookie."""
+    raw_token = request.cookies.get("sw_session")
+    if not raw_token:
         raise UnauthenticatedError()
-    return token
+    session, user = auth_service.resolve_session(db, raw_token)
+    return AuthContext(user=user, session=session)
+
+
+def get_current_user(auth: AuthContext = Depends(get_auth_context)) -> User:
+    """Return the currently authenticated user."""
+    return auth.user
+
+
+def get_current_verified_user(user: User = Depends(get_current_user)) -> User:
+    """Require that the authenticated user has verified their email address."""
+    if not user.email_verified:
+        raise BadRequestError(
+            code="email_not_verified",
+            message="Please verify your email address before performing this action.",
+        )
+    return user
+
+
+def require_org_role(min_role: MembershipRole) -> Callable[..., OrgContext]:
+    """Dependency verifying org membership with at least min_role (foreign org -> 404)."""
+
+    def _dependency(
+        org_id: UUID,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ) -> OrgContext:
+        resolved = org_queries.get_org_membership(db, organization_id=org_id, user_id=user.id)
+        if resolved is None:
+            raise NotFoundError("Organization not found.")
+        org, membership = resolved
+        if not has_min_role(membership.role, min_role):
+            raise ForbiddenError()
+        return OrgContext(organization=org, membership=membership, user=user)
+
+    return _dependency
