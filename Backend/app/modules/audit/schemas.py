@@ -21,11 +21,20 @@ class AuditRequestContext:
     request_id: str | None = None
 
 
+class AuditActorUserRead(BaseModel):
+    """Minimal user metadata attached to an audit actor."""
+
+    id: UUID
+    full_name: str
+    email: str
+
+
 class AuditActorRead(BaseModel):
     """Public representation of an audit actor."""
 
     type: ActorType
     user_id: UUID | None = None
+    user: AuditActorUserRead | None = None
 
 
 class AuditLogRead(BaseModel):

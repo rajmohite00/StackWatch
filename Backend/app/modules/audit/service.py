@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -52,6 +53,8 @@ def list_entries(
     organization_id: UUID,
     action: str | None = None,
     actor_user_id: UUID | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
     limit: int = 25,
     before_id: int | None = None,
 ) -> list[AuditLog]:
@@ -61,6 +64,10 @@ def list_entries(
         stmt = stmt.where(AuditLog.action == action)
     if actor_user_id:
         stmt = stmt.where(AuditLog.actor_user_id == actor_user_id)
+    if date_from is not None:
+        stmt = stmt.where(AuditLog.created_at >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(AuditLog.created_at <= date_to)
     if before_id is not None:
         stmt = stmt.where(AuditLog.id < before_id)
     stmt = stmt.order_by(AuditLog.id.desc()).limit(limit + 1)

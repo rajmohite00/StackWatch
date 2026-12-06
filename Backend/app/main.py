@@ -18,6 +18,7 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
 )
 from app.modules.ai.router import router as ai_router
+from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.router import user_security_router
 from app.modules.checks.router import router as checks_router
@@ -31,6 +32,7 @@ from app.modules.monitors.router import router as monitors_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.projects.router import router as projects_router
+from app.modules.reports.router import router as reports_router
 from app.modules.suggestions.router import router as suggestions_router
 from app.modules.users.router import router as users_router
 
@@ -86,6 +88,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ai_router, prefix="/api/v1")
     app.include_router(suggestions_router, prefix="/api/v1")
     app.include_router(notifications_router, prefix="/api/v1")
+    app.include_router(reports_router, prefix="/api/v1")
+    app.include_router(audit_router, prefix="/api/v1")
     app.include_router(github_router, prefix="/api/v1")
     app.include_router(deployments_router, prefix="/api/v1")
     app.include_router(comparisons_router, prefix="/api/v1")

@@ -102,7 +102,9 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.ForeignKeyConstraint(["organization_id"], ["organizations.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["code_suggestion_id"], ["code_suggestions.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(
+            ["code_suggestion_id"], ["code_suggestions.id"], ondelete="CASCADE"
+        ),
         sa.ForeignKeyConstraint(["approved_by_user_id"], ["users.id"], ondelete="SET NULL"),
         sa.ForeignKeyConstraint(
             ["verification_deployment_id"], ["deployments.id"], ondelete="SET NULL"
@@ -110,9 +112,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("code_suggestion_id", name="uq_pr_proposals_suggestion"),
     )
-    op.create_index(
-        "ix_pr_proposals_repo_number", "pull_request_proposals", ["github_pr_number"]
-    )
+    op.create_index("ix_pr_proposals_repo_number", "pull_request_proposals", ["github_pr_number"])
     op.create_index("ix_pr_proposals_head_sha", "pull_request_proposals", ["head_sha"])
 
 

@@ -1216,6 +1216,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Reports
+         * @description List generated and queued reports for a project.
+         */
+        get: operations["list_project_reports_api_v1_projects__project_id__reports_get"];
+        put?: never;
+        /**
+         * Create Project Report
+         * @description Queue asynchronous generation of an uptime, incidents, or deployments report.
+         */
+        post: operations["create_project_report_api_v1_projects__project_id__reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report Detail
+         * @description Fetch metadata and generation status for a report.
+         */
+        get: operations["get_report_detail_api_v1_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report Preview
+         * @description Fetch structured report summary and rows for printable views.
+         */
+        get: operations["get_report_preview_api_v1_reports__report_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Report File
+         * @description Download completed report bytes as CSV or JSON; returns 404 when expired.
+         */
+        get: operations["download_report_file_api_v1_reports__report_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Organization Audit Logs
+         * @description List immutable security-relevant audit log entries for an organization (admin+).
+         */
+        get: operations["list_organization_audit_logs_api_v1_organizations__org_id__audit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/github/install-url": {
         parameters: {
             query?: never;
@@ -1517,6 +1621,12 @@ export interface components {
             password: string;
         };
         /**
+         * ActorType
+         * @description Actor classification for audit log entries.
+         * @enum {string}
+         */
+        ActorType: "user" | "system" | "github" | "deploy_token";
+        /**
          * AnalysisCreateRequest
          * @description Request body for triggering a manual AI analysis.
          */
@@ -1606,6 +1716,57 @@ export interface components {
          * @enum {string}
          */
         AnalysisTrigger: "auto" | "manual";
+        /**
+         * AuditActorRead
+         * @description Public representation of an audit actor.
+         */
+        AuditActorRead: {
+            type: components["schemas"]["ActorType"];
+            /** User Id */
+            user_id?: string | null;
+            user?: components["schemas"]["AuditActorUserRead"] | null;
+        };
+        /**
+         * AuditActorUserRead
+         * @description Minimal user metadata attached to an audit actor.
+         */
+        AuditActorUserRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email: string;
+        };
+        /**
+         * AuditLogRead
+         * @description Audit log entry returned by the API.
+         */
+        AuditLogRead: {
+            /** Id */
+            id: number;
+            /** Action */
+            action: string;
+            actor: components["schemas"]["AuditActorRead"];
+            /** Target Type */
+            target_type?: string | null;
+            /** Target Id */
+            target_id?: string | null;
+            /** Ip Address */
+            ip_address?: string | null;
+            /** Metadata */
+            metadata: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /**
          * AuthMeRead
          * @description Authenticated user plus all organizations they belong to.
@@ -3155,6 +3316,13 @@ export interface components {
              */
             ssl_expiring_count: number;
         };
+        /** Page[AuditLogRead] */
+        Page_AuditLogRead_: {
+            /** Data */
+            data: components["schemas"]["AuditLogRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[CheckResultRead] */
         Page_CheckResultRead_: {
             /** Data */
@@ -3471,6 +3639,119 @@ export interface components {
             evidence_ids: string[];
         };
         /**
+         * ReportCreateRequest
+         * @description Request body for POST /projects/{project_id}/reports.
+         */
+        ReportCreateRequest: {
+            type: components["schemas"]["ReportType"];
+            /** @default csv */
+            format: components["schemas"]["ReportFormat"];
+            /**
+             * Range Start
+             * Format: date-time
+             */
+            range_start: string;
+            /**
+             * Range End
+             * Format: date-time
+             */
+            range_end: string;
+        };
+        /**
+         * ReportFormat
+         * @description Downloadable file format for a generated report.
+         * @enum {string}
+         */
+        ReportFormat: "csv" | "json";
+        /**
+         * ReportJobStatus
+         * @description Async execution status mapped to PostgreSQL job_status enum.
+         * @enum {string}
+         */
+        ReportJobStatus: "queued" | "running" | "completed" | "failed";
+        /**
+         * ReportPreviewRead
+         * @description Structured dataset representation used by printable report pages.
+         */
+        ReportPreviewRead: {
+            report: components["schemas"]["ReportRead"];
+            /** Project Name */
+            project_name: string;
+            /** Headers */
+            headers: string[];
+            /** Rows */
+            rows: {
+                [key: string]: unknown;
+            }[];
+            /** Summary */
+            summary: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ReportRead
+         * @description Public metadata view of a generated or queued report (never returns raw bytes).
+         */
+        ReportRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            type: components["schemas"]["ReportType"];
+            format: components["schemas"]["ReportFormat"];
+            /**
+             * Range Start
+             * Format: date-time
+             */
+            range_start: string;
+            /**
+             * Range End
+             * Format: date-time
+             */
+            range_end: string;
+            status: components["schemas"]["ReportJobStatus"];
+            /** Content Type */
+            content_type?: string | null;
+            /** Size Bytes */
+            size_bytes?: number | null;
+            /** Requested By User Id */
+            requested_by_user_id?: string | null;
+            /**
+             * Expired
+             * @default false
+             */
+            expired: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Completed At */
+            completed_at?: string | null;
+        };
+        /**
+         * ReportType
+         * @description Dataset covered by a generated report.
+         * @enum {string}
+         */
+        ReportType: "uptime" | "incidents" | "deployments";
+        /**
          * RepositoryRead
          * @description Repository synchronized under an organization.
          */
@@ -3668,6 +3949,14 @@ export interface components {
         SingleResponse_QueuedSyncRead_: {
             data: components["schemas"]["QueuedSyncRead"];
         };
+        /** SingleResponse[ReportPreviewRead] */
+        SingleResponse_ReportPreviewRead_: {
+            data: components["schemas"]["ReportPreviewRead"];
+        };
+        /** SingleResponse[ReportRead] */
+        SingleResponse_ReportRead_: {
+            data: components["schemas"]["ReportRead"];
+        };
         /** SingleResponse[TestNotificationResponse] */
         SingleResponse_TestNotificationResponse_: {
             data: components["schemas"]["TestNotificationResponse"];
@@ -3742,6 +4031,11 @@ export interface components {
         SingleResponse_list_OrgWithRoleRead__: {
             /** Data */
             data: components["schemas"]["OrgWithRoleRead"][];
+        };
+        /** SingleResponse[list[ReportRead]] */
+        SingleResponse_list_ReportRead__: {
+            /** Data */
+            data: components["schemas"]["ReportRead"][];
         };
         /** SingleResponse[list[RepositoryRead]] */
         SingleResponse_list_RepositoryRead__: {
@@ -6277,6 +6571,203 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_DeliveryRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_reports_api_v1_projects__project_id__reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_ReportRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_project_report_api_v1_projects__project_id__reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ReportRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_detail_api_v1_reports__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ReportRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_preview_api_v1_reports__report_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ReportPreviewRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_report_file_api_v1_reports__report_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_organization_audit_logs_api_v1_organizations__org_id__audit_logs_get: {
+        parameters: {
+            query?: {
+                action?: string | null;
+                actor_user_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AuditLogRead_"];
                 };
             };
             /** @description Validation Error */

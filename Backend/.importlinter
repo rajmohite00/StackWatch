@@ -36,12 +36,12 @@ layers =
     app.modules.suggestions
     app.modules.ai
     app.modules.comparisons
+    app.modules.reports
     app.modules.deployments
     app.modules.checks
     app.modules.monitors
     app.modules.incidents
     app.modules.notifications
-    app.modules.reports
     app.modules.github
     app.modules.projects
     app.modules.auth
@@ -63,4 +63,6 @@ ignore_imports =
     app.modules.ai.router -> app.core.deps
     app.modules.suggestions.router -> app.core.deps
     app.modules.notifications.router -> app.core.deps
+    app.modules.reports.router -> app.core.deps
+    app.modules.audit.router -> app.core.deps
     app.modules.auth.router -> app.core.deps

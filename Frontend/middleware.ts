@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { buildContentSecurityPolicy } from "@/lib/security/csp";
 
 const PUBLIC_PATHS = [
   "/login",
@@ -10,6 +11,18 @@ const PUBLIC_PATHS = [
   "/confirm-recipient",
   "/docs",
 ];
+
+function createNonce(): string {
+  return btoa(crypto.randomUUID());
+}
+
+function applySecurityHeaders(response: NextResponse, csp: string): NextResponse {
+  response.headers.set("Content-Security-Policy", csp);
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  return response;
+}
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -23,21 +36,35 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const nonce = createNonce();
+  const isProd = process.env.NODE_ENV === "production";
+  const csp = buildContentSecurityPolicy(nonce, isProd);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
   const isPublic = PUBLIC_PATHS.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
   if (isPublic) {
-    return NextResponse.next();
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    return applySecurityHeaders(res, csp);
   }
 
   const hasSession = request.cookies.has("sw_session");
-  if (!hasSession && (pathname.startsWith("/o/") || pathname.startsWith("/account") || pathname === "/onboarding")) {
+  if (
+    !hasSession &&
+    (pathname.startsWith("/o/") || pathname.startsWith("/account") || pathname === "/onboarding")
+  ) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    const redirectRes = NextResponse.redirect(loginUrl);
+    return applySecurityHeaders(redirectRes, csp);
   }
 
-  return NextResponse.next();
+  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  return applySecurityHeaders(res, csp);
 }
 
 export const config = {

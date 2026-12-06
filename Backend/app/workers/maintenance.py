@@ -102,6 +102,10 @@ def run_retention_cleanup(db: Session) -> None:
         text("DELETE FROM github_webhook_deliveries WHERE received_at < :cutoff"),
         {"cutoff": now - timedelta(days=SOFT_DELETE_RETENTION_DAYS)},
     )
+    db.execute(
+        text("DELETE FROM reports WHERE expires_at < :now"),
+        {"now": now},
+    )
     # Purge source_file excerpts inside ai_analyses.evidence older than 90 days.
     expired_cutoff = now - timedelta(days=SSL_AND_DELIVERY_RETENTION_DAYS)
     expired_rows = db.execute(

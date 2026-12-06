@@ -344,3 +344,14 @@ def load_deployment_for_user(min_role: MembershipRole) -> Callable[..., Deployme
         )
 
     return _dependency
+
+
+def load_users_map(db: Session, user_ids: set[UUID]) -> dict[UUID, User]:
+    """Load multiple users by ID in a single query for route serialization."""
+    if not user_ids:
+        return {}
+    rows = db.scalars(select(User).where(User.id.in_(list(user_ids)))).all()
+    return {row.id: row for row in rows}
+
+
+require_org_admin = require_org_role(MembershipRole.ADMIN)

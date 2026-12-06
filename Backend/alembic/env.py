@@ -9,6 +9,7 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 from app.core.config import get_settings
 from app.core.db import Base
+from app.modules.ai import models as ai_models  # noqa: F401
 from app.modules.audit import models as audit_models  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.checks import models as check_models  # noqa: F401
@@ -20,6 +21,8 @@ from app.modules.monitors import models as monitor_models  # noqa: F401
 from app.modules.notifications import models as notification_models  # noqa: F401
 from app.modules.organizations import models as org_models  # noqa: F401
 from app.modules.projects import models as project_models  # noqa: F401
+from app.modules.reports import models as report_models  # noqa: F401
+from app.modules.suggestions import models as suggestion_models  # noqa: F401
 from app.modules.users import models as user_models  # noqa: F401
 
 config = context.config
@@ -46,6 +49,10 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _include_name(name: str | None, type_: str, _parent_names: dict[str, str | None]) -> bool:
+    return not (type_ == "table" and name is not None and name.startswith("check_results_p"))
+
+
 def run_migrations_online() -> None:
     configuration = config.get_section(config.config_ini_section, {})
     configuration["sqlalchemy.url"] = get_url()
@@ -60,6 +67,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
+            include_name=_include_name,
         )
         with context.begin_transaction():
             context.run_migrations()

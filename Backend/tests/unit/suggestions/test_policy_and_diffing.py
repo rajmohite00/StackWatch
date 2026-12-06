@@ -7,7 +7,11 @@ import pytest
 from app.core.redaction import normalize_repo_path
 from app.modules.ai.enums import Confidence
 from app.modules.ai.schemas import FileChange
-from app.modules.suggestions.diffing import build_suggestion_diff, clamp_confidence
+from app.modules.suggestions.diffing import (
+    apply_file_diff_hunks,
+    build_suggestion_diff,
+    clamp_confidence,
+)
 from app.modules.suggestions.policy import (
     MAX_CHANGED_LINES,
     PolicyViolationError,
@@ -191,3 +195,35 @@ def test_clamp_confidence_never_exceeds_hypothesis_ceiling() -> None:
     assert clamp_confidence(Confidence.HIGH, Confidence.MEDIUM) == Confidence.MEDIUM
     assert clamp_confidence(Confidence.LOW, Confidence.HIGH) == Confidence.LOW
     assert clamp_confidence(Confidence.HIGH, Confidence.HIGH) == Confidence.HIGH
+
+
+def test_apply_file_diff_hunks_reconstructs_exact_content() -> None:
+    original = "\n".join(f"line {i}" for i in range(1, 21)) + "\n"
+    built = build_suggestion_diff(
+        [
+            FileChange(
+                path="src/multi.py",
+                original_snippet="line 15",
+                suggested_snippet="line 15 updated\nline 15b",
+                explanation="Add line after line 15",
+            )
+        ],
+        {"src/multi.py": (original, "sha1")},
+    )
+    rebuilt = apply_file_diff_hunks(original, built.files[0])
+    expected = original.replace("line 15\n", "line 15 updated\nline 15b\n")
+    assert rebuilt == expected
+
+    no_nl_orig = "first\nsecond"
+    built_no_nl = build_suggestion_diff(
+        [
+            FileChange(
+                path="src/short.py",
+                original_snippet="first",
+                suggested_snippet="FIRST",
+                explanation="Uppercase first",
+            )
+        ],
+        {"src/short.py": (no_nl_orig, "sha2")},
+    )
+    assert apply_file_diff_hunks(no_nl_orig, built_no_nl.files[0]) == "FIRST\nsecond"

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
@@ -21,10 +22,13 @@ export const metadata: Metadata = {
   description: "AI-assisted deployment intelligence and application monitoring",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const headerStore = await headers();
+  const nonce = headerStore.get("x-nonce") ?? undefined;
+
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-background text-text antialiased">
+      <body className="min-h-screen bg-background text-text antialiased" data-csp-nonce={nonce ? "active" : undefined}>
         <AppShell>{children}</AppShell>
         <Toaster position="bottom-right" richColors />
       </body>
