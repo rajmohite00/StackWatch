@@ -17,7 +17,7 @@ from tests.factories import make_user
 
 
 @pytest.mark.db
-def test_ac_01_5_totp_enrollment_login_challenge_replay_and_recovery_codes(
+def test_ac_01_5_totp_enrollment_login_challenge_and_replay_protection(
     pg_client: TestClient,
     db_session: Session,
 ) -> None:
@@ -54,7 +54,7 @@ def test_ac_01_5_totp_enrollment_login_challenge_replay_and_recovery_codes(
     secret = setup_resp.json()["data"]["secret"]
     assert setup_resp.json()["data"]["otpauth_uri"].startswith("otpauth://totp/")
 
-    # 3. Confirming with invalid code fails 401; valid code enables 2FA and returns 8 recovery codes
+    # 3. Invalid confirm fails 401; valid code enables 2FA and returns 8 recovery codes
     bad_confirm = pg_client.post(
         "/api/v1/users/me/2fa/confirm",
         json={"code": "000000"},
@@ -70,16 +70,13 @@ def test_ac_01_5_totp_enrollment_login_challenge_replay_and_recovery_codes(
     )
     assert confirm_resp.status_code == 200
     assert confirm_resp.json()["data"]["enabled"] is True
-    codes: list[str] = confirm_resp.json()["data"]["recovery_codes"]
-    assert len(codes) == 8
+    assert len(confirm_resp.json()["data"]["recovery_codes"]) == 8
 
-    # Check status endpoint
     status_resp = pg_client.get("/api/v1/users/me/2fa")
     assert status_resp.status_code == 200
     assert status_resp.json()["data"]["enabled"] is True
     assert status_resp.json()["data"]["remaining_recovery_codes"] == 8
 
-    # Logout to test full login 2FA challenge flow cleanly
     assert pg_client.post("/api/v1/auth/logout", headers=headers).status_code == 204
     pg_client.cookies.clear()
 
@@ -105,7 +102,7 @@ def test_ac_01_5_totp_enrollment_login_challenge_replay_and_recovery_codes(
     assert tampered.status_code == 400
     assert tampered.json()["error"]["code"] == "invalid_token"
 
-    # Replaying the exact same TOTP code used at confirmation fails 401!
+    # Replaying the exact same TOTP code used at confirmation fails 401
     replay_resp = pg_client.post(
         "/api/v1/auth/2fa/verify",
         json={"challenge_token": challenge1, "code": step0_code},
@@ -113,7 +110,7 @@ def test_ac_01_5_totp_enrollment_login_challenge_replay_and_recovery_codes(
     )
     assert replay_resp.status_code == 401
 
-    # Fresh challenge using next time-step code (+1 step) succeeds and issues cookies!
+    # Fresh challenge using next time-step code (+1 step) succeeds and issues cookies
     ch_resp2 = pg_client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": password},
@@ -139,50 +136,90 @@ def test_ac_01_5_totp_enrollment_login_challenge_replay_and_recovery_codes(
     assert reuse_ch.status_code == 400
     assert reuse_ch.json()["error"]["code"] == "invalid_token"
 
-    # 5. Recovery code login works once (hyphen/case insensitive) and burns the code
-    pg_client.cookies.clear()
-    ch_resp3 = pg_client.post(
+    assert (
+        db_session.scalar(
+            select(AuditLog.id).where(
+                AuditLog.actor_user_id == user.id, AuditLog.action == "auth.totp_enabled"
+            )
+        )
+        is not None
+    )
+
+
+@pytest.mark.db
+def test_totp_recovery_codes_regeneration_and_disable(
+    pg_client: TestClient,
+    db_session: Session,
+) -> None:
+    password = "StrongPassphrase#2026"
+    email = f"totp-rec-{uuid4().hex[:6]}@example.com"
+    user = make_user(db_session, email=email, password=password)
+
+    login1 = pg_client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": password},
         headers={"Origin": "http://localhost:3000"},
     )
-    challenge3 = ch_resp3.json()["data"]["challenge_token"]
-    first_recovery = codes[0]
+    assert login1.status_code == 200
+    csrf = pg_client.cookies.get("sw_csrf") or ""
+    headers = {"X-CSRF-Token": csrf, "Origin": "http://localhost:3000"}
+
+    setup_resp = pg_client.post(
+        "/api/v1/users/me/2fa/setup",
+        json={"current_password": password},
+        headers=headers,
+    )
+    secret = setup_resp.json()["data"]["secret"]
+    step0_code = compute_totp_code(secret, time_step=int(time.time() // TOTP_PERIOD_SECONDS))
+    confirm_resp = pg_client.post(
+        "/api/v1/users/me/2fa/confirm",
+        json={"code": step0_code},
+        headers=headers,
+    )
+    codes: list[str] = confirm_resp.json()["data"]["recovery_codes"]
+
+    # 1. Login via recovery code #1 (case/hyphen-insensitive) burns it and decrements count to 7
+    pg_client.cookies.clear()
+    ch1 = pg_client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+        headers={"Origin": "http://localhost:3000"},
+    ).json()["data"]["challenge_token"]
     rec_login = pg_client.post(
         "/api/v1/auth/2fa/verify",
-        json={"challenge_token": challenge3, "code": first_recovery.lower().replace("-", "")},
+        json={"challenge_token": ch1, "code": codes[0].lower().replace("-", "")},
         headers={"Origin": "http://localhost:3000"},
     )
     assert rec_login.status_code == 200
+    assert pg_client.get("/api/v1/users/me/2fa").json()["data"]["remaining_recovery_codes"] == 7
 
-    # Remaining recovery codes decremented to 7
-    status_after_rec = pg_client.get("/api/v1/users/me/2fa")
-    assert status_after_rec.json()["data"]["remaining_recovery_codes"] == 7
-
-    # Reusing the burned recovery code fails 401
+    # 2. Reusing burned recovery code #1 fails 401
     pg_client.cookies.clear()
-    ch_resp4 = pg_client.post(
+    ch2 = pg_client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": password},
         headers={"Origin": "http://localhost:3000"},
+    ).json()["data"]["challenge_token"]
+    assert (
+        pg_client.post(
+            "/api/v1/auth/2fa/verify",
+            json={"challenge_token": ch2, "code": codes[0]},
+            headers={"Origin": "http://localhost:3000"},
+        ).status_code
+        == 401
     )
-    challenge4 = ch_resp4.json()["data"]["challenge_token"]
-    rec_reuse = pg_client.post(
-        "/api/v1/auth/2fa/verify",
-        json={"challenge_token": challenge4, "code": first_recovery},
-        headers={"Origin": "http://localhost:3000"},
-    )
-    assert rec_reuse.status_code == 401
 
-    # Complete login with recovery code #2, regenerate codes, then disable 2FA
-    rec_ok2 = pg_client.post(
+    # 3. Complete login with recovery code #2, regenerate codes, then disable 2FA
+    ok2 = pg_client.post(
         "/api/v1/auth/2fa/verify",
-        json={"challenge_token": challenge4, "code": codes[1]},
+        json={"challenge_token": ch2, "code": codes[1]},
         headers={"Origin": "http://localhost:3000"},
     )
-    assert rec_ok2.status_code == 200
-    csrf2 = pg_client.cookies.get("sw_csrf") or ""
-    headers2 = {"X-CSRF-Token": csrf2, "Origin": "http://localhost:3000"}
+    assert ok2.status_code == 200
+    headers2 = {
+        "X-CSRF-Token": pg_client.cookies.get("sw_csrf") or "",
+        "Origin": "http://localhost:3000",
+    }
 
     regen_resp = pg_client.post(
         "/api/v1/users/me/2fa/recovery-codes",
@@ -194,7 +231,6 @@ def test_ac_01_5_totp_enrollment_login_challenge_replay_and_recovery_codes(
     assert len(new_codes) == 8
     assert new_codes[0] != codes[0]
 
-    # Disable 2FA using password + new recovery code
     disable_resp = pg_client.request(
         "DELETE",
         "/api/v1/users/me/2fa",
@@ -209,7 +245,16 @@ def test_ac_01_5_totp_enrollment_login_challenge_replay_and_recovery_codes(
         is None
     )
 
-    # Audit trail recorded all 2FA lifecycle actions
+    # Subsequent login requires no 2FA
+    pg_client.cookies.clear()
+    after_disable = pg_client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+        headers={"Origin": "http://localhost:3000"},
+    )
+    assert after_disable.status_code == 200
+    assert after_disable.json()["data"]["requires_2fa"] is False
+
     actions = set(
         db_session.scalars(select(AuditLog.action).where(AuditLog.actor_user_id == user.id)).all()
     )

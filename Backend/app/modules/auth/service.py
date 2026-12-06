@@ -302,7 +302,11 @@ def complete_2fa_login(
     request_ctx: AuditRequestContext | None = None,
 ) -> tuple[User, str, str]:
     """Verify 2FA or recovery code for an active challenge token and start a session."""
-    user_id = totp_service.consume_2fa_challenge(challenge_token, redis_client=redis_client)
+    user_id = totp_service.consume_2fa_challenge(
+        challenge_token,
+        redis_client=redis_client,
+        delete=False,
+    )
     user = users_service.get_user_by_id(db, user_id)
     if user is None or not user.is_active or not user.totp_enabled:
         raise UnauthenticatedError(code="invalid_credentials", message="Invalid verification code.")
@@ -331,6 +335,7 @@ def complete_2fa_login(
         )
         raise
 
+    totp_service.revoke_2fa_challenge(challenge_token, redis_client=redis_client)
     user.last_login_at = utcnow()
     db.flush()
     _clear_failed_logins(redis_client, user.email)

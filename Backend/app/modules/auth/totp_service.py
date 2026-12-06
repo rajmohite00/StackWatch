@@ -309,8 +309,13 @@ def issue_2fa_challenge(user_id: UUID, redis_client: Redis | None = None) -> str
     return signed
 
 
-def consume_2fa_challenge(challenge_token: str, redis_client: Redis | None = None) -> UUID:
-    """Verify signature, expiry, and single-use nonce in Redis, returning user UUID."""
+def consume_2fa_challenge(
+    challenge_token: str,
+    redis_client: Redis | None = None,
+    *,
+    delete: bool = True,
+) -> UUID:
+    """Verify signature, expiry, and nonce presence in Redis, returning user UUID."""
     payload = verify_signed_value(challenge_token)
     if payload is None or payload.count("|") != 2:
         raise BadRequestError(code="invalid_token", message="Invalid or expired 2FA challenge.")
@@ -334,8 +339,21 @@ def consume_2fa_challenge(challenge_token: str, redis_client: Redis | None = Non
                     code="invalid_token",
                     message="2FA challenge already used or expired.",
                 )
-            redis_client.delete(key)
+            if delete:
+                redis_client.delete(key)
         except RedisError:
             pass
 
     return user_id
+
+
+def revoke_2fa_challenge(challenge_token: str, redis_client: Redis | None = None) -> None:
+    """Delete a consumed 2FA challenge nonce from Redis once verification succeeds."""
+    if redis_client is None:
+        return
+    payload = verify_signed_value(challenge_token)
+    if payload is None or payload.count("|") != 2:
+        return
+    _raw_uid, nonce, _raw_exp = payload.split("|", 2)
+    with contextlib.suppress(RedisError):
+        redis_client.delete(f"auth:2fa:{nonce}")
