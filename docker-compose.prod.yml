@@ -1,0 +1,159 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging: *default-logging
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CADDY_DOMAIN: ${CADDY_DOMAIN}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+    logging: *default-logging
+
+  web:
+    <<: *hardened
+    image: ghcr.io/${GHCR_OWNER:-stackwatch}/stackwatch-web:${IMAGE_TAG:-latest}
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:8000
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  api:
+    <<: *hardened
+    image: ghcr.io/${GHCR_OWNER:-stackwatch}/stackwatch-api:${IMAGE_TAG:-latest}
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+    env_file:
+      - .env
+    secrets:
+      - source: github_core_key
+        target: /run/secrets/github_core.pem
+      - source: github_code_key
+        target: /run/secrets/github_code.pem
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  worker-checks:
+    <<: *hardened
+    image: ghcr.io/${GHCR_OWNER:-stackwatch}/stackwatch-api:${IMAGE_TAG:-latest}
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-Q", "checks", "--pool", "threads", "--concurrency", "64", "-l", "info"]
+    stop_grace_period: 60s
+    env_file:
+      - .env
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+
+  worker-core:
+    <<: *hardened
+    image: ghcr.io/${GHCR_OWNER:-stackwatch}/stackwatch-api:${IMAGE_TAG:-latest}
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-Q", "webhooks,analysis,notifications,default", "--concurrency", "4", "-l", "info"]
+    stop_grace_period: 60s
+    env_file:
+      - .env
+    secrets:
+      - source: github_core_key
+        target: /run/secrets/github_core.pem
+      - source: github_code_key
+        target: /run/secrets/github_code.pem
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1536M
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+
+  beat:
+    <<: *hardened
+    image: ghcr.io/${GHCR_OWNER:-stackwatch}/stackwatch-api:${IMAGE_TAG:-latest}
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "-s", "/tmp/celerybeat-schedule", "-l", "info"]
+    stop_grace_period: 30s
+    env_file:
+      - .env
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+
+secrets:
+  github_core_key:
+    file: ./secrets/github_core.pem
+  github_code_key:
+    file: ./secrets/github_code.pem
+
+volumes:
+  caddy_data:
+  caddy_config:
+  redis_data:

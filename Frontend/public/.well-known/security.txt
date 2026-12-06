@@ -1,0 +1,3 @@
+Contact: mailto:security@stackwatch.example.com
+Preferred-Languages: en
+Canonical: https://stackwatch.example.com/.well-known/security.txt

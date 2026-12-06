@@ -1,0 +1,42 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: cp .env.example .env
+      - run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile app up -d --build
+      - run: cd Frontend && pnpm install --frozen-lockfile && pnpm test:e2e
+
+  schemathesis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: cp .env.example .env
+      - run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile app up -d --build
+      - run: uv tool run schemathesis run http://localhost:8000/api/v1/openapi.json --checks all
+
+  trace-requirements:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/trace_requirements.py

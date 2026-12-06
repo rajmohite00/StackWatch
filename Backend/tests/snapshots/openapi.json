@@ -1,0 +1,234 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "StackWatch",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health/live": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health Live",
+        "description": "Liveness probe: returns 200 when the API process is responsive.",
+        "operationId": "health_live_api_v1_health_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthLiveRead"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health Ready",
+        "description": "Readiness probe: verify PostgreSQL, Redis, and Alembic head revision.",
+        "operationId": "health_ready_api_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReadyRead"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meta": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Get Meta",
+        "description": "Return public application name, version, feature flags, and default limits.",
+        "operationId": "get_meta_api_v1_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaRead"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "FeatureFlagsRead": {
+        "properties": {
+          "ai": {
+            "type": "boolean",
+            "title": "Ai"
+          },
+          "github": {
+            "type": "boolean",
+            "title": "Github"
+          },
+          "code_suggestions": {
+            "type": "boolean",
+            "title": "Code Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ai",
+          "github",
+          "code_suggestions"
+        ],
+        "title": "FeatureFlagsRead"
+      },
+      "HealthLiveRead": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthLiveRead"
+      },
+      "HealthReadyChecks": {
+        "properties": {
+          "database": {
+            "type": "string",
+            "title": "Database"
+          },
+          "redis": {
+            "type": "string",
+            "title": "Redis"
+          },
+          "migrations": {
+            "type": "string",
+            "title": "Migrations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "database",
+          "redis",
+          "migrations"
+        ],
+        "title": "HealthReadyChecks"
+      },
+      "HealthReadyRead": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/HealthReadyChecks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "HealthReadyRead"
+      },
+      "LimitsRead": {
+        "properties": {
+          "organizations_per_user": {
+            "type": "integer",
+            "title": "Organizations Per User"
+          },
+          "members_per_organization": {
+            "type": "integer",
+            "title": "Members Per Organization"
+          },
+          "projects_per_organization": {
+            "type": "integer",
+            "title": "Projects Per Organization"
+          },
+          "monitors_per_organization": {
+            "type": "integer",
+            "title": "Monitors Per Organization"
+          },
+          "min_check_interval_seconds": {
+            "type": "integer",
+            "title": "Min Check Interval Seconds"
+          },
+          "notification_channels_per_organization": {
+            "type": "integer",
+            "title": "Notification Channels Per Organization"
+          },
+          "ai_analyses_per_day": {
+            "type": "integer",
+            "title": "Ai Analyses Per Day"
+          },
+          "code_suggestions_per_day": {
+            "type": "integer",
+            "title": "Code Suggestions Per Day"
+          },
+          "reports_per_day": {
+            "type": "integer",
+            "title": "Reports Per Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organizations_per_user",
+          "members_per_organization",
+          "projects_per_organization",
+          "monitors_per_organization",
+          "min_check_interval_seconds",
+          "notification_channels_per_organization",
+          "ai_analyses_per_day",
+          "code_suggestions_per_day",
+          "reports_per_day"
+        ],
+        "title": "LimitsRead"
+      },
+      "MetaRead": {
+        "properties": {
+          "app_name": {
+            "type": "string",
+            "title": "App Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "features": {
+            "$ref": "#/components/schemas/FeatureFlagsRead"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_name",
+          "version",
+          "features",
+          "limits"
+        ],
+        "title": "MetaRead"
+      }
+    }
+  }
+}

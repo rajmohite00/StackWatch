@@ -1,0 +1,32 @@
+[importlinter]
+root_package = app
+
+[importlinter:contract:core_independence]
+name = app.core must not import modules or workers
+type = forbidden
+source_modules =
+    app.core
+forbidden_modules =
+    app.modules
+    app.workers
+
+[importlinter:contract:module_layers]
+name = Modular monolith dependency directions
+type = layers
+layers =
+    app.modules.suggestions
+    app.modules.ai
+    app.modules.comparisons
+    app.modules.deployments
+    app.modules.checks
+    app.modules.monitors
+    app.modules.incidents
+    app.modules.notifications
+    app.modules.reports
+    app.modules.github
+    app.modules.projects
+    app.modules.organizations
+    app.modules.auth
+    app.modules.users
+    app.modules.audit
+    app.modules.meta

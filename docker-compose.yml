@@ -1,0 +1,148 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stackwatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stackwatch}
+      POSTGRES_DB: ${POSTGRES_DB:-stackwatch}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stackwatch} -d ${POSTGRES_DB:-stackwatch}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  mock-target:
+    build:
+      context: ./infra/mock-target
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/ok')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    profiles: ["app"]
+    build:
+      context: ./Backend
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stackwatch}:${POSTGRES_PASSWORD:-stackwatch}@postgres:5432/${POSTGRES_DB:-stackwatch}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./Backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-checks:
+    profiles: ["app"]
+    build:
+      context: ./Backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-Q", "checks", "--pool", "threads", "--concurrency", "16", "-l", "info"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stackwatch}:${POSTGRES_PASSWORD:-stackwatch}@postgres:5432/${POSTGRES_DB:-stackwatch}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    volumes:
+      - ./Backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-core:
+    profiles: ["app"]
+    build:
+      context: ./Backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-Q", "webhooks,analysis,notifications,default", "-l", "info"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stackwatch}:${POSTGRES_PASSWORD:-stackwatch}@postgres:5432/${POSTGRES_DB:-stackwatch}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    volumes:
+      - ./Backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    profiles: ["app"]
+    build:
+      context: ./Backend
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "-l", "info"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stackwatch}:${POSTGRES_PASSWORD:-stackwatch}@postgres:5432/${POSTGRES_DB:-stackwatch}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+    volumes:
+      - ./Backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    profiles: ["app"]
+    build:
+      context: ./Frontend
+    command: ["pnpm", "dev"]
+    env_file:
+      - .env
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./Frontend:/app
+      - /app/node_modules
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

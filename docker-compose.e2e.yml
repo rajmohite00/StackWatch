@@ -1,0 +1,40 @@
+services:
+  github-stub:
+    build:
+      context: ./Backend
+    command: ["uvicorn", "tests.stubs.github_stub:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "8080:8080"
+
+  api:
+    environment:
+      APP_ENV: test
+      LLM_PROVIDER: fake
+      CHECK_ALLOW_PRIVATE_TARGETS: "true"
+      GITHUB_API_BASE_URL: http://github-stub:8080
+      GITHUB_WEB_BASE_URL: http://github-stub:8080
+      RATE_LIMIT_ENABLED: "false"
+    depends_on:
+      github-stub:
+        condition: service_started
+
+  worker-checks:
+    environment:
+      APP_ENV: test
+      LLM_PROVIDER: fake
+      CHECK_ALLOW_PRIVATE_TARGETS: "true"
+
+  worker-core:
+    environment:
+      APP_ENV: test
+      LLM_PROVIDER: fake
+      CHECK_ALLOW_PRIVATE_TARGETS: "true"
+      GITHUB_API_BASE_URL: http://github-stub:8080
+      GITHUB_WEB_BASE_URL: http://github-stub:8080
+    depends_on:
+      github-stub:
+        condition: service_started
+
+  beat:
+    environment:
+      APP_ENV: test

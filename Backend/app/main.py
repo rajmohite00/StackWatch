@@ -1,0 +1,70 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import structlog
+from fastapi import FastAPI
+from redis import Redis
+
+from app.core.config import Settings, get_settings
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import (
+    CSRFMiddleware,
+    RequestContextMiddleware,
+    SecurityHeadersMiddleware,
+)
+from app.modules.meta.router import router as meta_router
+from app.modules.meta.test_support_router import router as test_support_router
+
+logger = structlog.get_logger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings: Settings = app.state.settings
+    redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+    app.state.redis = redis_client
+    logger.info("api.started", app_env=settings.app_env)
+    try:
+        yield
+    finally:
+        redis_client.close()
+        logger.info("api.stopped")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the StackWatch FastAPI application."""
+    cfg = settings or get_settings()
+    configure_logging(cfg.log_level)
+
+    is_prod = cfg.app_env == "production"
+    app = FastAPI(
+        title=cfg.app_name,
+        version=cfg.app_version,
+        openapi_url="/api/v1/openapi.json",
+        docs_url=None if is_prod else "/api/v1/docs",
+        redoc_url=None if is_prod else "/api/v1/redoc",
+        lifespan=_lifespan,
+    )
+    app.state.settings = cfg
+
+    register_exception_handlers(app)
+
+    # Starlette executes middleware in reverse registration order:
+    # RequestContext -> SecurityHeaders -> CSRF -> route handler
+    app.add_middleware(CSRFMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestContextMiddleware)
+
+    app.include_router(meta_router, prefix="/api/v1")
+    if cfg.app_env == "test":
+        app.include_router(test_support_router, prefix="/api/v1")
+
+    return app
+
+
+app = create_app()

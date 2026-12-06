@@ -1,0 +1,6 @@
+services:
+  postgres:
+    environment:
+      POSTGRES_DB: stackwatch_test
+    tmpfs:
+      - /var/lib/postgresql/data
