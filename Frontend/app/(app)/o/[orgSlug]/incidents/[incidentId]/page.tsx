@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, GitCommitHorizontal, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
+import { RelativeTime } from "@/components/feedback/relative-time";
 import { IncidentHeader } from "@/components/incidents/incident-header";
 import { IncidentTimeline } from "@/components/incidents/incident-timeline";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -108,6 +110,48 @@ export default function IncidentDetailPage() {
         updating={updating}
         onTransition={handleTransition}
       />
+
+      {incident.deployment && (
+        <Card className="border-accent/30 bg-surface">
+          <CardContent className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Rocket className="h-4 w-4 text-accent" />
+                <span className="text-sm font-medium text-text">Suspected deployment</span>
+                <Badge variant="secondary">correlation</Badge>
+                <Badge variant="default">{incident.deployment.environment}</Badge>
+              </div>
+              <p className="text-sm text-muted">
+                {incident.deployment.commit_message ||
+                  `Deployment ${incident.deployment.external_id}`}
+              </p>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+                {incident.deployment.commit_sha && (
+                  <span className="inline-flex items-center gap-1 font-mono">
+                    <GitCommitHorizontal className="h-3.5 w-3.5" />
+                    {incident.deployment.commit_sha.slice(0, 7)}
+                  </span>
+                )}
+                {incident.deployment.commit_author && (
+                  <span>by {incident.deployment.commit_author}</span>
+                )}
+                {incident.deployment.finished_at && (
+                  <span>
+                    deployed <RelativeTime value={incident.deployment.finished_at} />
+                  </span>
+                )}
+              </div>
+            </div>
+            <Button asChild variant="outline" size="sm" className="shrink-0">
+              <Link
+                href={`/o/${params.orgSlug}/projects/${incident.project_id}/deployments/${incident.deployment.id}`}
+              >
+                Inspect deployment
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

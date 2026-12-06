@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, CheckCircle2, Clock, MessageSquare } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Clock, MessageSquare, Rocket } from "lucide-react";
 import { RelativeTime } from "@/components/feedback/relative-time";
 import type { IncidentEventRead } from "@/lib/api/queries/incidents";
 
@@ -39,6 +39,12 @@ function renderEventMeta(ev: IncidentEventRead) {
         icon: MessageSquare,
         color: "border-border bg-background text-text",
         title: ev.actor_name ? `${ev.actor_name} added a note` : "Note added",
+      };
+    case "deployment_correlated":
+      return {
+        icon: Rocket,
+        color: "border-accent/40 bg-accent/10 text-accent",
+        title: "Correlated with recent deployment",
       };
     default:
       return {

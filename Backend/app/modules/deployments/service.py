@@ -9,7 +9,7 @@ from uuid import UUID
 
 from redis import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import select
+from sqlalchemy import column, select, table
 from sqlalchemy.orm import Session
 
 from app.core.errors import UnauthenticatedError
@@ -90,12 +90,57 @@ def authenticate_deploy_token(db: Session, raw_token: str) -> tuple[ProjectDeplo
     return token_row, project
 
 
+_FINAL_VERDICT_PRIORITY: dict[str, int] = {
+    "regressed": 4,
+    "unchanged": 3,
+    "improved": 2,
+    "insufficient_data": 1,
+}
+
+
+def resolve_deployment_verdicts(db: Session, deployments: list[Deployment]) -> dict[UUID, str]:
+    """Compute worst final comparison verdict per deployment, or 'pending' before final run."""
+    if not deployments:
+        return {}
+    dep_ids = [d.id for d in deployments]
+    comp_tbl = table(
+        "deployment_comparisons",
+        column("deployment_id"),
+        column("phase"),
+        column("verdict"),
+    )
+    rows = db.execute(
+        select(comp_tbl.c.deployment_id, comp_tbl.c.verdict).where(
+            comp_tbl.c.deployment_id.in_(dep_ids),
+            comp_tbl.c.phase == "final",
+        )
+    ).all()
+
+    worst_by_dep: dict[UUID, str] = {}
+    for did, verdict in rows:
+        if not isinstance(did, UUID) or not verdict:
+            continue
+        v_str = str(verdict)
+        prev = worst_by_dep.get(did)
+        if prev is None or _FINAL_VERDICT_PRIORITY.get(v_str, 0) > _FINAL_VERDICT_PRIORITY.get(
+            prev, 0
+        ):
+            worst_by_dep[did] = v_str
+    return worst_by_dep
+
+
 def to_deployment_read(
     deployment: Deployment,
     *,
     project_name: str | None = None,
+    verdict_override: str | None = None,
 ) -> DeploymentRead:
     """Serialize a Deployment ORM model to DeploymentRead."""
+    resolved_verdict = (
+        verdict_override
+        if verdict_override is not None
+        else ("pending" if deployment.status == DeploymentStatus.SUCCESS else None)
+    )
     return DeploymentRead(
         id=deployment.id,
         organization_id=deployment.organization_id,
@@ -113,7 +158,7 @@ def to_deployment_read(
         html_url=deployment.html_url,
         started_at=deployment.started_at,
         finished_at=deployment.finished_at,
-        verdict="pending" if deployment.status == DeploymentStatus.SUCCESS else None,
+        verdict=resolved_verdict,
         inferred=deployment.source == DeploymentSource.PUSH,
         created_at=deployment.created_at,
     )

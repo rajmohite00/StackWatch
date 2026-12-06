@@ -16,6 +16,18 @@ from app.modules.incidents.enums import (
 )
 
 
+class DeploymentRefRead(BaseModel):
+    """Suspected or linked deployment reference attached to an incident."""
+
+    id: UUID
+    external_id: str
+    environment: str
+    commit_sha: str | None = None
+    commit_message: str | None = None
+    commit_author: str | None = None
+    finished_at: datetime | None = None
+
+
 class IncidentRead(BaseModel):
     """Incident detail and list summary."""
 
@@ -26,6 +38,7 @@ class IncidentRead(BaseModel):
     monitor_id: UUID | None = None
     monitor_name: str | None = None
     deployment_id: UUID | None = None
+    deployment: DeploymentRefRead | None = None
     type: IncidentType
     severity: IncidentSeverity
     status: IncidentStatus

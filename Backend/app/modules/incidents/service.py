@@ -22,7 +22,7 @@ from app.modules.incidents.enums import (
     IncidentType,
 )
 from app.modules.incidents.models import Incident, IncidentEvent
-from app.modules.incidents.schemas import IncidentEventRead, IncidentRead
+from app.modules.incidents.schemas import DeploymentRefRead, IncidentEventRead, IncidentRead
 from app.modules.organizations.models import Organization
 from app.modules.projects.models import Project
 from app.modules.users.models import User
@@ -65,11 +65,12 @@ def validate_incident_transition(
 def _lookup_names_for_incidents(
     db: Session,
     incidents: list[Incident],
-) -> tuple[dict[UUID, str], dict[UUID, str], dict[UUID, str]]:
+) -> tuple[dict[UUID, str], dict[UUID, str], dict[UUID, str], dict[UUID, DeploymentRefRead]]:
     from sqlalchemy import column, table
 
     project_ids = {inc.project_id for inc in incidents if inc.project_id}
     monitor_ids = {inc.monitor_id for inc in incidents if inc.monitor_id}
+    deployment_ids = {inc.deployment_id for inc in incidents if inc.deployment_id}
     user_ids: set[UUID] = set()
     for inc in incidents:
         if inc.acknowledged_by_user_id:
@@ -93,6 +94,31 @@ def _lookup_names_for_incidents(
             if isinstance(mid, UUID) and isinstance(mname, str):
                 monitor_names[mid] = mname
 
+    deployments_map: dict[UUID, DeploymentRefRead] = {}
+    if deployment_ids:
+        dep_tbl = table(
+            "deployments",
+            column("id"),
+            column("external_id"),
+            column("environment"),
+            column("commit_sha"),
+            column("commit_message"),
+            column("commit_author"),
+            column("finished_at"),
+        )
+        for row in db.execute(select(dep_tbl).where(dep_tbl.c.id.in_(deployment_ids))).mappings():
+            did = row["id"]
+            if isinstance(did, UUID):
+                deployments_map[did] = DeploymentRefRead(
+                    id=did,
+                    external_id=str(row["external_id"]),
+                    environment=str(row["environment"]),
+                    commit_sha=row["commit_sha"],
+                    commit_message=row["commit_message"],
+                    commit_author=row["commit_author"],
+                    finished_at=row["finished_at"],
+                )
+
     user_names: dict[UUID, str] = {}
     if user_ids:
         for uid, uname in db.execute(
@@ -100,7 +126,7 @@ def _lookup_names_for_incidents(
         ).all():
             user_names[uid] = uname
 
-    return project_names, monitor_names, user_names
+    return project_names, monitor_names, user_names, deployments_map
 
 
 def serialize_incidents(
@@ -112,7 +138,9 @@ def serialize_incidents(
     """Convert Incident ORM rows into IncidentRead schemas with resolved display names."""
     if not incidents:
         return []
-    project_names, monitor_names, user_names = _lookup_names_for_incidents(db, incidents)
+    project_names, monitor_names, user_names, deployments_map = _lookup_names_for_incidents(
+        db, incidents
+    )
     m_names = monitor_names or {}
     return [
         IncidentRead(
@@ -123,6 +151,7 @@ def serialize_incidents(
             monitor_id=inc.monitor_id,
             monitor_name=m_names.get(inc.monitor_id) if inc.monitor_id else None,
             deployment_id=inc.deployment_id,
+            deployment=deployments_map.get(inc.deployment_id) if inc.deployment_id else None,
             type=inc.type,
             severity=inc.severity,
             status=inc.status,
@@ -286,6 +315,16 @@ def open_or_update(
                 created_at=now,
             )
         )
+        if deployment_id is not None and incident_type != IncidentType.DEPLOYMENT_FAILED:
+            db.add(
+                IncidentEvent(
+                    incident_id=incident.id,
+                    kind="deployment_correlated",
+                    actor_user_id=None,
+                    data={"deployment_id": str(deployment_id)},
+                    created_at=now,
+                )
+            )
         db.flush()
 
         ev_name = notify_event_type or (
@@ -333,6 +372,16 @@ def open_or_update(
                 created_at=now,
             )
         )
+        if deployment_id is not None and incident_type != IncidentType.DEPLOYMENT_FAILED:
+            db.add(
+                IncidentEvent(
+                    incident_id=incident.id,
+                    kind="deployment_correlated",
+                    actor_user_id=None,
+                    data={"deployment_id": str(deployment_id)},
+                    created_at=now,
+                )
+            )
         db.flush()
         ev_name = notify_event_type or (
             "ssl.expiring" if incident_type == IncidentType.SSL_EXPIRING else "incident.opened"

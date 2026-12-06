@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ExternalLink, GitCommitHorizontal } from "lucide-react";
 import { RelativeTime } from "@/components/feedback/relative-time";
+import { VerdictBadge, type VerdictValue } from "@/components/status/verdict-badge";
 import { Badge } from "@/components/ui/badge";
 import type { DeploymentRead, DeploymentStatus } from "@/lib/api/queries/deployments";
 
@@ -47,6 +48,9 @@ export function DeploymentRow({
           <Badge variant="secondary">
             {SOURCE_LABELS[deployment.source] ?? deployment.source}
           </Badge>
+          {deployment.verdict && (
+            <VerdictBadge verdict={deployment.verdict as VerdictValue} />
+          )}
           {deployment.ref && (
             <span className="font-mono text-xs text-muted">{deployment.ref}</span>
           )}

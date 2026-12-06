@@ -3834,6 +3834,94 @@
           }
         }
       }
+    },
+    "/api/v1/deployments/{deployment_id}/comparisons": {
+      "get": {
+        "tags": [
+          "comparisons"
+        ],
+        "summary": "Get Deployment Comparisons",
+        "description": "List before/after comparison verdicts across monitors for a deployment.",
+        "operationId": "get_deployment_comparisons_api_v1_deployments__deployment_id__comparisons_get",
+        "parameters": [
+          {
+            "name": "deployment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Deployment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_list_DeploymentComparisonRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitors/{monitor_id}/baseline": {
+      "get": {
+        "tags": [
+          "comparisons"
+        ],
+        "summary": "Get Monitor Baseline",
+        "description": "Return 7-day rolling baseline metrics for a monitor.",
+        "operationId": "get_monitor_baseline_api_v1_monitors__monitor_id__baseline_get",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorBaselineRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4322,6 +4410,172 @@
         "title": "CheckTimingsRead",
         "description": "Timing phase breakdown in milliseconds."
       },
+      "ComparisonMonitorRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ComparisonMonitorRef",
+        "description": "Minimal monitor reference inside a comparison row."
+      },
+      "ComparisonPhase": {
+        "type": "string",
+        "enum": [
+          "early",
+          "final"
+        ],
+        "title": "ComparisonPhase",
+        "description": "Scheduled evaluation checkpoints after a deployment finishes."
+      },
+      "ComparisonReasonRead": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "message"
+        ],
+        "title": "ComparisonReasonRead",
+        "description": "Rule firing or truncation explanation attached to a comparison."
+      },
+      "ComparisonStatsRead": {
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "title": "Samples"
+          },
+          "failed_count": {
+            "type": "integer",
+            "title": "Failed Count",
+            "default": 0
+          },
+          "uptime_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uptime Pct"
+          },
+          "error_rate": {
+            "type": "number",
+            "title": "Error Rate",
+            "default": 0.0
+          },
+          "avg_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Ms"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "p99_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P99 Ms"
+          },
+          "status_codes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Status Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "samples"
+        ],
+        "title": "ComparisonStatsRead",
+        "description": "Serialized check metrics for a comparison window."
+      },
+      "ComparisonVerdict": {
+        "type": "string",
+        "enum": [
+          "improved",
+          "unchanged",
+          "regressed",
+          "insufficient_data"
+        ],
+        "title": "ComparisonVerdict",
+        "description": "Evaluated health outcome for a monitor following a deployment."
+      },
+      "ComparisonWindowRange": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "ComparisonWindowRange",
+        "description": "ISO timestamp bounds of a before or after comparison window."
+      },
       "ConfirmRecipientRequest": {
         "properties": {
           "token": {
@@ -4602,6 +4856,68 @@
         ],
         "title": "DeployTokenRead",
         "description": "Deploy token metadata (secret never returned after creation)."
+      },
+      "DeploymentComparisonRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "deployment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Deployment Id"
+          },
+          "monitor": {
+            "$ref": "#/components/schemas/ComparisonMonitorRef"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/ComparisonPhase"
+          },
+          "before_window": {
+            "$ref": "#/components/schemas/ComparisonWindowRange"
+          },
+          "after_window": {
+            "$ref": "#/components/schemas/ComparisonWindowRange"
+          },
+          "before": {
+            "$ref": "#/components/schemas/ComparisonStatsRead"
+          },
+          "after": {
+            "$ref": "#/components/schemas/ComparisonStatsRead"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/ComparisonVerdict"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonReasonRead"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "deployment_id",
+          "monitor",
+          "phase",
+          "before_window",
+          "after_window",
+          "before",
+          "after",
+          "verdict",
+          "evaluated_at"
+        ],
+        "title": "DeploymentComparisonRead",
+        "description": "Comparison row returned by GET /deployments/{id}/comparisons."
       },
       "DeploymentIngestRequest": {
         "properties": {
@@ -4931,6 +5247,76 @@
         ],
         "title": "DeploymentRead",
         "description": "Deployment record returned by list, detail, and ingest endpoints."
+      },
+      "DeploymentRefRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "commit_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Message"
+          },
+          "commit_author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Author"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "external_id",
+          "environment"
+        ],
+        "title": "DeploymentRefRead",
+        "description": "Suspected or linked deployment reference attached to an incident."
       },
       "DeploymentSource": {
         "type": "string",
@@ -5326,6 +5712,16 @@
               }
             ],
             "title": "Deployment Id"
+          },
+          "deployment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentRefRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "type": {
             "$ref": "#/components/schemas/IncidentType"
@@ -5909,6 +6305,70 @@
         ],
         "title": "MonitorAssertion",
         "description": "Validated API monitor assertion rule."
+      },
+      "MonitorBaselineRead": {
+        "properties": {
+          "monitor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Monitor Id"
+          },
+          "samples": {
+            "type": "integer",
+            "title": "Samples"
+          },
+          "error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "learning": {
+            "type": "boolean",
+            "title": "Learning",
+            "default": false
+          },
+          "computed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Computed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "monitor_id",
+          "samples",
+          "computed_at"
+        ],
+        "title": "MonitorBaselineRead",
+        "description": "7-day rolling baseline metrics for a monitor."
       },
       "MonitorCreate": {
         "properties": {
@@ -7624,6 +8084,18 @@
         ],
         "title": "SingleResponse[MembershipRead]"
       },
+      "SingleResponse_MonitorBaselineRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MonitorBaselineRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[MonitorBaselineRead]"
+      },
       "SingleResponse_MonitorMetricsRead_": {
         "properties": {
           "data": {
@@ -7806,6 +8278,22 @@
           "data"
         ],
         "title": "SingleResponse[list[DeployTokenRead]]"
+      },
+      "SingleResponse_list_DeploymentComparisonRead__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentComparisonRead"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[list[DeploymentComparisonRead]]"
       },
       "SingleResponse_list_GithubInstallationRead__": {
         "properties": {

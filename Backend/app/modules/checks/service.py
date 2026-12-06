@@ -604,11 +604,37 @@ def run_check(db: Session, monitor_id: UUID, scheduled_at: datetime, attempt: in
         summary_text = (
             ": ".join(reason_parts) if reason_parts else f"Monitor '{monitor.name}' failed check."
         )
+        suspected_dep_id: UUID | None = None
+        if transition.incident_action == "open":
+            dep_tbl = table(
+                "deployments",
+                column("id"),
+                column("project_id"),
+                column("status"),
+                column("finished_at"),
+            )
+            recent_since = outcome.checked_at - timedelta(hours=2)
+            suspected_row = db.execute(
+                select(dep_tbl.c.id)
+                .where(
+                    dep_tbl.c.project_id == monitor.project_id,
+                    dep_tbl.c.status == "success",
+                    dep_tbl.c.finished_at.is_not(None),
+                    dep_tbl.c.finished_at >= recent_since,
+                    dep_tbl.c.finished_at <= outcome.checked_at,
+                )
+                .order_by(dep_tbl.c.finished_at.desc())
+                .limit(1)
+            ).first()
+            if suspected_row is not None and isinstance(suspected_row[0], UUID):
+                suspected_dep_id = suspected_row[0]
+
         incidents_service.open_or_update(
             db,
             organization_id=monitor.organization_id,
             project_id=monitor.project_id,
             monitor_id=monitor.id,
+            deployment_id=suspected_dep_id,
             incident_type=IncidentType.MONITOR_DOWN,
             severity=IncidentSeverity.CRITICAL,
             title=f"{monitor.name} is down",

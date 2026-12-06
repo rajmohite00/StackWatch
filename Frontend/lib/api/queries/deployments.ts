@@ -5,6 +5,10 @@ import type { components } from "@/lib/api/schema";
 export type DeploymentRead = components["schemas"]["DeploymentRead"];
 export type DeploymentStatus = components["schemas"]["DeploymentStatus"];
 export type DeploymentSource = components["schemas"]["DeploymentSource"];
+export type DeploymentComparisonRead = components["schemas"]["DeploymentComparisonRead"];
+export type ComparisonPhase = components["schemas"]["ComparisonPhase"];
+export type ComparisonVerdict = components["schemas"]["ComparisonVerdict"];
+export type MonitorBaselineRead = components["schemas"]["MonitorBaselineRead"];
 
 export type DeploymentFilterParams = {
   status?: DeploymentStatus | "";
@@ -16,6 +20,7 @@ export const deploymentKeys = {
   projectList: (projectId: string, filterKey: string) =>
     ["project", projectId, "deployments", filterKey] as const,
   detail: (deploymentId: string) => ["deployment", deploymentId] as const,
+  comparisons: (deploymentId: string) => ["deployment", deploymentId, "comparisons"] as const,
 };
 
 export const projectDeploymentsQueryOptions = (
@@ -43,5 +48,15 @@ export const deploymentDetailQueryOptions = (deploymentId: string) =>
     queryKey: deploymentKeys.detail(deploymentId),
     queryFn: () =>
       apiFetch<{ data: DeploymentRead }>(`/deployments/${deploymentId}`).then((r) => r.data),
+    refetchInterval: 30_000,
+  });
+
+export const deploymentComparisonsQueryOptions = (deploymentId: string) =>
+  queryOptions({
+    queryKey: deploymentKeys.comparisons(deploymentId),
+    queryFn: () =>
+      apiFetch<{ data: DeploymentComparisonRead[] }>(
+        `/deployments/${deploymentId}/comparisons`
+      ).then((r) => r.data),
     refetchInterval: 30_000,
   });

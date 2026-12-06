@@ -1252,6 +1252,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/deployments/{deployment_id}/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Deployment Comparisons
+         * @description List before/after comparison verdicts across monitors for a deployment.
+         */
+        get: operations["get_deployment_comparisons_api_v1_deployments__deployment_id__comparisons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitors/{monitor_id}/baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Monitor Baseline
+         * @description Return 7-day rolling baseline metrics for a monitor.
+         */
+        get: operations["get_monitor_baseline_api_v1_monitors__monitor_id__baseline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1412,6 +1452,89 @@ export interface components {
             ttfb_ms?: number | null;
         };
         /**
+         * ComparisonMonitorRef
+         * @description Minimal monitor reference inside a comparison row.
+         */
+        ComparisonMonitorRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ComparisonPhase
+         * @description Scheduled evaluation checkpoints after a deployment finishes.
+         * @enum {string}
+         */
+        ComparisonPhase: "early" | "final";
+        /**
+         * ComparisonReasonRead
+         * @description Rule firing or truncation explanation attached to a comparison.
+         */
+        ComparisonReasonRead: {
+            /** Rule */
+            rule: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * ComparisonStatsRead
+         * @description Serialized check metrics for a comparison window.
+         */
+        ComparisonStatsRead: {
+            /** Samples */
+            samples: number;
+            /**
+             * Failed Count
+             * @default 0
+             */
+            failed_count: number;
+            /** Uptime Pct */
+            uptime_pct?: number | null;
+            /**
+             * Error Rate
+             * @default 0
+             */
+            error_rate: number;
+            /** Avg Ms */
+            avg_ms?: number | null;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+            /** P99 Ms */
+            p99_ms?: number | null;
+            /** Status Codes */
+            status_codes?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * ComparisonVerdict
+         * @description Evaluated health outcome for a monitor following a deployment.
+         * @enum {string}
+         */
+        ComparisonVerdict: "improved" | "unchanged" | "regressed" | "insufficient_data";
+        /**
+         * ComparisonWindowRange
+         * @description ISO timestamp bounds of a before or after comparison window.
+         */
+        ComparisonWindowRange: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
+        /**
          * ConfirmRecipientRequest
          * @description Token payload for confirming a non-member email notification recipient.
          */
@@ -1543,6 +1666,36 @@ export interface components {
             revoked_at?: string | null;
         };
         /**
+         * DeploymentComparisonRead
+         * @description Comparison row returned by GET /deployments/{id}/comparisons.
+         */
+        DeploymentComparisonRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Deployment Id
+             * Format: uuid
+             */
+            deployment_id: string;
+            monitor: components["schemas"]["ComparisonMonitorRef"];
+            phase: components["schemas"]["ComparisonPhase"];
+            before_window: components["schemas"]["ComparisonWindowRange"];
+            after_window: components["schemas"]["ComparisonWindowRange"];
+            before: components["schemas"]["ComparisonStatsRead"];
+            after: components["schemas"]["ComparisonStatsRead"];
+            verdict: components["schemas"]["ComparisonVerdict"];
+            /** Reasons */
+            reasons?: components["schemas"]["ComparisonReasonRead"][];
+            /**
+             * Evaluated At
+             * Format: date-time
+             */
+            evaluated_at: string;
+        };
+        /**
          * DeploymentIngestRequest
          * @description Payload accepted by POST /ingest/deployments.
          */
@@ -1651,6 +1804,29 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * DeploymentRefRead
+         * @description Suspected or linked deployment reference attached to an incident.
+         */
+        DeploymentRefRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** External Id */
+            external_id: string;
+            /** Environment */
+            environment: string;
+            /** Commit Sha */
+            commit_sha?: string | null;
+            /** Commit Message */
+            commit_message?: string | null;
+            /** Commit Author */
+            commit_author?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
         };
         /**
          * DeploymentSource
@@ -1835,6 +2011,7 @@ export interface components {
             monitor_name?: string | null;
             /** Deployment Id */
             deployment_id?: string | null;
+            deployment?: components["schemas"]["DeploymentRefRead"] | null;
             type: components["schemas"]["IncidentType"];
             severity: components["schemas"]["IncidentSeverity"];
             status: components["schemas"]["IncidentStatus"];
@@ -2070,6 +2247,35 @@ export interface components {
             name?: string | null;
             /** Value */
             value?: string | number | boolean | null;
+        };
+        /**
+         * MonitorBaselineRead
+         * @description 7-day rolling baseline metrics for a monitor.
+         */
+        MonitorBaselineRead: {
+            /**
+             * Monitor Id
+             * Format: uuid
+             */
+            monitor_id: string;
+            /** Samples */
+            samples: number;
+            /** Error Rate */
+            error_rate?: number | null;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+            /**
+             * Learning
+             * @default false
+             */
+            learning: boolean;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
         };
         /**
          * MonitorCreate
@@ -2715,6 +2921,10 @@ export interface components {
         SingleResponse_MembershipRead_: {
             data: components["schemas"]["MembershipRead"];
         };
+        /** SingleResponse[MonitorBaselineRead] */
+        SingleResponse_MonitorBaselineRead_: {
+            data: components["schemas"]["MonitorBaselineRead"];
+        };
         /** SingleResponse[MonitorMetricsRead] */
         SingleResponse_MonitorMetricsRead_: {
             data: components["schemas"]["MonitorMetricsRead"];
@@ -2772,6 +2982,11 @@ export interface components {
         SingleResponse_list_DeployTokenRead__: {
             /** Data */
             data: components["schemas"]["DeployTokenRead"][];
+        };
+        /** SingleResponse[list[DeploymentComparisonRead]] */
+        SingleResponse_list_DeploymentComparisonRead__: {
+            /** Data */
+            data: components["schemas"]["DeploymentComparisonRead"][];
         };
         /** SingleResponse[list[GithubInstallationRead]] */
         SingleResponse_list_GithubInstallationRead__: {
@@ -5324,6 +5539,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_DeploymentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_deployment_comparisons_api_v1_deployments__deployment_id__comparisons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_DeploymentComparisonRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_monitor_baseline_api_v1_monitors__monitor_id__baseline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorBaselineRead_"];
                 };
             };
             /** @description Validation Error */

@@ -37,7 +37,7 @@ def test_ac_11_2_deploy_token_ingest_idempotent_and_failure_incident(
 ) -> None:
     owner = make_user(db_session)
     org = make_org(db_session, owner=owner)
-    project = make_project(db_session, org=org, created_by=owner)
+    project = make_project(db_session, org=org)
     _tok, raw_token = make_deploy_token(db_session, project=project, created_by=owner)
 
     # Invalid deploy token rejected with 401
@@ -92,7 +92,7 @@ def test_ac_11_1_webhook_signature_dedup_and_deployment_creation(
         db_session, org=org, installed_by=owner, github_installation_id=777001
     )
     repo = make_repository(db_session, org=org, core_installation=inst, github_repo_id=9001001)
-    proj = make_project(db_session, org=org, created_by=owner)
+    proj = make_project(db_session, org=org)
     proj.repository_id = repo.id
     proj.deployment_source = DeploymentSourceMode.GITHUB_DEPLOYMENTS
     db_session.flush()

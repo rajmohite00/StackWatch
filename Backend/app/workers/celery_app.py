@@ -64,6 +64,14 @@ celery_app.conf.update(
             "task": "checks.rollup_hour",
             "schedule": crontab(minute=5),
         },
+        "comparisons-dispatch-due": {
+            "task": "comparisons.dispatch_due",
+            "schedule": 60.0,
+        },
+        "comparisons-compute-baselines": {
+            "task": "comparisons.compute_baselines",
+            "schedule": crontab(minute=10),
+        },
         "maintenance-manage-partitions": {
             "task": "maintenance.manage_partitions",
             "schedule": crontab(hour=1, minute=0),

@@ -22,7 +22,7 @@ def test_ac_15_1_incident_dedup_and_manual_lifecycle(
 ) -> None:
     owner = make_user(db_session)
     org = make_org(db_session, owner=owner)
-    project = make_project(db_session, org=org, created_by=owner)
+    project = make_project(db_session, org=org)
     monitor = make_monitor(db_session, project=project)
 
     inc1, created1 = incidents_service.open_or_update(
@@ -59,9 +59,10 @@ def test_ac_15_1_incident_dedup_and_manual_lifecycle(
     # Second failure immediately after open is throttled by the 5-minute rule
     assert len(events) == 1
 
-    _, raw_token, csrf = make_session(db_session, user=owner)
+    _, raw_token = make_session(db_session, user=owner)
     pg_client.cookies.set("sw_session", raw_token)
-    headers = {"X-CSRF-Token": csrf}
+    pg_client.cookies.set("sw_csrf", "csrf-phase4")
+    headers = {"X-CSRF-Token": "csrf-phase4"}
 
     ack_resp = pg_client.patch(
         f"/api/v1/incidents/{inc1.id}",

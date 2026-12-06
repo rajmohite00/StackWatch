@@ -57,6 +57,7 @@ COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/v1/monitors/{monitor_id}/checks"),
     ("GET", "/api/v1/monitors/{monitor_id}/metrics"),
     ("GET", "/api/v1/monitors/{monitor_id}/ssl"),
+    ("GET", "/api/v1/monitors/{monitor_id}/baseline"),
     ("GET", "/api/v1/organizations/{org_id}/incidents"),
     ("GET", "/api/v1/projects/{project_id}/incidents"),
     ("GET", "/api/v1/incidents/{incident_id}"),
@@ -76,6 +77,7 @@ COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("DELETE", "/api/v1/projects/{project_id}/repository"),
     ("GET", "/api/v1/projects/{project_id}/deployments"),
     ("GET", "/api/v1/deployments/{deployment_id}"),
+    ("GET", "/api/v1/deployments/{deployment_id}/comparisons"),
 }
 
 
@@ -261,6 +263,7 @@ def test_ac_24_1_foreign_org_resources_return_404(
     assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/checks").status_code == 404
     assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/metrics").status_code == 404
     assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/ssl").status_code == 404
+    assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/baseline").status_code == 404
 
     inc_a = make_incident(db_session, project=proj_a, monitor=mon_a)
     assert pg_client.get(f"/api/v1/organizations/{org_a.id}/incidents").status_code == 404
@@ -347,3 +350,4 @@ def test_ac_24_1_foreign_org_resources_return_404(
     )
     assert pg_client.get(f"/api/v1/projects/{proj_a.id}/deployments").status_code == 404
     assert pg_client.get(f"/api/v1/deployments/{dep_a.id}").status_code == 404
+    assert pg_client.get(f"/api/v1/deployments/{dep_a.id}/comparisons").status_code == 404

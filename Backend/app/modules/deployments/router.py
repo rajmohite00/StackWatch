@@ -74,9 +74,14 @@ def list_project_deployments(
         sort_val = last.finished_at or last.started_at
         next_cursor = encode_cursor({"sort_at": format_iso_utc(sort_val), "id": str(last.id)})
 
+    verdict_map = deployments_service.resolve_deployment_verdicts(db, page_items)
     return Page(
         data=[
-            deployments_service.to_deployment_read(r, project_name=ctx.project.name)
+            deployments_service.to_deployment_read(
+                r,
+                project_name=ctx.project.name,
+                verdict_override=verdict_map.get(r.id),
+            )
             for r in page_items
         ],
         next_cursor=next_cursor,
@@ -92,10 +97,12 @@ def get_deployment(
     from app.modules.projects.models import Project
 
     proj = db.get(Project, ctx.deployment.project_id)
+    verdict_map = deployments_service.resolve_deployment_verdicts(db, [ctx.deployment])
     return SingleResponse(
         data=deployments_service.to_deployment_read(
             ctx.deployment,
             project_name=proj.name if proj is not None else None,
+            verdict_override=verdict_map.get(ctx.deployment.id),
         )
     )
 
