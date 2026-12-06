@@ -65,6 +65,14 @@ BLOCKED_IPV6_NETWORKS: tuple[ipaddress.IPv6Network, ...] = (
     ipaddress.IPv6Network("ff00::/8"),
 )
 
+_ALWAYS_BLOCKED_IPV4_NETWORKS: tuple[ipaddress.IPv4Network, ...] = (
+    ipaddress.IPv4Network("169.254.0.0/16"),
+)
+
+_ALWAYS_BLOCKED_IPV6_NETWORKS: tuple[ipaddress.IPv6Network, ...] = (
+    ipaddress.IPv6Network("fe80::/10"),
+)
+
 _IPV4_MAPPED_NET = ipaddress.IPv6Network("::ffff:0:0/96")
 _NAT64_NET = ipaddress.IPv6Network("64:ff9b::/96")
 
@@ -142,9 +150,6 @@ def is_ip_allowed(
     """Return True only if the IP address is publicly routable and not in blocked ranges."""
     addr = ipaddress.ip_address(ip_obj) if isinstance(ip_obj, str) else ip_obj
 
-    if allow_private:
-        return True
-
     if isinstance(addr, ipaddress.IPv6Address):
         if addr in _IPV4_MAPPED_NET:
             mapped = addr.ipv4_mapped
@@ -152,10 +157,18 @@ def is_ip_allowed(
         if addr in _NAT64_NET:
             embedded_v4 = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
             return is_ip_allowed(embedded_v4, allow_private=allow_private)
+        if any(addr in net for net in _ALWAYS_BLOCKED_IPV6_NETWORKS):
+            return False
+        if allow_private:
+            return True
         if not addr.is_global:
             return False
         return not any(addr in net for net in BLOCKED_IPV6_NETWORKS)
 
+    if any(addr in net for net in _ALWAYS_BLOCKED_IPV4_NETWORKS):
+        return False
+    if allow_private:
+        return True
     if not addr.is_global:
         return False
     return not any(addr in net for net in BLOCKED_IPV4_NETWORKS)

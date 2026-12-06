@@ -46,6 +46,10 @@ def test_ip_allow_list_public_vs_private() -> None:
     assert not is_ip_allowed("::ffff:127.0.0.1")
     assert not is_ip_allowed("64:ff9b::10.0.0.1")
     assert is_ip_allowed("127.0.0.1", allow_private=True)
+    assert not is_ip_allowed("169.254.169.254", allow_private=True)
+    assert not is_ip_allowed("::ffff:169.254.169.254", allow_private=True)
+    assert not is_ip_allowed("64:ff9b::169.254.169.254", allow_private=True)
+    assert not is_ip_allowed("fe80::1", allow_private=True)
 
 
 def test_resolve_and_check_pins_public_ip(monkeypatch: pytest.MonkeyPatch) -> None:

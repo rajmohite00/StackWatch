@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -130,7 +131,13 @@ def get_app_settings() -> Settings:
 
 def get_request_context(request: Request) -> AuditRequestContext:
     """Extract client IP, user agent, and request ID for audit logging."""
-    ip = request.client.host if request.client else None
+    raw_ip = request.client.host if request.client else None
+    ip: str | None = None
+    if raw_ip:
+        try:
+            ip = str(ipaddress.ip_address(raw_ip))
+        except ValueError:
+            ip = None
     return AuditRequestContext(
         ip_address=ip,
         user_agent=request.headers.get("User-Agent"),

@@ -206,3 +206,33 @@ def test_http_clients_and_after_commit() -> None:
     after_commit(sess, lambda: ran.append("done"))  # type: ignore[arg-type]
     assert len(sess.info["after_commit"]) == 1  # type: ignore[arg-type]
     assert Settings(app_env="test").app_env == "test"
+
+
+def test_get_request_context_normalizes_non_ip_client_hosts() -> None:
+    from types import SimpleNamespace
+
+    from app.core.deps import get_request_context
+
+    fake_testclient_req = SimpleNamespace(
+        client=SimpleNamespace(host="testclient"),
+        headers={"User-Agent": "pytest"},
+        state=SimpleNamespace(request_id="req-1"),
+    )
+    ctx1 = get_request_context(fake_testclient_req)  # type: ignore[arg-type]
+    assert ctx1.ip_address is None
+    assert ctx1.user_agent == "pytest"
+    assert ctx1.request_id == "req-1"
+
+    fake_ipv4_req = SimpleNamespace(
+        client=SimpleNamespace(host="203.0.113.10"),
+        headers={},
+        state=SimpleNamespace(),
+    )
+    assert get_request_context(fake_ipv4_req).ip_address == "203.0.113.10"  # type: ignore[arg-type]
+
+    fake_ipv6_req = SimpleNamespace(
+        client=SimpleNamespace(host="2001:0db8::0001"),
+        headers={},
+        state=SimpleNamespace(),
+    )
+    assert get_request_context(fake_ipv6_req).ip_address == "2001:db8::1"  # type: ignore[arg-type]
