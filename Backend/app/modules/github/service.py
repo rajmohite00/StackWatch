@@ -13,7 +13,8 @@ from uuid import UUID
 import structlog
 from redis import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import column, select, table, update
+from sqlalchemy import String, column, select, table, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -748,7 +749,7 @@ def purge_revoked_source_excerpts(db: Session, *, project_id: UUID) -> int:
         "ai_analyses",
         column("id"),
         column("incident_id"),
-        column("evidence"),
+        column("evidence", JSONB().with_variant(String, "sqlite")),
         column("used_source_code"),
     )
     inc_tbl = table("incidents", column("id"), column("project_id"))

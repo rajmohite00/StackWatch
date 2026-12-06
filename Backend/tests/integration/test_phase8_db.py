@@ -284,6 +284,7 @@ def test_ac_05_1_no_grant_makes_zero_github_calls_and_grant_enables_source_evide
     assert not any(k.startswith("gh:inst_tok:code_access:888111:") for k in redis._kv)
     purged = github_service.purge_revoked_source_excerpts(db_session, project_id=project.id)
     assert purged == 1
+    db_session.expire_all()
     refreshed_a = db_session.get(AiAnalysis, a.id)
     assert refreshed_a is not None
     purged_src = next(i for i in (refreshed_a.evidence or []) if i["kind"] == "source_file")
