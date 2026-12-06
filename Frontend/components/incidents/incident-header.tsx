@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { Check, CheckCircle2, Download, Printer } from "lucide-react";
 import { useState } from "react";
-import { Check, CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
 import { RelativeTime } from "@/components/feedback/relative-time";
 import { IncidentStatusBadge } from "@/components/status/incident-status-badge";
 import { SeverityBadge } from "@/components/status/severity-badge";
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { downloadIncidentReportFile } from "@/lib/api/queries/ai";
 import type { IncidentRead, IncidentStatus } from "@/lib/api/queries/incidents";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -45,6 +47,20 @@ export function IncidentHeader({
 }: IncidentHeaderProps) {
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveNote, setResolveNote] = useState("");
+  const [downloadingFormat, setDownloadingFormat] = useState<"md" | "json" | null>(null);
+
+  const hasReport = incident.latest_analysis?.status === "completed";
+
+  async function handleDownloadReport(format: "md" | "json") {
+    setDownloadingFormat(format);
+    try {
+      await downloadIncidentReportFile(incident.id, format);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to download report.");
+    } finally {
+      setDownloadingFormat(null);
+    }
+  }
 
   async function handleConfirmResolve(e: React.FormEvent) {
     e.preventDefault();
@@ -70,31 +86,64 @@ export function IncidentHeader({
           )}
         </div>
 
-        {canManage && incident.status !== "resolved" && (
-          <div className="flex flex-wrap items-center gap-2">
-            {incident.status === "open" && (
+        <div className="flex flex-wrap items-center gap-2">
+          {hasReport && (
+            <>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={updating}
-                onClick={() => void onTransition("acknowledged")}
+                disabled={downloadingFormat !== null}
+                onClick={() => void handleDownloadReport("md")}
               >
-                <Check className="h-4 w-4" />
-                <span>Acknowledge</span>
+                <Download className="h-4 w-4" />
+                <span>{downloadingFormat === "md" ? "Downloading…" : "Report MD"}</span>
               </Button>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              disabled={updating}
-              onClick={() => setResolveOpen(true)}
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              <span>Resolve incident</span>
-            </Button>
-          </div>
-        )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={downloadingFormat !== null}
+                onClick={() => void handleDownloadReport("json")}
+              >
+                <Download className="h-4 w-4" />
+                <span>{downloadingFormat === "json" ? "Downloading…" : "Report JSON"}</span>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/print/incidents/${incident.id}`} target="_blank" rel="noreferrer">
+                  <Printer className="h-4 w-4" />
+                  <span>Printable report</span>
+                </Link>
+              </Button>
+            </>
+          )}
+
+          {canManage && incident.status !== "resolved" && (
+            <>
+              {incident.status === "open" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={updating}
+                  onClick={() => void onTransition("acknowledged")}
+                >
+                  <Check className="h-4 w-4" />
+                  <span>Acknowledge</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                disabled={updating}
+                onClick={() => setResolveOpen(true)}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Resolve incident</span>
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-3 text-xs text-muted">

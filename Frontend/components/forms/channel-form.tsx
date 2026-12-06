@@ -36,6 +36,11 @@ const EVENT_OPTIONS: { value: string; label: string; description: string }[] = [
     label: "Deployment failed",
     description: "Alert when a tracked GitHub deployment fails.",
   },
+  {
+    value: "analysis.completed",
+    label: "AI analysis completed",
+    description: "Notify when an incident root cause analysis finishes.",
+  },
 ];
 
 const DISCORD_WEBHOOK_REGEX =

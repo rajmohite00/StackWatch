@@ -22,7 +22,12 @@ from app.modules.incidents.enums import (
     IncidentType,
 )
 from app.modules.incidents.models import Incident, IncidentEvent
-from app.modules.incidents.schemas import DeploymentRefRead, IncidentEventRead, IncidentRead
+from app.modules.incidents.schemas import (
+    DeploymentRefRead,
+    IncidentEventRead,
+    IncidentRead,
+    LatestAnalysisRefRead,
+)
 from app.modules.organizations.models import Organization
 from app.modules.projects.models import Project
 from app.modules.users.models import User
@@ -65,9 +70,16 @@ def validate_incident_transition(
 def _lookup_names_for_incidents(
     db: Session,
     incidents: list[Incident],
-) -> tuple[dict[UUID, str], dict[UUID, str], dict[UUID, str], dict[UUID, DeploymentRefRead]]:
+) -> tuple[
+    dict[UUID, str],
+    dict[UUID, str],
+    dict[UUID, str],
+    dict[UUID, DeploymentRefRead],
+    dict[UUID, LatestAnalysisRefRead],
+]:
     from sqlalchemy import column, table
 
+    incident_ids = [inc.id for inc in incidents]
     project_ids = {inc.project_id for inc in incidents if inc.project_id}
     monitor_ids = {inc.monitor_id for inc in incidents if inc.monitor_id}
     deployment_ids = {inc.deployment_id for inc in incidents if inc.deployment_id}
@@ -126,7 +138,32 @@ def _lookup_names_for_incidents(
         ).all():
             user_names[uid] = uname
 
-    return project_names, monitor_names, user_names, deployments_map
+    latest_analyses_map: dict[UUID, LatestAnalysisRefRead] = {}
+    if incident_ids:
+        ai_tbl = table(
+            "ai_analyses",
+            column("id"),
+            column("incident_id"),
+            column("status"),
+            column("created_at"),
+        )
+        rows = db.execute(
+            select(ai_tbl.c.incident_id, ai_tbl.c.id, ai_tbl.c.status)
+            .where(ai_tbl.c.incident_id.in_(incident_ids))
+            .order_by(ai_tbl.c.created_at.desc(), ai_tbl.c.id.desc())
+        ).all()
+        for inc_id, aid, astatus in rows:
+            if (
+                isinstance(inc_id, UUID)
+                and isinstance(aid, UUID)
+                and inc_id not in latest_analyses_map
+            ):
+                latest_analyses_map[inc_id] = LatestAnalysisRefRead(
+                    id=aid,
+                    status=str(astatus),
+                )
+
+    return project_names, monitor_names, user_names, deployments_map, latest_analyses_map
 
 
 def serialize_incidents(
@@ -138,10 +175,14 @@ def serialize_incidents(
     """Convert Incident ORM rows into IncidentRead schemas with resolved display names."""
     if not incidents:
         return []
-    project_names, monitor_names, user_names, deployments_map = _lookup_names_for_incidents(
-        db, incidents
-    )
-    m_names = monitor_names or {}
+    (
+        project_names,
+        looked_up_monitors,
+        user_names,
+        deployments_map,
+        latest_analyses_map,
+    ) = _lookup_names_for_incidents(db, incidents)
+    m_names = {**looked_up_monitors, **(monitor_names or {})}
     return [
         IncidentRead(
             id=inc.id,
@@ -170,6 +211,7 @@ def serialize_incidents(
                 user_names.get(inc.resolved_by_user_id) if inc.resolved_by_user_id else None
             ),
             resolution=inc.resolution,
+            latest_analysis=latest_analyses_map.get(inc.id),
             created_at=inc.created_at,
             updated_at=inc.updated_at,
         )
@@ -252,6 +294,70 @@ def schedule_incident_notification(
     after_commit(db, _enqueue)
 
 
+def _after_incident_created(
+    db: Session,
+    *,
+    incident: Incident,
+    incident_type: IncidentType,
+    severity: IncidentSeverity,
+    deployment_id: UUID | None,
+    monitor_name: str,
+    event_data: dict[str, Any] | None,
+    notify_event_type: str | None,
+    now: datetime,
+) -> None:
+    db.add(
+        IncidentEvent(
+            incident_id=incident.id,
+            kind="opened",
+            actor_user_id=None,
+            data={
+                "severity": severity.value,
+                "type": incident_type.value,
+                **(event_data or {}),
+            },
+            created_at=now,
+        )
+    )
+    if deployment_id is not None and incident_type != IncidentType.DEPLOYMENT_FAILED:
+        db.add(
+            IncidentEvent(
+                incident_id=incident.id,
+                kind="deployment_correlated",
+                actor_user_id=None,
+                data={"deployment_id": str(deployment_id)},
+                created_at=now,
+            )
+        )
+    db.flush()
+
+    ev_name = notify_event_type or (
+        "ssl.expiring" if incident_type == IncidentType.SSL_EXPIRING else "incident.opened"
+    )
+    schedule_incident_notification(
+        db,
+        incident=incident,
+        event_type=ev_name,
+        dedup_key=f"{ev_name}:{incident.id}",
+        monitor_name=monitor_name,
+    )
+
+    settings = get_settings()
+    if settings.ai_enabled:
+        inc_id_str = str(incident.id)
+        delay_s = 60 if incident_type == IncidentType.MONITOR_DOWN else 0
+
+        def _enqueue_ai() -> None:
+            celery_app.send_task(
+                "ai.auto_trigger_for_incident",
+                args=[inc_id_str],
+                queue="analysis",
+                countdown=delay_s,
+            )
+
+        after_commit(db, _enqueue_ai)
+
+
 def open_or_update(
     db: Session,
     *,
@@ -302,40 +408,16 @@ def open_or_update(
         incident = db.get(Incident, inserted_id)
         if incident is None:  # pragma: no cover - defensive
             raise RuntimeError("Inserted incident missing immediately after insert.")
-        db.add(
-            IncidentEvent(
-                incident_id=incident.id,
-                kind="opened",
-                actor_user_id=None,
-                data={
-                    "severity": severity.value,
-                    "type": incident_type.value,
-                    **(event_data or {}),
-                },
-                created_at=now,
-            )
-        )
-        if deployment_id is not None and incident_type != IncidentType.DEPLOYMENT_FAILED:
-            db.add(
-                IncidentEvent(
-                    incident_id=incident.id,
-                    kind="deployment_correlated",
-                    actor_user_id=None,
-                    data={"deployment_id": str(deployment_id)},
-                    created_at=now,
-                )
-            )
-        db.flush()
-
-        ev_name = notify_event_type or (
-            "ssl.expiring" if incident_type == IncidentType.SSL_EXPIRING else "incident.opened"
-        )
-        schedule_incident_notification(
+        _after_incident_created(
             db,
             incident=incident,
-            event_type=ev_name,
-            dedup_key=f"{ev_name}:{incident.id}",
+            incident_type=incident_type,
+            severity=severity,
+            deployment_id=deployment_id,
             monitor_name=monitor_name,
+            event_data=event_data,
+            notify_event_type=notify_event_type,
+            now=now,
         )
         return incident, True
 
@@ -359,39 +441,16 @@ def open_or_update(
         )
         db.add(incident)
         db.flush()
-        db.add(
-            IncidentEvent(
-                incident_id=incident.id,
-                kind="opened",
-                actor_user_id=None,
-                data={
-                    "severity": severity.value,
-                    "type": incident_type.value,
-                    **(event_data or {}),
-                },
-                created_at=now,
-            )
-        )
-        if deployment_id is not None and incident_type != IncidentType.DEPLOYMENT_FAILED:
-            db.add(
-                IncidentEvent(
-                    incident_id=incident.id,
-                    kind="deployment_correlated",
-                    actor_user_id=None,
-                    data={"deployment_id": str(deployment_id)},
-                    created_at=now,
-                )
-            )
-        db.flush()
-        ev_name = notify_event_type or (
-            "ssl.expiring" if incident_type == IncidentType.SSL_EXPIRING else "incident.opened"
-        )
-        schedule_incident_notification(
+        _after_incident_created(
             db,
             incident=incident,
-            event_type=ev_name,
-            dedup_key=f"{ev_name}:{incident.id}",
+            incident_type=incident_type,
+            severity=severity,
+            deployment_id=deployment_id,
             monitor_name=monitor_name,
+            event_data=event_data,
+            notify_event_type=notify_event_type,
+            now=now,
         )
         return incident, True
 

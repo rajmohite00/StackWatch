@@ -28,6 +28,13 @@ class DeploymentRefRead(BaseModel):
     finished_at: datetime | None = None
 
 
+class LatestAnalysisRefRead(BaseModel):
+    """Summary reference to the latest AI analysis for an incident."""
+
+    id: UUID
+    status: str
+
+
 class IncidentRead(BaseModel):
     """Incident detail and list summary."""
 
@@ -53,6 +60,7 @@ class IncidentRead(BaseModel):
     resolved_by_user_id: UUID | None = None
     resolved_by_name: str | None = None
     resolution: IncidentResolution | None = None
+    latest_analysis: LatestAnalysisRefRead | None = None
     created_at: datetime
     updated_at: datetime
 

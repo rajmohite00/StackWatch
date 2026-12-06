@@ -1,6 +1,14 @@
 "use client";
 
-import { AlertTriangle, Check, CheckCircle2, Clock, MessageSquare, Rocket } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Clock,
+  MessageSquare,
+  Rocket,
+  Sparkles,
+} from "lucide-react";
 import { RelativeTime } from "@/components/feedback/relative-time";
 import type { IncidentEventRead } from "@/lib/api/queries/incidents";
 
@@ -45,6 +53,18 @@ function renderEventMeta(ev: IncidentEventRead) {
         icon: Rocket,
         color: "border-accent/40 bg-accent/10 text-accent",
         title: "Correlated with recent deployment",
+      };
+    case "analysis_completed":
+      return {
+        icon: Sparkles,
+        color: "border-accent/40 bg-accent/10 text-accent",
+        title: "AI analysis completed",
+      };
+    case "analysis_skipped_limit":
+      return {
+        icon: Clock,
+        color: "border-status-degraded/40 bg-status-degraded/10 text-status-degraded",
+        title: "Auto AI analysis skipped (daily org limit reached)",
       };
     default:
       return {

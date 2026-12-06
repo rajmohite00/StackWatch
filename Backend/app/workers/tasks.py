@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.modules.ai import tasks as ai_tasks  # noqa: F401
 from app.modules.auth import tasks as auth_tasks  # noqa: F401
 from app.modules.checks import tasks as checks_tasks  # noqa: F401
 from app.modules.comparisons import tasks as comparisons_tasks  # noqa: F401

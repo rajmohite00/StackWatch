@@ -920,6 +920,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Incident Analyses
+         * @description List AI analyses for an incident ordered newest-first.
+         */
+        get: operations["list_incident_analyses_api_v1_incidents__incident_id__analyses_get"];
+        put?: never;
+        /**
+         * Trigger Incident Analysis
+         * @description Queue a new manual AI analysis for an incident.
+         */
+        post: operations["trigger_incident_analysis_api_v1_incidents__incident_id__analyses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analyses/{analysis_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Analysis Detail
+         * @description Fetch a single AI analysis by ID.
+         */
+        get: operations["get_analysis_detail_api_v1_analyses__analysis_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analyses/{analysis_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Analysis Feedback
+         * @description Create or update current user's helpfulness rating for an AI analysis.
+         */
+        post: operations["submit_analysis_feedback_api_v1_analyses__analysis_id__feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Incident Report
+         * @description Download deterministic incident report (Markdown or JSON) from DB + latest AI analysis.
+         */
+        get: operations["download_incident_report_api_v1_incidents__incident_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}/notification-channels": {
         parameters: {
             query?: never;
@@ -1305,6 +1389,96 @@ export interface components {
             password: string;
         };
         /**
+         * AnalysisCreateRequest
+         * @description Request body for triggering a manual AI analysis.
+         */
+        AnalysisCreateRequest: {
+            /**
+             * Use Source Code
+             * @default false
+             */
+            use_source_code: boolean;
+        };
+        /**
+         * AnalysisFeedbackCreate
+         * @description Request body for submitting or updating feedback on an AI analysis.
+         */
+        AnalysisFeedbackCreate: {
+            rating: components["schemas"]["FeedbackRating"];
+            /** Comment */
+            comment?: string | null;
+        };
+        /**
+         * AnalysisFeedbackRead
+         * @description Feedback summary attached to an analysis read.
+         */
+        AnalysisFeedbackRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            rating: components["schemas"]["FeedbackRating"];
+            /** Comment */
+            comment?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AnalysisRead
+         * @description API representation of an AI incident analysis.
+         */
+        AnalysisRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            status: components["schemas"]["JobStatus"];
+            trigger: components["schemas"]["AnalysisTrigger"];
+            /** Used Source Code */
+            used_source_code: boolean;
+            /** Provider */
+            provider?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Prompt Version */
+            prompt_version: string;
+            result?: components["schemas"]["RootCauseAnalysis"] | null;
+            /** Evidence */
+            evidence?: components["schemas"]["EvidenceItem"][];
+            /** Validation Warnings */
+            validation_warnings?: string[];
+            /** Error Code */
+            error_code?: string | null;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Completed At */
+            completed_at?: string | null;
+            my_feedback?: components["schemas"]["AnalysisFeedbackRead"] | null;
+        };
+        /**
+         * AnalysisTrigger
+         * @description How an incident analysis was initiated.
+         * @enum {string}
+         */
+        AnalysisTrigger: "auto" | "manual";
+        /**
          * AuthMeRead
          * @description Authenticated user plus all organizations they belong to.
          */
@@ -1535,6 +1709,12 @@ export interface components {
             end: string;
         };
         /**
+         * Confidence
+         * @description Calibrated confidence level for AI hypotheses.
+         * @enum {string}
+         */
+        Confidence: "low" | "medium" | "high";
+        /**
          * ConfirmRecipientRequest
          * @description Token payload for confirming a non-member email notification recipient.
          */
@@ -1696,6 +1876,21 @@ export interface components {
             evaluated_at: string;
         };
         /**
+         * DeploymentCorrelation
+         * @description Calibrated assessment of whether a deployment is linked to the incident.
+         */
+        DeploymentCorrelation: {
+            /** Deployment Evidence Id */
+            deployment_evidence_id?: string | null;
+            /**
+             * Assessment
+             * @enum {string}
+             */
+            assessment: "likely_related" | "possibly_related" | "unlikely_related" | "unknown";
+            /** Reasoning */
+            reasoning: string;
+        };
+        /**
          * DeploymentIngestRequest
          * @description Payload accepted by POST /ingest/deployments.
          */
@@ -1846,6 +2041,24 @@ export interface components {
          * @enum {string}
          */
         DeploymentStatus: "pending" | "in_progress" | "success" | "failure" | "error" | "inactive";
+        /**
+         * EvidenceItem
+         * @description Single piece of redacted incident evidence passed to the LLM.
+         */
+        EvidenceItem: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Source Ref */
+            source_ref?: string | null;
+        };
         /** FeatureFlagsRead */
         FeatureFlagsRead: {
             /** Ai */
@@ -1855,6 +2068,12 @@ export interface components {
             /** Code Suggestions */
             code_suggestions: boolean;
         };
+        /**
+         * FeedbackRating
+         * @description User helpfulness rating on an AI analysis.
+         * @enum {string}
+         */
+        FeedbackRating: "helpful" | "not_helpful";
         /**
          * ForgotPasswordRequest
          * @description Email payload to request a password reset link.
@@ -1948,6 +2167,26 @@ export interface components {
          */
         HttpMethod: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "OPTIONS";
         /**
+         * Hypothesis
+         * @description One calibrated possible cause grounded in cited evidence IDs.
+         */
+        Hypothesis: {
+            /** Title */
+            title: string;
+            /** Explanation */
+            explanation: string;
+            confidence: components["schemas"]["Confidence"];
+            /** Evidence Ids */
+            evidence_ids: string[];
+            /** Suggested Checks */
+            suggested_checks?: string[];
+            /**
+             * Relates To Code
+             * @default false
+             */
+            relates_to_code: boolean;
+        };
+        /**
          * IncidentEventRead
          * @description Timeline event belonging to an incident.
          */
@@ -2039,6 +2278,7 @@ export interface components {
             /** Resolved By Name */
             resolved_by_name?: string | null;
             resolution?: components["schemas"]["IncidentResolution"] | null;
+            latest_analysis?: components["schemas"]["LatestAnalysisRefRead"] | null;
             /**
              * Created At
              * Format: date-time
@@ -2123,6 +2363,25 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * JobStatus
+         * @description Execution lifecycle status for async AI analysis jobs.
+         * @enum {string}
+         */
+        JobStatus: "queued" | "running" | "completed" | "failed";
+        /**
+         * LatestAnalysisRefRead
+         * @description Summary reference to the latest AI analysis for an incident.
+         */
+        LatestAnalysisRefRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Status */
+            status: string;
         };
         /** LimitsRead */
         LimitsRead: {
@@ -2804,6 +3063,23 @@ export interface components {
             queued: boolean;
         };
         /**
+         * RecommendedAction
+         * @description One prioritized follow-up action grounded in cited evidence IDs.
+         */
+        RecommendedAction: {
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "now" | "soon" | "later";
+            /** Evidence Ids */
+            evidence_ids: string[];
+        };
+        /**
          * RepositoryRead
          * @description Repository synchronized under an organization.
          */
@@ -2837,6 +3113,28 @@ export interface components {
             token: string;
             /** New Password */
             new_password: string;
+        };
+        /**
+         * RootCauseAnalysis
+         * @description Strict structured output returned by the LLM for root cause analysis.
+         */
+        RootCauseAnalysis: {
+            /** Summary */
+            summary: string;
+            /** Impact */
+            impact: string;
+            /** Hypotheses */
+            hypotheses: components["schemas"]["Hypothesis"][];
+            /** Recommended Actions */
+            recommended_actions?: components["schemas"]["RecommendedAction"][];
+            deployment_correlation: components["schemas"]["DeploymentCorrelation"];
+            /** Missing Evidence */
+            missing_evidence?: string[];
+            /**
+             * Needs Source Code
+             * @default false
+             */
+            needs_source_code: boolean;
         };
         /**
          * SessionRead
@@ -2876,6 +3174,10 @@ export interface components {
             password: string;
             /** Full Name */
             full_name: string;
+        };
+        /** SingleResponse[AnalysisRead] */
+        SingleResponse_AnalysisRead_: {
+            data: components["schemas"]["AnalysisRead"];
         };
         /** SingleResponse[AuthMeRead] */
         SingleResponse_AuthMeRead_: {
@@ -2972,6 +3274,11 @@ export interface components {
         /** SingleResponse[WebhookAcceptedRead] */
         SingleResponse_WebhookAcceptedRead_: {
             data: components["schemas"]["WebhookAcceptedRead"];
+        };
+        /** SingleResponse[list[AnalysisRead]] */
+        SingleResponse_list_AnalysisRead__: {
+            /** Data */
+            data: components["schemas"]["AnalysisRead"][];
         };
         /** SingleResponse[list[ChannelRead]] */
         SingleResponse_list_ChannelRead__: {
@@ -4916,6 +5223,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_IncidentEventRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_incident_analyses_api_v1_incidents__incident_id__analyses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_AnalysisRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_incident_analysis_api_v1_incidents__incident_id__analyses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_AnalysisRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_analysis_detail_api_v1_analyses__analysis_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                analysis_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_AnalysisRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_analysis_feedback_api_v1_analyses__analysis_id__feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                analysis_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisFeedbackCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_incident_report_api_v1_incidents__incident_id__report_get: {
+        parameters: {
+            query?: {
+                format?: "md" | "json";
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

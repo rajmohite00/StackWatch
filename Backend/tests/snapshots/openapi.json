@@ -2683,6 +2683,249 @@
         }
       }
     },
+    "/api/v1/incidents/{incident_id}/analyses": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Trigger Incident Analysis",
+        "description": "Queue a new manual AI analysis for an incident.",
+        "operationId": "trigger_incident_analysis_api_v1_incidents__incident_id__analyses_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_AnalysisRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "List Incident Analyses",
+        "description": "List AI analyses for an incident ordered newest-first.",
+        "operationId": "list_incident_analyses_api_v1_incidents__incident_id__analyses_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_list_AnalysisRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analyses/{analysis_id}": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Get Analysis Detail",
+        "description": "Fetch a single AI analysis by ID.",
+        "operationId": "get_analysis_detail_api_v1_analyses__analysis_id__get",
+        "parameters": [
+          {
+            "name": "analysis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Analysis Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_AnalysisRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analyses/{analysis_id}/feedback": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Submit Analysis Feedback",
+        "description": "Create or update current user's helpfulness rating for an AI analysis.",
+        "operationId": "submit_analysis_feedback_api_v1_analyses__analysis_id__feedback_post",
+        "parameters": [
+          {
+            "name": "analysis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Analysis Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisFeedbackCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/report": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Download Incident Report",
+        "description": "Download deterministic incident report (Markdown or JSON) from DB + latest AI analysis.",
+        "operationId": "download_incident_report_api_v1_incidents__incident_id__report_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "md",
+                "json"
+              ],
+              "type": "string",
+              "default": "md",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{org_id}/notification-channels": {
       "get": {
         "tags": [
@@ -3942,6 +4185,234 @@
         "title": "AccountDeleteRequest",
         "description": "Payload confirming account deletion."
       },
+      "AnalysisCreateRequest": {
+        "properties": {
+          "use_source_code": {
+            "type": "boolean",
+            "title": "Use Source Code",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "AnalysisCreateRequest",
+        "description": "Request body for triggering a manual AI analysis."
+      },
+      "AnalysisFeedbackCreate": {
+        "properties": {
+          "rating": {
+            "$ref": "#/components/schemas/FeedbackRating"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rating"
+        ],
+        "title": "AnalysisFeedbackCreate",
+        "description": "Request body for submitting or updating feedback on an AI analysis."
+      },
+      "AnalysisFeedbackRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/FeedbackRating"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "rating",
+          "created_at"
+        ],
+        "title": "AnalysisFeedbackRead",
+        "description": "Feedback summary attached to an analysis read."
+      },
+      "AnalysisRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/AnalysisTrigger"
+          },
+          "used_source_code": {
+            "type": "boolean",
+            "title": "Used Source Code"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RootCauseAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "validation_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Validation Warnings"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "my_feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisFeedbackRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "incident_id",
+          "status",
+          "trigger",
+          "used_source_code",
+          "prompt_version",
+          "created_at"
+        ],
+        "title": "AnalysisRead",
+        "description": "API representation of an AI incident analysis."
+      },
+      "AnalysisTrigger": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "manual"
+        ],
+        "title": "AnalysisTrigger",
+        "description": "How an incident analysis was initiated."
+      },
       "AuthMeRead": {
         "properties": {
           "user": {
@@ -4576,6 +5047,16 @@
         "title": "ComparisonWindowRange",
         "description": "ISO timestamp bounds of a before or after comparison window."
       },
+      "Confidence": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "Confidence",
+        "description": "Calibrated confidence level for AI hypotheses."
+      },
       "ConfirmRecipientRequest": {
         "properties": {
           "token": {
@@ -4918,6 +5399,44 @@
         ],
         "title": "DeploymentComparisonRead",
         "description": "Comparison row returned by GET /deployments/{id}/comparisons."
+      },
+      "DeploymentCorrelation": {
+        "properties": {
+          "deployment_evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Evidence Id"
+          },
+          "assessment": {
+            "type": "string",
+            "enum": [
+              "likely_related",
+              "possibly_related",
+              "unlikely_related",
+              "unknown"
+            ],
+            "title": "Assessment"
+          },
+          "reasoning": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Reasoning"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assessment",
+          "reasoning"
+        ],
+        "title": "DeploymentCorrelation",
+        "description": "Calibrated assessment of whether a deployment is linked to the incident."
       },
       "DeploymentIngestRequest": {
         "properties": {
@@ -5353,6 +5872,48 @@
         "title": "DeploymentStatus",
         "description": "Execution lifecycle state of a deployment."
       },
+      "EvidenceItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ev_\\d+$",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "data"
+        ],
+        "title": "EvidenceItem",
+        "description": "Single piece of redacted incident evidence passed to the LLM."
+      },
       "FeatureFlagsRead": {
         "properties": {
           "ai": {
@@ -5375,6 +5936,15 @@
           "code_suggestions"
         ],
         "title": "FeatureFlagsRead"
+      },
+      "FeedbackRating": {
+        "type": "string",
+        "enum": [
+          "helpful",
+          "not_helpful"
+        ],
+        "title": "FeedbackRating",
+        "description": "User helpfulness rating on an AI analysis."
       },
       "ForgotPasswordRequest": {
         "properties": {
@@ -5573,6 +6143,56 @@
         ],
         "title": "HttpMethod",
         "description": "Allowed HTTP request methods for synthetic checks."
+      },
+      "Hypothesis": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 140,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Explanation"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Confidence"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Evidence Ids"
+          },
+          "suggested_checks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Suggested Checks"
+          },
+          "relates_to_code": {
+            "type": "boolean",
+            "title": "Relates To Code",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "explanation",
+          "confidence",
+          "evidence_ids"
+        ],
+        "title": "Hypothesis",
+        "description": "One calibrated possible cause grounded in cited evidence IDs."
       },
       "IncidentEventRead": {
         "properties": {
@@ -5836,6 +6456,16 @@
               }
             ]
           },
+          "latest_analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestAnalysisRefRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6001,6 +6631,37 @@
         ],
         "title": "InvitationRead",
         "description": "Pending organization invitation."
+      },
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed"
+        ],
+        "title": "JobStatus",
+        "description": "Execution lifecycle status for async AI analysis jobs."
+      },
+      "LatestAnalysisRefRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "LatestAnalysisRefRead",
+        "description": "Summary reference to the latest AI analysis for an incident."
       },
       "LimitsRead": {
         "properties": {
@@ -7790,6 +8451,49 @@
         "title": "QueuedSyncRead",
         "description": "Response confirming an installation sync job was enqueued."
       },
+      "RecommendedAction": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 140,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "now",
+              "soon",
+              "later"
+            ],
+            "title": "Priority"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Evidence Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "priority",
+          "evidence_ids"
+        ],
+        "title": "RecommendedAction",
+        "description": "One prioritized follow-up action grounded in cited evidence IDs."
+      },
       "RepositoryRead": {
         "properties": {
           "id": {
@@ -7865,6 +8569,64 @@
         ],
         "title": "ResetPasswordRequest",
         "description": "Token and new password payload for resetting password."
+      },
+      "RootCauseAnalysis": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "impact": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Impact"
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/Hypothesis"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Hypotheses"
+          },
+          "recommended_actions": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendedAction"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Recommended Actions"
+          },
+          "deployment_correlation": {
+            "$ref": "#/components/schemas/DeploymentCorrelation"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Missing Evidence"
+          },
+          "needs_source_code": {
+            "type": "boolean",
+            "title": "Needs Source Code",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "impact",
+          "hypotheses",
+          "deployment_correlation"
+        ],
+        "title": "RootCauseAnalysis",
+        "description": "Strict structured output returned by the LLM for root cause analysis."
       },
       "SessionRead": {
         "properties": {
@@ -7951,6 +8713,18 @@
         ],
         "title": "SignupRequest",
         "description": "Payload to register a new user account."
+      },
+      "SingleResponse_AnalysisRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnalysisRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[AnalysisRead]"
       },
       "SingleResponse_AuthMeRead_": {
         "properties": {
@@ -8246,6 +9020,22 @@
           "data"
         ],
         "title": "SingleResponse[WebhookAcceptedRead]"
+      },
+      "SingleResponse_list_AnalysisRead__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisRead"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[list[AnalysisRead]]"
       },
       "SingleResponse_list_ChannelRead__": {
         "properties": {

@@ -8,6 +8,7 @@ import { ArrowLeft, GitCommitHorizontal, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
 import { RelativeTime } from "@/components/feedback/relative-time";
+import { AnalysisPanel } from "@/components/incidents/analysis-panel";
 import { IncidentHeader } from "@/components/incidents/incident-header";
 import { IncidentTimeline } from "@/components/incidents/incident-timeline";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +56,7 @@ export default function IncidentDetailPage() {
   if (!incident) return null;
 
   const canManage = can(org?.role, "manage_incidents");
+  const canRunAi = can(org?.role, "run_ai");
 
   async function handleTransition(targetStatus: IncidentStatus, note?: string) {
     if (!incident) return;
@@ -153,77 +155,88 @@ export default function IncidentDetailPage() {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Timeline</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {eventsQuery.isLoading ? (
-              <Skeleton className="h-36 w-full" />
-            ) : eventsQuery.error ? (
-              <ErrorState
-                error={eventsQuery.error}
-                onRetry={() => void eventsQuery.refetch()}
-              />
-            ) : (
-              <IncidentTimeline events={eventsQuery.data ?? []} />
-            )}
-
-            {canManage && (
-              <form
-                onSubmit={(e) => void handleAddNote(e)}
-                className="space-y-3 border-t border-border pt-4"
-              >
-                <Textarea
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  placeholder="Post an investigation note or status update…"
-                  rows={3}
-                  maxLength={2000}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-7">
+          <Card>
+            <CardHeader>
+              <CardTitle>Timeline</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {eventsQuery.isLoading ? (
+                <Skeleton className="h-36 w-full" />
+              ) : eventsQuery.error ? (
+                <ErrorState
+                  error={eventsQuery.error}
+                  onRetry={() => void eventsQuery.refetch()}
                 />
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={addingNote || !noteText.trim()}
-                  >
-                    {addingNote ? "Adding note…" : "Add note"}
+              ) : (
+                <IncidentTimeline events={eventsQuery.data ?? []} />
+              )}
+
+              {canManage && (
+                <form
+                  onSubmit={(e) => void handleAddNote(e)}
+                  className="space-y-3 border-t border-border pt-4"
+                >
+                  <Textarea
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    placeholder="Post an investigation note or status update…"
+                    rows={3}
+                    maxLength={2000}
+                  />
+                  <div className="flex justify-end">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={addingNote || !noteText.trim()}
+                    >
+                      {addingNote ? "Adding note…" : "Add note"}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div>
+                <p className="text-xs text-muted">Deduplication key</p>
+                <p className="break-all font-mono text-xs text-text">{incident.dedup_key}</p>
+              </div>
+              {incident.resolution && (
+                <div>
+                  <p className="text-xs text-muted">Resolution mode</p>
+                  <p className="capitalize text-text">{incident.resolution}</p>
+                </div>
+              )}
+              {incident.monitor_id && (
+                <div className="pt-2">
+                  <Button asChild variant="outline" size="sm" className="w-full">
+                    <Link
+                      href={`/o/${params.orgSlug}/projects/${incident.project_id}/monitors/${incident.monitor_id}`}
+                    >
+                      Inspect monitor checks
+                    </Link>
                   </Button>
                 </div>
-              </form>
-            )}
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <div>
-              <p className="text-xs text-muted">Deduplication key</p>
-              <p className="break-all font-mono text-xs text-text">{incident.dedup_key}</p>
-            </div>
-            {incident.resolution && (
-              <div>
-                <p className="text-xs text-muted">Resolution mode</p>
-                <p className="capitalize text-text">{incident.resolution}</p>
-              </div>
-            )}
-            {incident.monitor_id && (
-              <div className="pt-2">
-                <Button asChild variant="outline" size="sm" className="w-full">
-                  <Link
-                    href={`/o/${params.orgSlug}/projects/${incident.project_id}/monitors/${incident.monitor_id}`}
-                  >
-                    Inspect monitor checks
-                  </Link>
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <div className="lg:col-span-5">
+          <AnalysisPanel
+            orgSlug={params.orgSlug}
+            projectId={incident.project_id}
+            incidentId={incident.id}
+            canRunAi={canRunAi}
+          />
+        </div>
       </div>
     </div>
   );

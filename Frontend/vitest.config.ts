@@ -12,6 +12,8 @@ export default defineConfig({
       "tests/components/status-badge.test.tsx",
       "tests/components/incident-badges.test.tsx",
       "tests/components/verdict-badge.test.tsx",
+      "tests/components/safe-markdown.test.tsx",
+      "tests/components/phase7-components.test.tsx",
     ],
   },
   resolve: {
