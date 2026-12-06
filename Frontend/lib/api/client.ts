@@ -51,10 +51,14 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
 
   if (!response.ok) {
     const errPayload = payload as Partial<ApiErrorBody> | null;
+    const fallbackMessage =
+      !isJson && response.status >= 500
+        ? "Backend API is unavailable. Ensure FastAPI, PostgreSQL, and Redis are running."
+        : `Request failed with status ${response.status}`;
     throw new ApiError({
       status: response.status,
       code: errPayload?.error?.code || "http_error",
-      message: errPayload?.error?.message || `Request failed with status ${response.status}`,
+      message: errPayload?.error?.message || fallbackMessage,
       details: errPayload?.error?.details ?? null,
       requestId: errPayload?.error?.request_id ?? response.headers.get("X-Request-ID"),
     });

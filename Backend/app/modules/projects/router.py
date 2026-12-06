@@ -47,7 +47,10 @@ def list_projects(
     has_more = len(rows) > limit
     items = rows[:limit]
     next_cursor = encode_cursor({"id": str(items[-1].id)}) if has_more and items else None
-    return Page(data=[project_service.to_project_read(p) for p in items], next_cursor=next_cursor)
+    return Page(
+        data=[project_service.to_project_read(p, db=db) for p in items],
+        next_cursor=next_cursor,
+    )
 
 
 @router.post(
@@ -65,15 +68,16 @@ def create_project(
     project = project_service.create_project(
         db, ctx.organization, ctx.user, payload, request_ctx=request_ctx
     )
-    return SingleResponse(data=project_service.to_project_read(project))
+    return SingleResponse(data=project_service.to_project_read(project, db=db))
 
 
 @router.get("/projects/{project_id}", response_model=SingleResponse[ProjectRead])
 def get_project(
     ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.VIEWER)),
+    db: Session = Depends(get_db),
 ) -> SingleResponse[ProjectRead]:
     """Return project details."""
-    return SingleResponse(data=project_service.to_project_read(ctx.project))
+    return SingleResponse(data=project_service.to_project_read(ctx.project, db=db))
 
 
 @router.patch("/projects/{project_id}", response_model=SingleResponse[ProjectRead])
@@ -92,7 +96,7 @@ def update_project(
         payload,
         request_ctx=request_ctx,
     )
-    return SingleResponse(data=project_service.to_project_read(project))
+    return SingleResponse(data=project_service.to_project_read(project, db=db))
 
 
 @router.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT)

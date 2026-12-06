@@ -11,12 +11,15 @@ from app.core.config import Settings
 from app.main import create_app
 from tests.factories import (
     make_deploy_token,
+    make_deployment,
+    make_github_installation,
     make_incident,
     make_invitation,
     make_monitor,
     make_notification_channel,
     make_org,
     make_project,
+    make_repository,
     make_session,
     make_user,
 )
@@ -66,6 +69,13 @@ COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("DELETE", "/api/v1/notification-channels/{channel_id}"),
     ("POST", "/api/v1/notification-channels/{channel_id}/test"),
     ("GET", "/api/v1/organizations/{org_id}/notification-deliveries"),
+    ("GET", "/api/v1/organizations/{org_id}/github/installations"),
+    ("POST", "/api/v1/github/installations/{installation_id}/sync"),
+    ("GET", "/api/v1/github/installations/{installation_id}/repositories"),
+    ("PUT", "/api/v1/projects/{project_id}/repository"),
+    ("DELETE", "/api/v1/projects/{project_id}/repository"),
+    ("GET", "/api/v1/projects/{project_id}/deployments"),
+    ("GET", "/api/v1/deployments/{deployment_id}"),
 }
 
 
@@ -91,6 +101,8 @@ def test_all_tenant_routes_are_covered_by_isolation_suite() -> None:
                 "{monitor_id}",
                 "{incident_id}",
                 "{channel_id}",
+                "{installation_id}",
+                "{deployment_id}",
             )
         ):
             for method in route.methods:
@@ -305,3 +317,33 @@ def test_ac_24_1_foreign_org_resources_return_404(
         pg_client.get(f"/api/v1/organizations/{org_a.id}/notification-deliveries").status_code
         == 404
     )
+
+    inst_a = make_github_installation(db_session, org=org_a, installed_by=owner_a)
+    repo_a = make_repository(db_session, org=org_a, core_installation=inst_a)
+    dep_a = make_deployment(db_session, project=proj_a, repository=repo_a)
+    assert (
+        pg_client.get(f"/api/v1/organizations/{org_a.id}/github/installations").status_code == 404
+    )
+    assert (
+        pg_client.post(
+            f"/api/v1/github/installations/{inst_a.id}/sync", headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.get(f"/api/v1/github/installations/{inst_a.id}/repositories").status_code == 404
+    )
+    assert (
+        pg_client.put(
+            f"/api/v1/projects/{proj_a.id}/repository",
+            json={"repository_id": str(repo_a.id), "deployment_source": "github_deployments"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.delete(f"/api/v1/projects/{proj_a.id}/repository", headers=headers).status_code
+        == 404
+    )
+    assert pg_client.get(f"/api/v1/projects/{proj_a.id}/deployments").status_code == 404
+    assert pg_client.get(f"/api/v1/deployments/{dep_a.id}").status_code == 404

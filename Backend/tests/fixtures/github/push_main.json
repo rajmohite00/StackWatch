@@ -1,0 +1,19 @@
+{
+  "ref": "refs/heads/main",
+  "after": "cccccccccccccccccccccccccccccccccccccccc",
+  "deleted": false,
+  "compare": "https://github.com/acme/checkout-api/compare/1111111...ccccccc",
+  "pusher": { "name": "elena" },
+  "head_commit": {
+    "id": "cccccccccccccccccccccccccccccccccccccccc",
+    "message": "Tune connection pool timeout",
+    "timestamp": "2026-12-06T14:30:00Z",
+    "url": "https://github.com/acme/checkout-api/commit/cccccccccccccccccccccccccccccccccccccccc",
+    "author": { "name": "Elena Rostova" }
+  },
+  "repository": {
+    "id": 9001001,
+    "full_name": "acme/checkout-api"
+  },
+  "installation": { "id": 777002 }
+}

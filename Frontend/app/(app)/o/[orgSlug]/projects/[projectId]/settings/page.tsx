@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +19,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useActiveOrg } from "@/hooks/use-active-org";
 import { ApiError } from "@/lib/api/errors";
 import {
+  connectProjectRepository,
+  disconnectProjectRepository,
+  githubInstallationsQueryOptions,
+  installationRepositoriesQueryOptions,
+} from "@/lib/api/queries/github";
+import {
   createDeployToken,
   deleteProject,
   deployTokensQueryOptions,
@@ -26,7 +33,10 @@ import {
   revokeDeployToken,
   updateProject,
 } from "@/lib/api/queries/projects";
+import type { components } from "@/lib/api/schema";
 import { can } from "@/lib/permissions";
+
+type DeploymentSourceMode = components["schemas"]["DeploymentSourceMode"];
 
 export default function ProjectSettingsPage() {
   const params = useParams<{ orgSlug: string; projectId: string }>();
@@ -42,6 +52,15 @@ export default function ProjectSettingsPage() {
     ...deployTokensQueryOptions(params.projectId),
     enabled: isAdmin,
   });
+  const installationsQuery = useQuery({
+    ...githubInstallationsQueryOptions(org?.id ?? ""),
+    enabled: isAdmin && Boolean(org?.id),
+  });
+  const coreInstallation = (installationsQuery.data ?? []).find((i) => !i.removed_at);
+  const reposQuery = useQuery({
+    ...installationRepositoriesQueryOptions(coreInstallation?.id ?? ""),
+    enabled: Boolean(coreInstallation?.id),
+  });
 
   const [name, setName] = useState("");
   const [productionUrl, setProductionUrl] = useState("");
@@ -49,6 +68,13 @@ export default function ProjectSettingsPage() {
   const [description, setDescription] = useState("");
   const [aiEnabled, setAiEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  const [selectedRepoId, setSelectedRepoId] = useState("");
+  const [deploymentSource, setDeploymentSource] =
+    useState<DeploymentSourceMode>("github_deployments");
+  const [deploymentBranch, setDeploymentBranch] = useState("");
+  const [deploymentWorkflow, setDeploymentWorkflow] = useState("");
+  const [savingRepo, setSavingRepo] = useState(false);
 
   const [tokenName, setTokenName] = useState("");
   const [creatingToken, setCreatingToken] = useState(false);
@@ -66,6 +92,14 @@ export default function ProjectSettingsPage() {
       setEnvironment(project.environment);
       setDescription(project.description ?? "");
       setAiEnabled(project.ai_enabled);
+      const linkedRepoId =
+        project.repository && typeof project.repository.id === "string"
+          ? project.repository.id
+          : "";
+      setSelectedRepoId(linkedRepoId);
+      setDeploymentSource(project.deployment_source ?? "api_only");
+      setDeploymentBranch(project.deployment_branch ?? "");
+      setDeploymentWorkflow(project.deployment_workflow_name ?? "");
     }
   }, [project]);
 
@@ -91,6 +125,43 @@ export default function ProjectSettingsPage() {
       toast.error(err instanceof ApiError ? err.message : "Failed to update project.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleConnectRepo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedRepoId) return;
+    setSavingRepo(true);
+    try {
+      await connectProjectRepository(params.projectId, {
+        repository_id: selectedRepoId,
+        deployment_source: deploymentSource,
+        deployment_branch: deploymentBranch.trim() || null,
+        deployment_workflow_name: deploymentWorkflow.trim() || null,
+      });
+      await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
+      toast.success("Repository connection updated.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to connect repository.");
+    } finally {
+      setSavingRepo(false);
+    }
+  }
+
+  async function handleDisconnectRepo() {
+    setSavingRepo(true);
+    try {
+      await disconnectProjectRepository(params.projectId);
+      setSelectedRepoId("");
+      setDeploymentSource("api_only");
+      setDeploymentBranch("");
+      setDeploymentWorkflow("");
+      await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
+      toast.success("Repository disconnected.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to disconnect repository.");
+    } finally {
+      setSavingRepo(false);
     }
   }
 
@@ -214,6 +285,123 @@ export default function ProjectSettingsPage() {
           </form>
         </CardContent>
       </Card>
+
+      {isAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle>GitHub repository &amp; deployment source</CardTitle>
+            <CardDescription>
+              Link a synchronized repository to automatically ingest deployments from GitHub.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {project.repository && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm">
+                <div>
+                  <p className="font-medium text-text">
+                    {String(project.repository.full_name ?? "Connected repository")}
+                  </p>
+                  <p className="text-xs text-muted">
+                    Source: {project.deployment_source}
+                    {project.repository.disconnected
+                      ? " (coverage removed — check GitHub installation)"
+                      : ""}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={savingRepo}
+                  onClick={() => void handleDisconnectRepo()}
+                >
+                  Disconnect
+                </Button>
+              </div>
+            )}
+
+            {(reposQuery.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted">
+                No GitHub repositories available yet.{" "}
+                <Link
+                  href={`/o/${params.orgSlug}/integrations`}
+                  className="text-accent hover:underline"
+                >
+                  Configure GitHub integrations
+                </Link>{" "}
+                first.
+              </p>
+            ) : (
+              <form onSubmit={(e) => void handleConnectRepo(e)} className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="ps-repo">Repository</Label>
+                  <select
+                    id="ps-repo"
+                    value={selectedRepoId}
+                    onChange={(e) => setSelectedRepoId(e.target.value)}
+                    className="h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text"
+                  >
+                    <option value="">Select repository…</option>
+                    {(reposQuery.data ?? []).map((repo) => (
+                      <option key={repo.id} value={repo.id}>
+                        {repo.full_name} ({repo.default_branch})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="ps-deploy-source">Deployment source</Label>
+                  <select
+                    id="ps-deploy-source"
+                    value={deploymentSource}
+                    onChange={(e) => setDeploymentSource(e.target.value as DeploymentSourceMode)}
+                    className="h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text"
+                  >
+                    <option value="github_deployments">GitHub Deployments</option>
+                    <option value="workflow_runs">GitHub Actions Workflow Runs</option>
+                    <option value="push_to_branch">Push to Branch (requires Code Access App)</option>
+                    <option value="api_only">Deploy Token API Only</option>
+                  </select>
+                </div>
+
+                {(deploymentSource === "push_to_branch" || deploymentSource === "workflow_runs") && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ps-deploy-branch">
+                      Branch {deploymentSource === "workflow_runs" ? "(optional filter)" : ""}
+                    </Label>
+                    <Input
+                      id="ps-deploy-branch"
+                      value={deploymentBranch}
+                      onChange={(e) => setDeploymentBranch(e.target.value)}
+                      placeholder="main"
+                      maxLength={255}
+                    />
+                  </div>
+                )}
+
+                {deploymentSource === "workflow_runs" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ps-deploy-workflow">Workflow name</Label>
+                    <Input
+                      id="ps-deploy-workflow"
+                      required
+                      value={deploymentWorkflow}
+                      onChange={(e) => setDeploymentWorkflow(e.target.value)}
+                      placeholder="Deploy Production"
+                      maxLength={255}
+                    />
+                  </div>
+                )}
+
+                <Button type="submit" disabled={savingRepo || !selectedRepoId}>
+                  {savingRepo ? "Saving…" : "Save repository settings"}
+                </Button>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {isAdmin && (
         <Card>

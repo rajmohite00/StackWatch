@@ -3058,6 +3058,782 @@
           }
         }
       }
+    },
+    "/api/v1/github/install-url": {
+      "get": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Get Github Install Url",
+        "description": "Return a signed GitHub App installation URL for an organization admin.",
+        "operationId": "get_github_install_url_api_v1_github_install_url_get",
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organization Id"
+            }
+          },
+          {
+            "name": "app",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/GithubAppKind",
+              "default": "core"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_GithubInstallUrlRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/github/callback": {
+      "get": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Github Oauth Callback",
+        "description": "Handle GitHub App OAuth installation callback and redirect to workspace integrations.",
+        "operationId": "github_oauth_callback_api_v1_github_callback_get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "name": "installation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Installation Id"
+            }
+          },
+          {
+            "name": "setup_action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Setup Action"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{org_id}/github/installations": {
+      "get": {
+        "tags": [
+          "github"
+        ],
+        "summary": "List Org Github Installations",
+        "description": "List linked GitHub App installations for an organization.",
+        "operationId": "list_org_github_installations_api_v1_organizations__org_id__github_installations_get",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_list_GithubInstallationRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/github/installations/{installation_id}/sync": {
+      "post": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Sync Github Installation",
+        "description": "Trigger an asynchronous repository resync for a linked GitHub installation.",
+        "operationId": "sync_github_installation_api_v1_github_installations__installation_id__sync_post",
+        "parameters": [
+          {
+            "name": "installation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Installation Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_QueuedSyncRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/github/installations/{installation_id}/repositories": {
+      "get": {
+        "tags": [
+          "github"
+        ],
+        "summary": "List Installation Repositories",
+        "description": "List repositories synced under a linked GitHub installation.",
+        "operationId": "list_installation_repositories_api_v1_github_installations__installation_id__repositories_get",
+        "parameters": [
+          {
+            "name": "installation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Installation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_list_RepositoryRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/repository": {
+      "put": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Connect Project Repository",
+        "description": "Connect a synced repository and deployment source mode to a project.",
+        "operationId": "connect_project_repository_api_v1_projects__project_id__repository_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectRepositoryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_ProjectRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Disconnect Project Repository",
+        "description": "Disconnect repository and revert project deployment source to api_only.",
+        "operationId": "disconnect_project_repository_api_v1_projects__project_id__repository_delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/github": {
+      "post": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Receive Core Github Webhook",
+        "description": "Verify and accept StackWatch Core GitHub App webhook deliveries.",
+        "operationId": "receive_core_github_webhook_api_v1_webhooks_github_post",
+        "parameters": [
+          {
+            "name": "x-hub-signature-256",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Hub-Signature-256"
+            }
+          },
+          {
+            "name": "x-github-delivery",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Github-Delivery"
+            }
+          },
+          {
+            "name": "x-github-event",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Github-Event"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_WebhookAcceptedRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/github-code": {
+      "post": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Receive Code Github Webhook",
+        "description": "Verify and accept StackWatch Code Access GitHub App webhook deliveries.",
+        "operationId": "receive_code_github_webhook_api_v1_webhooks_github_code_post",
+        "parameters": [
+          {
+            "name": "x-hub-signature-256",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Hub-Signature-256"
+            }
+          },
+          {
+            "name": "x-github-delivery",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Github-Delivery"
+            }
+          },
+          {
+            "name": "x-github-event",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Github-Event"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_WebhookAcceptedRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/deployments": {
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "List Project Deployments",
+        "description": "List deployments for a project with optional status/time filters.",
+        "operationId": "list_project_deployments_api_v1_projects__project_id__deployments_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DeploymentStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DeploymentRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deployments/{deployment_id}": {
+      "get": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Get Deployment",
+        "description": "Return full details for a single deployment.",
+        "operationId": "get_deployment_api_v1_deployments__deployment_id__get",
+        "parameters": [
+          {
+            "name": "deployment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Deployment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_DeploymentRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingest/deployments": {
+      "post": {
+        "tags": [
+          "deployments"
+        ],
+        "summary": "Ingest Deployment",
+        "description": "Ingest a deployment from customer CI using a scoped project deploy token.",
+        "operationId": "ingest_deployment_api_v1_ingest_deployments_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeploymentIngestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_DeploymentRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3587,6 +4363,49 @@
         "title": "ConfirmRecipientResponse",
         "description": "Confirmation result for an email notification recipient."
       },
+      "ConnectRepositoryRequest": {
+        "properties": {
+          "repository_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Repository Id"
+          },
+          "deployment_source": {
+            "$ref": "#/components/schemas/DeploymentSourceMode"
+          },
+          "deployment_branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Branch"
+          },
+          "deployment_workflow_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Workflow Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "repository_id",
+          "deployment_source"
+        ],
+        "title": "ConnectRepositoryRequest",
+        "description": "Payload for PUT /projects/{project_id}/repository."
+      },
       "DeliveryRead": {
         "properties": {
           "id": {
@@ -3784,6 +4603,118 @@
         "title": "DeployTokenRead",
         "description": "Deploy token metadata (secret never returned after creation)."
       },
+      "DeploymentIngestRequest": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "External Id"
+          },
+          "environment": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Environment",
+            "default": "production"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeploymentStatus"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 7
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "commit_message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Message"
+          },
+          "commit_author": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Author"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "external_id",
+          "status"
+        ],
+        "title": "DeploymentIngestRequest",
+        "description": "Payload accepted by POST /ingest/deployments."
+      },
       "DeploymentMarkerRead": {
         "properties": {
           "id": {
@@ -3838,6 +4769,180 @@
         "title": "DeploymentMarkerRead",
         "description": "Deployment marker overlay for response-time charts."
       },
+      "DeploymentRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "repository_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repository Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DeploymentSource"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeploymentStatus"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "commit_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Message"
+          },
+          "commit_author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Author"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "html_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Html Url"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "inferred": {
+            "type": "boolean",
+            "title": "Inferred",
+            "default": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization_id",
+          "project_id",
+          "source",
+          "external_id",
+          "environment",
+          "status",
+          "started_at",
+          "created_at"
+        ],
+        "title": "DeploymentRead",
+        "description": "Deployment record returned by list, detail, and ingest endpoints."
+      },
+      "DeploymentSource": {
+        "type": "string",
+        "enum": [
+          "github_deployment",
+          "workflow_run",
+          "push",
+          "api"
+        ],
+        "title": "DeploymentSource",
+        "description": "Origin mechanism of a recorded deployment."
+      },
       "DeploymentSourceMode": {
         "type": "string",
         "enum": [
@@ -3848,6 +4953,19 @@
         ],
         "title": "DeploymentSourceMode",
         "description": "Configured deployment source for a project (persisted in Phase 5)."
+      },
+      "DeploymentStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "in_progress",
+          "success",
+          "failure",
+          "error",
+          "inactive"
+        ],
+        "title": "DeploymentStatus",
+        "description": "Execution lifecycle state of a deployment."
       },
       "FeatureFlagsRead": {
         "properties": {
@@ -3887,6 +5005,109 @@
         ],
         "title": "ForgotPasswordRequest",
         "description": "Email payload to request a password reset link."
+      },
+      "GithubAppKind": {
+        "type": "string",
+        "enum": [
+          "core",
+          "code_access"
+        ],
+        "title": "GithubAppKind",
+        "description": "Dual GitHub App architecture kinds."
+      },
+      "GithubInstallUrlRead": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "GithubInstallUrlRead",
+        "description": "Signed GitHub App installation URL."
+      },
+      "GithubInstallationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "app_kind": {
+            "$ref": "#/components/schemas/GithubAppKind"
+          },
+          "github_installation_id": {
+            "type": "integer",
+            "title": "Github Installation Id"
+          },
+          "account_login": {
+            "type": "string",
+            "title": "Account Login"
+          },
+          "account_type": {
+            "type": "string",
+            "title": "Account Type"
+          },
+          "repository_selection": {
+            "type": "string",
+            "title": "Repository Selection"
+          },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count",
+            "default": 0
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization_id",
+          "app_kind",
+          "github_installation_id",
+          "account_login",
+          "account_type",
+          "repository_selection",
+          "created_at"
+        ],
+        "title": "GithubInstallationRead",
+        "description": "Linked GitHub App installation summary."
       },
       "HTTPValidationError": {
         "properties": {
@@ -4093,6 +5314,18 @@
               }
             ],
             "title": "Monitor Name"
+          },
+          "deployment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Id"
           },
           "type": {
             "$ref": "#/components/schemas/IncidentType"
@@ -5530,6 +6763,33 @@
         ],
         "title": "Page[DeliveryRead]"
       },
+      "Page_DeploymentRead_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentRead"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Page[DeploymentRead]"
+      },
       "Page_IncidentRead_": {
         "properties": {
           "data": {
@@ -5968,6 +7228,40 @@
             ],
             "title": "Environment"
           },
+          "deployment_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentSourceMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deployment_branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Branch"
+          },
+          "deployment_workflow_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Workflow Name"
+          },
           "ai_enabled": {
             "anyOf": [
               {
@@ -6023,6 +7317,71 @@
         "type": "object",
         "title": "ProjectUptimeRead",
         "description": "Project uptime percentages over standard windows."
+      },
+      "QueuedSyncRead": {
+        "properties": {
+          "queued": {
+            "type": "boolean",
+            "title": "Queued",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "QueuedSyncRead",
+        "description": "Response confirming an installation sync job was enqueued."
+      },
+      "RepositoryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "github_repo_id": {
+            "type": "integer",
+            "title": "Github Repo Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "default_branch": {
+            "type": "string",
+            "title": "Default Branch"
+          },
+          "is_private": {
+            "type": "boolean",
+            "title": "Is Private"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          },
+          "is_archived": {
+            "type": "boolean",
+            "title": "Is Archived"
+          },
+          "covered_by": {
+            "items": {
+              "$ref": "#/components/schemas/GithubAppKind"
+            },
+            "type": "array",
+            "title": "Covered By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "github_repo_id",
+          "full_name",
+          "default_branch",
+          "is_private",
+          "html_url",
+          "is_archived",
+          "covered_by"
+        ],
+        "title": "RepositoryRead",
+        "description": "Repository synchronized under an organization."
       },
       "ResetPasswordRequest": {
         "properties": {
@@ -6193,6 +7552,30 @@
         ],
         "title": "SingleResponse[DeployTokenCreatedRead]"
       },
+      "SingleResponse_DeploymentRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeploymentRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[DeploymentRead]"
+      },
+      "SingleResponse_GithubInstallUrlRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GithubInstallUrlRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[GithubInstallUrlRead]"
+      },
       "SingleResponse_IncidentEventRead_": {
         "properties": {
           "data": {
@@ -6325,6 +7708,18 @@
         ],
         "title": "SingleResponse[ProjectSummaryRead]"
       },
+      "SingleResponse_QueuedSyncRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/QueuedSyncRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[QueuedSyncRead]"
+      },
       "SingleResponse_TestNotificationResponse_": {
         "properties": {
           "data": {
@@ -6368,6 +7763,18 @@
         ],
         "title": "SingleResponse[UserRead]"
       },
+      "SingleResponse_WebhookAcceptedRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WebhookAcceptedRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[WebhookAcceptedRead]"
+      },
       "SingleResponse_list_ChannelRead__": {
         "properties": {
           "data": {
@@ -6399,6 +7806,22 @@
           "data"
         ],
         "title": "SingleResponse[list[DeployTokenRead]]"
+      },
+      "SingleResponse_list_GithubInstallationRead__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/GithubInstallationRead"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[list[GithubInstallationRead]]"
       },
       "SingleResponse_list_IncidentEventRead__": {
         "properties": {
@@ -6479,6 +7902,22 @@
           "data"
         ],
         "title": "SingleResponse[list[OrgWithRoleRead]]"
+      },
+      "SingleResponse_list_RepositoryRead__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryRead"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[list[RepositoryRead]]"
       },
       "SingleResponse_list_SessionRead__": {
         "properties": {
@@ -6797,6 +8236,23 @@
         ],
         "title": "VerifyEmailRequest",
         "description": "Token payload for email verification."
+      },
+      "WebhookAcceptedRead": {
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted",
+            "default": true
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "WebhookAcceptedRead",
+        "description": "Response confirming webhook delivery acceptance."
       }
     }
   }

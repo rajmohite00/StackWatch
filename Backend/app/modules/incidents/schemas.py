@@ -25,6 +25,7 @@ class IncidentRead(BaseModel):
     project_name: str | None = None
     monitor_id: UUID | None = None
     monitor_name: str | None = None
+    deployment_id: UUID | None = None
     type: IncidentType
     severity: IncidentSeverity
     status: IncidentStatus

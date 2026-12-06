@@ -98,6 +98,10 @@ def run_retention_cleanup(db: Session) -> None:
         text("DELETE FROM notification_deliveries WHERE created_at < :cutoff"),
         {"cutoff": now - timedelta(days=SSL_AND_DELIVERY_RETENTION_DAYS)},
     )
+    db.execute(
+        text("DELETE FROM github_webhook_deliveries WHERE received_at < :cutoff"),
+        {"cutoff": now - timedelta(days=SOFT_DELETE_RETENTION_DAYS)},
+    )
 
 
 @celery_app.task(name="maintenance.manage_partitions", queue="default", soft_time_limit=300)

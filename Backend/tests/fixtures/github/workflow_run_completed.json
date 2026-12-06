@@ -1,0 +1,22 @@
+{
+  "action": "completed",
+  "workflow_run": {
+    "id": 4400991,
+    "name": "Deploy Production",
+    "head_branch": "main",
+    "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "conclusion": "success",
+    "html_url": "https://github.com/acme/checkout-api/actions/runs/4400991",
+    "run_started_at": "2026-12-06T14:20:00Z",
+    "updated_at": "2026-12-06T14:23:10Z",
+    "head_commit": {
+      "message": "Speed up cart serialization",
+      "author": { "name": "Marcus Vance" }
+    }
+  },
+  "repository": {
+    "id": 9001001,
+    "full_name": "acme/checkout-api"
+  },
+  "installation": { "id": 777001 }
+}

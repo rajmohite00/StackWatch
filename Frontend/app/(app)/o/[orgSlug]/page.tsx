@@ -196,37 +196,46 @@ export default function OrgOverviewPage() {
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>SSL certificates &amp; deployments</CardTitle>
+                <CardTitle>Recent deployments &amp; SSL alerts</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
-                {data.ssl_expiring.length > 0 ? (
+              <CardContent className="space-y-4">
+                {data.recent_deployments.length > 0 ? (
                   <ul className="space-y-2">
-                    {data.ssl_expiring.map((cert) => {
-                      const monId = String(cert.monitor_id ?? "");
-                      const projId = String(cert.project_id ?? "");
-                      const valid = Boolean(cert.is_valid);
-                      const days =
-                        typeof cert.days_remaining === "number" ? cert.days_remaining : null;
+                    {data.recent_deployments.slice(0, 5).map((dep) => {
+                      const depId = String(dep.id ?? "");
+                      const projId = String(dep.project_id ?? "");
+                      const depStatus = String(dep.status ?? "pending");
                       return (
                         <li
-                          key={monId}
+                          key={depId}
                           className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
-                            {valid ? (
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-status-degraded" />
-                            ) : (
-                              <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-status-down" />
-                            )}
+                          <div className="min-w-0 space-y-0.5">
                             <Link
-                              href={`/o/${orgSlug}/projects/${projId}/monitors/${monId}`}
-                              className="truncate font-medium text-text hover:underline"
+                              href={`/o/${orgSlug}/projects/${projId}/deployments/${depId}`}
+                              className="block truncate font-medium text-text hover:underline"
                             >
-                              {String(cert.monitor_name ?? cert.hostname ?? "Monitor")}
+                              {typeof dep.commit_message === "string" && dep.commit_message
+                                ? dep.commit_message
+                                : `Deployment ${String(dep.external_id ?? "")}`}
                             </Link>
+                            <p className="text-muted">
+                              {typeof dep.project_name === "string" && dep.project_name
+                                ? `${dep.project_name} • `
+                                : ""}
+                              {String(dep.environment ?? "production")}
+                            </p>
                           </div>
-                          <Badge variant={valid ? "warning" : "destructive"}>
-                            {valid && days !== null ? `${days}d left` : "Invalid"}
+                          <Badge
+                            variant={
+                              depStatus === "success"
+                                ? "success"
+                                : depStatus === "failure" || depStatus === "error"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {depStatus}
                           </Badge>
                         </li>
                       );
@@ -234,8 +243,46 @@ export default function OrgOverviewPage() {
                   </ul>
                 ) : (
                   <p className="text-sm text-muted">
-                    All monitored TLS certificates are valid and have more than 30 days remaining.
+                    No deployments received yet. Connect a GitHub repository or push releases with a deploy token.
                   </p>
+                )}
+
+                {data.ssl_expiring.length > 0 && (
+                  <div className="space-y-2 border-t border-border pt-3">
+                    <p className="text-xs font-medium text-muted">Expiring or invalid SSL certificates</p>
+                    <ul className="space-y-2">
+                      {data.ssl_expiring.map((cert) => {
+                        const monId = String(cert.monitor_id ?? "");
+                        const projId = String(cert.project_id ?? "");
+                        const valid = Boolean(cert.is_valid);
+                        const days =
+                          typeof cert.days_remaining === "number" ? cert.days_remaining : null;
+                        return (
+                          <li
+                            key={monId}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              {valid ? (
+                                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-status-degraded" />
+                              ) : (
+                                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-status-down" />
+                              )}
+                              <Link
+                                href={`/o/${orgSlug}/projects/${projId}/monitors/${monId}`}
+                                className="truncate font-medium text-text hover:underline"
+                              >
+                                {String(cert.monitor_name ?? cert.hostname ?? "Monitor")}
+                              </Link>
+                            </div>
+                            <Badge variant={valid ? "warning" : "destructive"}>
+                              {valid && days !== null ? `${days}d left` : "Invalid"}
+                            </Badge>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 )}
               </CardContent>
             </Card>

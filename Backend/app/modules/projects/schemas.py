@@ -42,6 +42,9 @@ class ProjectUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=500)
     production_url: str | None = Field(default=None, max_length=2048)
     environment: str | None = Field(default=None, min_length=1, max_length=40)
+    deployment_source: DeploymentSourceMode | None = None
+    deployment_branch: str | None = Field(default=None, max_length=255)
+    deployment_workflow_name: str | None = Field(default=None, max_length=255)
     ai_enabled: bool | None = None
 
 

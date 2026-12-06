@@ -51,12 +51,26 @@ export default function ProjectOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={(summary.status as MonitorStatusValue) || "unknown"} />
           <span className="text-sm text-muted">
             Open incidents: {summary.open_incident_count}
           </span>
+          {summary.latest_deployment && typeof summary.latest_deployment.id === "string" && (
+            <Link
+              href={`/o/${params.orgSlug}/projects/${params.projectId}/deployments/${summary.latest_deployment.id}`}
+              className="rounded-md border border-border bg-surface px-2.5 py-0.5 text-xs text-muted hover:text-text"
+            >
+              Latest deploy:{" "}
+              <span className="font-mono text-text">
+                {typeof summary.latest_deployment.commit_sha === "string"
+                  ? summary.latest_deployment.commit_sha.slice(0, 7)
+                  : String(summary.latest_deployment.external_id ?? "")}
+              </span>{" "}
+              ({String(summary.latest_deployment.status ?? "unknown")})
+            </Link>
+          )}
         </div>
         {canCreate && (
           <Button asChild size="sm">

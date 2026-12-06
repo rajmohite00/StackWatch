@@ -33,6 +33,9 @@ class Incident(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     monitor_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("monitors.id", ondelete="SET NULL"), nullable=True
     )
+    deployment_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("deployments.id", ondelete="SET NULL"), nullable=True
+    )
     type: Mapped[IncidentType] = mapped_column(
         Enum(IncidentType, name="incident_type", values_callable=lambda e: [m.value for m in e]),
         nullable=False,

@@ -18,6 +18,10 @@ from app.core.errors import BadRequestError, ForbiddenError, NotFoundError, Unau
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.auth import service as auth_service
 from app.modules.auth.models import UserSession
+from app.modules.deployments import queries as deployment_queries
+from app.modules.deployments.models import Deployment
+from app.modules.github import queries as github_queries
+from app.modules.github.models import GithubInstallation
 from app.modules.incidents import queries as incident_queries
 from app.modules.incidents.models import Incident
 from app.modules.monitors.models import Monitor
@@ -81,6 +85,26 @@ class ChannelContext:
     """Resolved notification channel, organization, and current user's membership."""
 
     channel: NotificationChannel
+    organization: Organization
+    membership: Membership
+    user: User
+
+
+@dataclass(frozen=True, slots=True)
+class GithubInstallationContext:
+    """Resolved GitHub installation, organization, and current user's membership."""
+
+    installation: GithubInstallation
+    organization: Organization
+    membership: Membership
+    user: User
+
+
+@dataclass(frozen=True, slots=True)
+class DeploymentContext:
+    """Resolved deployment, organization, and current user's membership."""
+
+    deployment: Deployment
     organization: Organization
     membership: Membership
     user: User
@@ -253,6 +277,60 @@ def load_channel_for_user(min_role: MembershipRole) -> Callable[..., ChannelCont
             raise ForbiddenError()
         return ChannelContext(
             channel=channel,
+            organization=org,
+            membership=membership,
+            user=user,
+        )
+
+    return _dependency
+
+
+def load_github_installation_for_user(
+    min_role: MembershipRole,
+) -> Callable[..., GithubInstallationContext]:
+    """Dependency loading a linked GitHub installation joined with user's org membership."""
+
+    def _dependency(
+        installation_id: UUID,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ) -> GithubInstallationContext:
+        resolved = github_queries.get_installation_for_user(
+            db, installation_id=installation_id, user_id=user.id
+        )
+        if resolved is None:
+            raise NotFoundError("GitHub installation not found.")
+        installation, org, membership = resolved
+        if not has_min_role(membership.role, min_role):
+            raise ForbiddenError()
+        return GithubInstallationContext(
+            installation=installation,
+            organization=org,
+            membership=membership,
+            user=user,
+        )
+
+    return _dependency
+
+
+def load_deployment_for_user(min_role: MembershipRole) -> Callable[..., DeploymentContext]:
+    """Dependency loading a deployment joined with user's org membership."""
+
+    def _dependency(
+        deployment_id: UUID,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ) -> DeploymentContext:
+        resolved = deployment_queries.get_deployment_for_user(
+            db, deployment_id=deployment_id, user_id=user.id
+        )
+        if resolved is None:
+            raise NotFoundError("Deployment not found.")
+        deployment, org, membership = resolved
+        if not has_min_role(membership.role, min_role):
+            raise ForbiddenError()
+        return DeploymentContext(
+            deployment=deployment,
             organization=org,
             membership=membership,
             user=user,

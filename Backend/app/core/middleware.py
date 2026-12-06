@@ -36,15 +36,30 @@ CSRF_EXEMPT_EXACT = frozenset(
 )
 
 
-def _origin_matches(header_value: str | None, expected_origin: str) -> bool:
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "[::1]", "::1"})
+
+
+def _origin_matches(
+    header_value: str | None,
+    expected_origin: str,
+    *,
+    allow_loopback_alias: bool = False,
+) -> bool:
     if not header_value:
         return False
     parsed = urlsplit(header_value)
     expected = urlsplit(expected_origin)
-    return (
-        parsed.scheme.lower() == expected.scheme.lower()
-        and parsed.netloc.lower() == expected.netloc.lower()
-    )
+    if parsed.scheme.lower() != expected.scheme.lower():
+        return False
+    if parsed.netloc.lower() == expected.netloc.lower():
+        return True
+    if not allow_loopback_alias:
+        return False
+    p_host = (parsed.hostname or "").lower()
+    e_host = (expected.hostname or "").lower()
+    p_port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    e_port = expected.port or (443 if expected.scheme.lower() == "https" else 80)
+    return p_port == e_port and p_host in _LOOPBACK_HOSTS and e_host in _LOOPBACK_HOSTS
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
@@ -108,12 +123,17 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # Origin/Referer check for cookie-backed endpoints (skip if absent in non-browser tests)
+        allow_loopback = settings.app_env == "development"
         origin = request.headers.get("Origin")
         referer = request.headers.get("Referer")
         if origin is not None:
-            if not _origin_matches(origin, settings.public_app_url):
+            if not _origin_matches(
+                origin, settings.public_app_url, allow_loopback_alias=allow_loopback
+            ):
                 return self._csrf_error(request, "Origin mismatch.")
-        elif referer is not None and not _origin_matches(referer, settings.public_app_url):
+        elif referer is not None and not _origin_matches(
+            referer, settings.public_app_url, allow_loopback_alias=allow_loopback
+        ):
             return self._csrf_error(request, "Referer mismatch.")
 
         if path in CSRF_EXEMPT_EXACT:

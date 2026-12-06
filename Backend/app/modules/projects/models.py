@@ -5,10 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, func, text
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
+from app.modules.projects.enums import DeploymentSourceMode
 
 
 class Project(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
@@ -26,6 +27,21 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     environment: Mapped[str] = mapped_column(
         String(40), nullable=False, default="production", server_default=text("'production'")
     )
+    repository_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("repositories.id", ondelete="SET NULL"), nullable=True
+    )
+    deployment_source: Mapped[DeploymentSourceMode] = mapped_column(
+        Enum(
+            DeploymentSourceMode,
+            name="deployment_source_mode",
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        nullable=False,
+        default=DeploymentSourceMode.API_ONLY,
+        server_default=text("'api_only'"),
+    )
+    deployment_branch: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    deployment_workflow_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     ai_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
@@ -39,6 +55,7 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
             postgresql_where=text("deleted_at IS NULL"),
         ),
         Index("ix_projects_organization_id", "organization_id"),
+        Index("ix_projects_repository_id", "repository_id"),
     )
 
 

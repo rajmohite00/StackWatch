@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import re
 import secrets
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import column, select, table
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -20,6 +21,7 @@ from app.modules.audit.schemas import AuditRequestContext
 from app.modules.organizations.enums import MembershipRole
 from app.modules.organizations.models import Organization
 from app.modules.projects import queries as project_queries
+from app.modules.projects.enums import DeploymentSourceMode
 from app.modules.projects.models import Project, ProjectDeployToken
 from app.modules.projects.schemas import (
     OrganizationOverviewRead,
@@ -57,7 +59,51 @@ def _build_unique_project_slug(db: Session, org_id: UUID, name: str) -> str:
     return f"proj-{secrets.token_hex(6)}"
 
 
-def to_project_read(project: Project) -> ProjectRead:
+def _load_repository_ref(db: Session | None, repository_id: UUID | None) -> dict[str, Any] | None:
+    if db is None or repository_id is None:
+        return None
+    repos_tbl = table(
+        "repositories",
+        column("id"),
+        column("full_name"),
+        column("default_branch"),
+        column("html_url"),
+        column("is_private"),
+        column("core_installation_id"),
+        column("code_installation_id"),
+        column("removed_at"),
+    )
+    row = db.execute(
+        select(
+            repos_tbl.c.id,
+            repos_tbl.c.full_name,
+            repos_tbl.c.default_branch,
+            repos_tbl.c.html_url,
+            repos_tbl.c.is_private,
+            repos_tbl.c.core_installation_id,
+            repos_tbl.c.code_installation_id,
+            repos_tbl.c.removed_at,
+        ).where(repos_tbl.c.id == repository_id)
+    ).first()
+    if row is None:
+        return None
+    covered_by: list[str] = []
+    if row.core_installation_id is not None:
+        covered_by.append("core")
+    if row.code_installation_id is not None:
+        covered_by.append("code_access")
+    return {
+        "id": str(row.id),
+        "full_name": row.full_name,
+        "default_branch": row.default_branch,
+        "html_url": row.html_url,
+        "is_private": bool(row.is_private),
+        "covered_by": covered_by,
+        "disconnected": row.removed_at is not None or not covered_by,
+    }
+
+
+def to_project_read(project: Project, *, db: Session | None = None) -> ProjectRead:
     """Map a Project ORM model to ProjectRead."""
     return ProjectRead(
         id=project.id,
@@ -67,6 +113,10 @@ def to_project_read(project: Project) -> ProjectRead:
         description=project.description,
         production_url=project.production_url,
         environment=project.environment,
+        repository=_load_repository_ref(db, project.repository_id),
+        deployment_source=project.deployment_source or DeploymentSourceMode.API_ONLY,
+        deployment_branch=project.deployment_branch,
+        deployment_workflow_name=project.deployment_workflow_name,
         ai_enabled=project.ai_enabled,
         created_at=project.created_at,
     )
@@ -143,12 +193,15 @@ def update_project(
     *,
     request_ctx: AuditRequestContext | None = None,
 ) -> Project:
-    """Update project fields. Changing ai_enabled requires role >= admin."""
-    if data.ai_enabled is not None and actor_role not in (
-        MembershipRole.OWNER,
-        MembershipRole.ADMIN,
-    ):
-        raise ForbiddenError(message="Only admins or owners can change AI settings.")
+    """Update project fields. Changing AI or deployment settings requires role >= admin."""
+    is_admin = actor_role in (MembershipRole.OWNER, MembershipRole.ADMIN)
+    if (
+        data.ai_enabled is not None
+        or data.deployment_source is not None
+        or "deployment_branch" in data.model_fields_set
+        or "deployment_workflow_name" in data.model_fields_set
+    ) and not is_admin:
+        raise ForbiddenError(message="Only admins or owners can change AI or deployment settings.")
 
     settings = get_settings()
     if data.name is not None:
@@ -164,6 +217,20 @@ def update_project(
             project.production_url = None
     if data.environment is not None:
         project.environment = data.environment.strip()
+    if data.deployment_source is not None:
+        project.deployment_source = data.deployment_source
+    if "deployment_branch" in data.model_fields_set:
+        project.deployment_branch = (
+            data.deployment_branch.strip()
+            if data.deployment_branch and data.deployment_branch.strip()
+            else None
+        )
+    if "deployment_workflow_name" in data.model_fields_set:
+        project.deployment_workflow_name = (
+            data.deployment_workflow_name.strip()
+            if data.deployment_workflow_name and data.deployment_workflow_name.strip()
+            else None
+        )
     if data.ai_enabled is not None:
         project.ai_enabled = data.ai_enabled
 

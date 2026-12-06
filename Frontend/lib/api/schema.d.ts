@@ -1028,6 +1028,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/github/install-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Github Install Url
+         * @description Return a signed GitHub App installation URL for an organization admin.
+         */
+        get: operations["get_github_install_url_api_v1_github_install_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Github Oauth Callback
+         * @description Handle GitHub App OAuth installation callback and redirect to workspace integrations.
+         */
+        get: operations["github_oauth_callback_api_v1_github_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/github/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Org Github Installations
+         * @description List linked GitHub App installations for an organization.
+         */
+        get: operations["list_org_github_installations_api_v1_organizations__org_id__github_installations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/installations/{installation_id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Github Installation
+         * @description Trigger an asynchronous repository resync for a linked GitHub installation.
+         */
+        post: operations["sync_github_installation_api_v1_github_installations__installation_id__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/installations/{installation_id}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Installation Repositories
+         * @description List repositories synced under a linked GitHub installation.
+         */
+        get: operations["list_installation_repositories_api_v1_github_installations__installation_id__repositories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Connect Project Repository
+         * @description Connect a synced repository and deployment source mode to a project.
+         */
+        put: operations["connect_project_repository_api_v1_projects__project_id__repository_put"];
+        post?: never;
+        /**
+         * Disconnect Project Repository
+         * @description Disconnect repository and revert project deployment source to api_only.
+         */
+        delete: operations["disconnect_project_repository_api_v1_projects__project_id__repository_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Core Github Webhook
+         * @description Verify and accept StackWatch Core GitHub App webhook deliveries.
+         */
+        post: operations["receive_core_github_webhook_api_v1_webhooks_github_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/github-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Code Github Webhook
+         * @description Verify and accept StackWatch Code Access GitHub App webhook deliveries.
+         */
+        post: operations["receive_code_github_webhook_api_v1_webhooks_github_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Deployments
+         * @description List deployments for a project with optional status/time filters.
+         */
+        get: operations["list_project_deployments_api_v1_projects__project_id__deployments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deployments/{deployment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Deployment
+         * @description Return full details for a single deployment.
+         */
+        get: operations["get_deployment_api_v1_deployments__deployment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingest/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest Deployment
+         * @description Ingest a deployment from customer CI using a scoped project deploy token.
+         */
+        post: operations["ingest_deployment_api_v1_ingest_deployments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1211,6 +1435,22 @@ export interface components {
             channel_id: string;
         };
         /**
+         * ConnectRepositoryRequest
+         * @description Payload for PUT /projects/{project_id}/repository.
+         */
+        ConnectRepositoryRequest: {
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            deployment_source: components["schemas"]["DeploymentSourceMode"];
+            /** Deployment Branch */
+            deployment_branch?: string | null;
+            /** Deployment Workflow Name */
+            deployment_workflow_name?: string | null;
+        };
+        /**
          * DeliveryRead
          * @description Notification delivery history record.
          */
@@ -1303,6 +1543,34 @@ export interface components {
             revoked_at?: string | null;
         };
         /**
+         * DeploymentIngestRequest
+         * @description Payload accepted by POST /ingest/deployments.
+         */
+        DeploymentIngestRequest: {
+            /** External Id */
+            external_id: string;
+            /**
+             * Environment
+             * @default production
+             */
+            environment: string;
+            status: components["schemas"]["DeploymentStatus"];
+            /** Commit Sha */
+            commit_sha?: string | null;
+            /** Commit Message */
+            commit_message?: string | null;
+            /** Commit Author */
+            commit_author?: string | null;
+            /** Ref */
+            ref?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+        };
+        /**
          * DeploymentMarkerRead
          * @description Deployment marker overlay for response-time charts.
          */
@@ -1325,11 +1593,83 @@ export interface components {
             finished_at: string;
         };
         /**
+         * DeploymentRead
+         * @description Deployment record returned by list, detail, and ingest endpoints.
+         */
+        DeploymentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Repository Id */
+            repository_id?: string | null;
+            source: components["schemas"]["DeploymentSource"];
+            /** External Id */
+            external_id: string;
+            /** Environment */
+            environment: string;
+            status: components["schemas"]["DeploymentStatus"];
+            /** Commit Sha */
+            commit_sha?: string | null;
+            /** Commit Message */
+            commit_message?: string | null;
+            /** Commit Author */
+            commit_author?: string | null;
+            /** Ref */
+            ref?: string | null;
+            /** Html Url */
+            html_url?: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Verdict */
+            verdict?: string | null;
+            /**
+             * Inferred
+             * @default false
+             */
+            inferred: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * DeploymentSource
+         * @description Origin mechanism of a recorded deployment.
+         * @enum {string}
+         */
+        DeploymentSource: "github_deployment" | "workflow_run" | "push" | "api";
+        /**
          * DeploymentSourceMode
          * @description Configured deployment source for a project (persisted in Phase 5).
          * @enum {string}
          */
         DeploymentSourceMode: "github_deployments" | "workflow_runs" | "push_to_branch" | "api_only";
+        /**
+         * DeploymentStatus
+         * @description Execution lifecycle state of a deployment.
+         * @enum {string}
+         */
+        DeploymentStatus: "pending" | "in_progress" | "success" | "failure" | "error" | "inactive";
         /** FeatureFlagsRead */
         FeatureFlagsRead: {
             /** Ai */
@@ -1346,6 +1686,59 @@ export interface components {
         ForgotPasswordRequest: {
             /** Email */
             email: string;
+        };
+        /**
+         * GithubAppKind
+         * @description Dual GitHub App architecture kinds.
+         * @enum {string}
+         */
+        GithubAppKind: "core" | "code_access";
+        /**
+         * GithubInstallUrlRead
+         * @description Signed GitHub App installation URL.
+         */
+        GithubInstallUrlRead: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * GithubInstallationRead
+         * @description Linked GitHub App installation summary.
+         */
+        GithubInstallationRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            app_kind: components["schemas"]["GithubAppKind"];
+            /** Github Installation Id */
+            github_installation_id: number;
+            /** Account Login */
+            account_login: string;
+            /** Account Type */
+            account_type: string;
+            /** Repository Selection */
+            repository_selection: string;
+            /** Suspended At */
+            suspended_at?: string | null;
+            /** Removed At */
+            removed_at?: string | null;
+            /**
+             * Repository Count
+             * @default 0
+             */
+            repository_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1440,6 +1833,8 @@ export interface components {
             monitor_id?: string | null;
             /** Monitor Name */
             monitor_name?: string | null;
+            /** Deployment Id */
+            deployment_id?: string | null;
             type: components["schemas"]["IncidentType"];
             severity: components["schemas"]["IncidentSeverity"];
             status: components["schemas"]["IncidentStatus"];
@@ -2002,6 +2397,13 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[DeploymentRead] */
+        Page_DeploymentRead_: {
+            /** Data */
+            data: components["schemas"]["DeploymentRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[IncidentRead] */
         Page_IncidentRead_: {
             /** Data */
@@ -2164,6 +2566,11 @@ export interface components {
             production_url?: string | null;
             /** Environment */
             environment?: string | null;
+            deployment_source?: components["schemas"]["DeploymentSourceMode"] | null;
+            /** Deployment Branch */
+            deployment_branch?: string | null;
+            /** Deployment Workflow Name */
+            deployment_workflow_name?: string | null;
             /** Ai Enabled */
             ai_enabled?: boolean | null;
         };
@@ -2178,6 +2585,42 @@ export interface components {
             d7?: number | null;
             /** D30 */
             d30?: number | null;
+        };
+        /**
+         * QueuedSyncRead
+         * @description Response confirming an installation sync job was enqueued.
+         */
+        QueuedSyncRead: {
+            /**
+             * Queued
+             * @default true
+             */
+            queued: boolean;
+        };
+        /**
+         * RepositoryRead
+         * @description Repository synchronized under an organization.
+         */
+        RepositoryRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Github Repo Id */
+            github_repo_id: number;
+            /** Full Name */
+            full_name: string;
+            /** Default Branch */
+            default_branch: string;
+            /** Is Private */
+            is_private: boolean;
+            /** Html Url */
+            html_url: string;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Covered By */
+            covered_by: components["schemas"]["GithubAppKind"][];
         };
         /**
          * ResetPasswordRequest
@@ -2248,6 +2691,14 @@ export interface components {
         SingleResponse_DeployTokenCreatedRead_: {
             data: components["schemas"]["DeployTokenCreatedRead"];
         };
+        /** SingleResponse[DeploymentRead] */
+        SingleResponse_DeploymentRead_: {
+            data: components["schemas"]["DeploymentRead"];
+        };
+        /** SingleResponse[GithubInstallUrlRead] */
+        SingleResponse_GithubInstallUrlRead_: {
+            data: components["schemas"]["GithubInstallUrlRead"];
+        };
         /** SingleResponse[IncidentEventRead] */
         SingleResponse_IncidentEventRead_: {
             data: components["schemas"]["IncidentEventRead"];
@@ -2292,6 +2743,10 @@ export interface components {
         SingleResponse_ProjectSummaryRead_: {
             data: components["schemas"]["ProjectSummaryRead"];
         };
+        /** SingleResponse[QueuedSyncRead] */
+        SingleResponse_QueuedSyncRead_: {
+            data: components["schemas"]["QueuedSyncRead"];
+        };
         /** SingleResponse[TestNotificationResponse] */
         SingleResponse_TestNotificationResponse_: {
             data: components["schemas"]["TestNotificationResponse"];
@@ -2304,6 +2759,10 @@ export interface components {
         SingleResponse_UserRead_: {
             data: components["schemas"]["UserRead"];
         };
+        /** SingleResponse[WebhookAcceptedRead] */
+        SingleResponse_WebhookAcceptedRead_: {
+            data: components["schemas"]["WebhookAcceptedRead"];
+        };
         /** SingleResponse[list[ChannelRead]] */
         SingleResponse_list_ChannelRead__: {
             /** Data */
@@ -2313,6 +2772,11 @@ export interface components {
         SingleResponse_list_DeployTokenRead__: {
             /** Data */
             data: components["schemas"]["DeployTokenRead"][];
+        };
+        /** SingleResponse[list[GithubInstallationRead]] */
+        SingleResponse_list_GithubInstallationRead__: {
+            /** Data */
+            data: components["schemas"]["GithubInstallationRead"][];
         };
         /** SingleResponse[list[IncidentEventRead]] */
         SingleResponse_list_IncidentEventRead__: {
@@ -2338,6 +2802,11 @@ export interface components {
         SingleResponse_list_OrgWithRoleRead__: {
             /** Data */
             data: components["schemas"]["OrgWithRoleRead"][];
+        };
+        /** SingleResponse[list[RepositoryRead]] */
+        SingleResponse_list_RepositoryRead__: {
+            /** Data */
+            data: components["schemas"]["RepositoryRead"][];
         };
         /** SingleResponse[list[SessionRead]] */
         SingleResponse_list_SessionRead__: {
@@ -2473,6 +2942,22 @@ export interface components {
         VerifyEmailRequest: {
             /** Token */
             token: string;
+        };
+        /**
+         * WebhookAcceptedRead
+         * @description Response confirming webhook delivery acceptance.
+         */
+        WebhookAcceptedRead: {
+            /**
+             * Accepted
+             * @default true
+             */
+            accepted: boolean;
+            /**
+             * Duplicate
+             * @default false
+             */
+            duplicate: boolean;
         };
     };
     responses: never;
@@ -4446,6 +4931,399 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_DeliveryRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_github_install_url_api_v1_github_install_url_get: {
+        parameters: {
+            query: {
+                organization_id: string;
+                app?: components["schemas"]["GithubAppKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_GithubInstallUrlRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_oauth_callback_api_v1_github_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                installation_id?: number | null;
+                setup_action?: string | null;
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_org_github_installations_api_v1_organizations__org_id__github_installations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_GithubInstallationRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_github_installation_api_v1_github_installations__installation_id__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_QueuedSyncRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_installation_repositories_api_v1_github_installations__installation_id__repositories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_RepositoryRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_project_repository_api_v1_projects__project_id__repository_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectRepositoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ProjectRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_project_repository_api_v1_projects__project_id__repository_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_core_github_webhook_api_v1_webhooks_github_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-hub-signature-256"?: string | null;
+                "x-github-delivery"?: string | null;
+                "x-github-event"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_WebhookAcceptedRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_code_github_webhook_api_v1_webhooks_github_code_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-hub-signature-256"?: string | null;
+                "x-github-delivery"?: string | null;
+                "x-github-event"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_WebhookAcceptedRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_deployments_api_v1_projects__project_id__deployments_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["DeploymentStatus"] | null;
+                from?: string | null;
+                to?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DeploymentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_deployment_api_v1_deployments__deployment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_DeploymentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_deployment_api_v1_ingest_deployments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeploymentIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_DeploymentRead_"];
                 };
             };
             /** @description Validation Error */

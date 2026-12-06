@@ -11,7 +11,7 @@ from uuid import UUID
 
 import httpx
 import structlog
-from sqlalchemy import func, select, text
+from sqlalchemy import column, func, select, table, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -28,6 +28,7 @@ from app.modules.checks.models import CheckResult, SslCheck
 from app.modules.checks.schemas import (
     CheckResultRead,
     CheckTimingsRead,
+    DeploymentMarkerRead,
     MonitorMetricsRead,
     SslCheckRead,
 )
@@ -907,16 +908,130 @@ def rollup_hour(db: Session, target_hour: datetime | None = None) -> int:
     return upserted
 
 
+def _list_deployment_markers(
+    db: Session, *, project_id: UUID, range_key: str
+) -> list[DeploymentMarkerRead]:
+    now = utcnow()
+    delta_map = {
+        "24h": timedelta(hours=24),
+        "7d": timedelta(days=7),
+        "30d": timedelta(days=30),
+        "90d": timedelta(days=90),
+    }
+    since = now - delta_map.get(range_key, timedelta(hours=24))
+    dep_tbl = table(
+        "deployments",
+        column("id"),
+        column("project_id"),
+        column("status"),
+        column("commit_sha"),
+        column("commit_message"),
+        column("commit_author"),
+        column("finished_at"),
+    )
+    rows = db.execute(
+        select(
+            dep_tbl.c.id,
+            dep_tbl.c.commit_sha,
+            dep_tbl.c.commit_message,
+            dep_tbl.c.commit_author,
+            dep_tbl.c.finished_at,
+        )
+        .where(
+            dep_tbl.c.project_id == project_id,
+            dep_tbl.c.finished_at.is_not(None),
+            dep_tbl.c.finished_at >= since,
+        )
+        .order_by(dep_tbl.c.finished_at.asc())
+        .limit(50)
+    ).all()
+    markers: list[DeploymentMarkerRead] = []
+    for row in rows:
+        if row.finished_at is not None:
+            markers.append(
+                DeploymentMarkerRead(
+                    id=row.id,
+                    commit_sha=row.commit_sha,
+                    commit_message=row.commit_message,
+                    commit_author=row.commit_author,
+                    finished_at=row.finished_at,
+                )
+            )
+    return markers
+
+
+def _list_deployments_for_summary(
+    db: Session,
+    *,
+    organization_id: UUID | None = None,
+    project_id: UUID | None = None,
+    limit: int = 10,
+) -> list[dict[str, Any]]:
+    dep_tbl = table(
+        "deployments",
+        column("id"),
+        column("organization_id"),
+        column("project_id"),
+        column("source"),
+        column("external_id"),
+        column("environment"),
+        column("status"),
+        column("commit_sha"),
+        column("commit_message"),
+        column("commit_author"),
+        column("ref"),
+        column("html_url"),
+        column("started_at"),
+        column("finished_at"),
+    )
+    sort_expr = func.coalesce(dep_tbl.c.finished_at, dep_tbl.c.started_at)
+    stmt = select(dep_tbl)
+    if project_id is not None:
+        stmt = stmt.where(dep_tbl.c.project_id == project_id)
+    if organization_id is not None:
+        stmt = stmt.where(dep_tbl.c.organization_id == organization_id)
+    stmt = stmt.order_by(sort_expr.desc()).limit(limit)
+
+    rows = db.execute(stmt).mappings().all()
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        started_at = row["started_at"]
+        finished_at = row["finished_at"]
+        items.append(
+            {
+                "id": str(row["id"]),
+                "project_id": str(row["project_id"]),
+                "source": str(row["source"]),
+                "external_id": str(row["external_id"]),
+                "environment": str(row["environment"]),
+                "status": str(row["status"]),
+                "commit_sha": row["commit_sha"],
+                "commit_message": row["commit_message"],
+                "commit_author": row["commit_author"],
+                "ref": row["ref"],
+                "html_url": row["html_url"],
+                "started_at": format_iso_utc(started_at)
+                if isinstance(started_at, datetime)
+                else None,
+                "finished_at": format_iso_utc(finished_at)
+                if isinstance(finished_at, datetime)
+                else None,
+            }
+        )
+    return items
+
+
 def get_metrics(db: Session, monitor: Monitor, *, range_key: str) -> MonitorMetricsRead:
     """Return time-series latency and uptime metrics for a monitor."""
     bucket_seconds, points, uptime_pct = check_queries.get_monitor_metrics(
         db, monitor_id=monitor.id, range_key=range_key
     )
+    markers = _list_deployment_markers(db, project_id=monitor.project_id, range_key=range_key)
     return MonitorMetricsRead(
         bucket_seconds=bucket_seconds,
         points=points,
         uptime_pct=uptime_pct,
-        deployments=[],
+        deployments=markers,
     )
 
 
@@ -941,12 +1056,13 @@ def get_project_summary_live(
         or 0
     )
 
+    latest_deps = _list_deployments_for_summary(db, project_id=project.id, limit=1)
     return ProjectSummaryRead(
         status=check_queries.derive_project_status(monitors),
         uptime=ProjectUptimeRead(h24=h24, d7=d7, d30=d30),
         uptime_days=days,  # type: ignore[arg-type]
         monitors=[monitors_service.to_monitor_read(m).model_dump() for m in monitors],
-        latest_deployment=None,
+        latest_deployment=latest_deps[0] if latest_deps else None,
         open_incident_count=open_incident_count,
     )
 
@@ -978,6 +1094,7 @@ def get_organization_overview_live(db: Session, org: Organization) -> Organizati
                 p95_24h = p95_vals[-1]
                 avg_samples.append(p95_24h)
 
+        project_latest_deps = _list_deployments_for_summary(db, project_id=project.id, limit=1)
         project_rows.append(
             ProjectStatusSummaryRead(
                 id=project.id,
@@ -988,8 +1105,15 @@ def get_organization_overview_live(db: Session, org: Organization) -> Organizati
                 uptime_30d=d30,
                 p95_24h_ms=p95_24h,
                 sparkline=sparkline,
+                last_deployment=project_latest_deps[0] if project_latest_deps else None,
             )
         )
+
+    project_name_map = {p.id: p.name for p in projects}
+    recent_deployments_list = _list_deployments_for_summary(db, organization_id=org.id, limit=10)
+    for item in recent_deployments_list:
+        pid = UUID(item["project_id"])
+        item["project_name"] = project_name_map.get(pid)
 
     open_incident_rows = [
         inc
@@ -1019,7 +1143,7 @@ def get_organization_overview_live(db: Session, org: Organization) -> Organizati
     return OrganizationOverviewRead(
         projects=project_rows,
         open_incidents=open_incidents_serialized,
-        recent_deployments=[],
+        recent_deployments=recent_deployments_list,
         ssl_expiring=ssl_expiring_list,
         kpis=OverviewKpisRead(
             projects_total=len(project_rows),

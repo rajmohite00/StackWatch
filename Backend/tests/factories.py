@@ -14,6 +14,10 @@ from app.core.time import utcnow
 from app.modules.auth.enums import EmailTokenPurpose
 from app.modules.auth.models import EmailToken, UserSession
 from app.modules.checks.models import SslCheck
+from app.modules.deployments.enums import DeploymentSource, DeploymentStatus
+from app.modules.deployments.models import Deployment
+from app.modules.github.enums import GithubAppKind
+from app.modules.github.models import GithubInstallation, Repository
 from app.modules.incidents.enums import IncidentSeverity, IncidentStatus, IncidentType
 from app.modules.incidents.models import Incident
 from app.modules.monitors.enums import HttpMethod, MonitorType
@@ -308,3 +312,83 @@ def make_notification_channel(
     db.add(ch)
     db.flush()
     return ch
+
+
+def make_github_installation(
+    db: Session,
+    *,
+    org: Organization,
+    installed_by: User | None = None,
+    app_kind: GithubAppKind = GithubAppKind.CORE,
+    github_installation_id: int = 777001,
+) -> GithubInstallation:
+    inst = GithubInstallation(
+        organization_id=org.id,
+        app_kind=app_kind,
+        github_installation_id=github_installation_id,
+        account_login="acme",
+        account_type="Organization",
+        account_github_id=5001,
+        repository_selection="selected",
+        permissions={"metadata": "read", "deployments": "read"},
+        installed_by_user_id=installed_by.id if installed_by else None,
+    )
+    db.add(inst)
+    db.flush()
+    return inst
+
+
+def make_repository(
+    db: Session,
+    *,
+    org: Organization,
+    core_installation: GithubInstallation | None = None,
+    code_installation: GithubInstallation | None = None,
+    github_repo_id: int = 9001001,
+    full_name: str = "acme/checkout-api",
+) -> Repository:
+    repo = Repository(
+        organization_id=org.id,
+        github_repo_id=github_repo_id,
+        full_name=full_name,
+        default_branch="main",
+        is_private=False,
+        html_url=f"https://github.com/{full_name}",
+        is_archived=False,
+        core_installation_id=core_installation.id if core_installation else None,
+        code_installation_id=code_installation.id if code_installation else None,
+    )
+    db.add(repo)
+    db.flush()
+    return repo
+
+
+def make_deployment(
+    db: Session,
+    *,
+    project: Project,
+    repository: Repository | None = None,
+    source: DeploymentSource = DeploymentSource.API,
+    external_id: str | None = None,
+    status: DeploymentStatus = DeploymentStatus.SUCCESS,
+) -> Deployment:
+    now = utcnow()
+    dep = Deployment(
+        organization_id=project.organization_id,
+        project_id=project.id,
+        repository_id=repository.id if repository else None,
+        source=source,
+        external_id=external_id or f"run-{secrets.token_hex(4)}",
+        environment=project.environment,
+        status=status,
+        commit_sha="3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        commit_message="Release build",
+        commit_author="developer",
+        ref="main",
+        html_url="https://github.com/acme/checkout-api/actions/runs/1",
+        started_at=now - timedelta(minutes=2),
+        finished_at=now,
+    )
+    db.add(dep)
+    db.flush()
+    return dep
