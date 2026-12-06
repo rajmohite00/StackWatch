@@ -21,8 +21,13 @@ from app.main import create_app
 class FakePipeline:
     """Minimal Redis pipeline stub for unit/API tests."""
 
-    def __init__(self, store: dict[str, list[tuple[str, int]]]) -> None:
+    def __init__(
+        self,
+        store: dict[str, list[tuple[str, int]]],
+        kv: dict[str, str] | None = None,
+    ) -> None:
         self._store = store
+        self._kv = kv if kv is not None else {}
         self._ops: list[tuple[str, tuple[Any, ...]]] = []
 
     def zremrangebyscore(self, key: str, min_score: int, max_score: int) -> FakePipeline:
@@ -39,6 +44,10 @@ class FakePipeline:
 
     def expire(self, key: str, seconds: int) -> FakePipeline:
         self._ops.append(("expire", (key, seconds)))
+        return self
+
+    def incr(self, key: str) -> FakePipeline:
+        self._ops.append(("incr", (key,)))
         return self
 
     def execute(self) -> list[Any]:
@@ -61,6 +70,11 @@ class FakePipeline:
                 results.append(len(mapping))
             elif op == "expire":
                 results.append(True)
+            elif op == "incr":
+                (key,) = args
+                next_val = int(self._kv.get(key, "0")) + 1
+                self._kv[key] = str(next_val)
+                results.append(next_val)
         self._ops.clear()
         return results
 
@@ -93,7 +107,7 @@ class FakeRedis:
         return removed
 
     def pipeline(self, transaction: bool = True) -> FakePipeline:  # noqa: ARG002
-        return FakePipeline(self._zsets)
+        return FakePipeline(self._zsets, self._kv)
 
     def close(self) -> None:
         return None
