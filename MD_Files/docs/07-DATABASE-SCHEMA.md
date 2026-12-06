@@ -596,6 +596,16 @@ Indexes: `ix_audit_logs_org_time (organization_id, created_at DESC)`, `ix_audit_
 
 Retention: 14 days (payloads may contain commit messages).
 
+### 3.8 PostgreSQL Row-Level Security (Phase 11.2)
+
+- **Application runtime role:** `stackwatch_app` (`NOLOGIN`, `NOBYPASSRLS`) receives `SELECT, INSERT, UPDATE, DELETE` on tenant application tables and `SELECT, INSERT` only on `audit_logs` (preserving append-only immutability at the DB grant layer).
+- **Transaction-scoped GUCs (`set_local`):**
+  - `app.current_org_id` — active tenant UUID bound by FastAPI dependencies (`deps.py`) once membership/resource ownership is verified.
+  - `app.current_user_id` — authenticated user UUID bound by `get_auth_context`.
+  - `app.rls_bypass` — `'on'` strictly for background maintenance/system tasks outside tenant request scope.
+- **Helper function:** `public.app_has_org_access(target_org_id uuid)` (`STABLE SECURITY DEFINER`, `SET search_path = public`) returns `true` when `app.rls_bypass = 'on'`, when `target_org_id = nullif(current_setting('app.current_org_id', true), '')::uuid`, or (when `app.current_org_id` is unset/empty) when `memberships` links `(target_org_id, nullif(current_setting('app.current_user_id', true), '')::uuid)`.
+- **Covered tables:** `organizations`, `memberships`, `audit_logs`, `incident_events`, `ai_feedback`, and all 19 additional `organization_id` tenant tables (`ai_analyses`, `check_results` + partitions, `check_rollups_hourly`, `code_access_grants`, `code_suggestions`, `deployment_comparisons`, `deployments`, `github_installations`, `incidents`, `invitations`, `monitors`, `notification_channels`, `notification_deliveries`, `project_deploy_tokens`, `projects`, `pull_request_proposals`, `reports`, `repositories`, `ssl_checks`).
+
 ## 4. Retention summary (enforced by `maintenance.retention_cleanup`)
 
 | Data | Retention |

@@ -86,6 +86,46 @@ def _flush_after_commit(db: Session) -> None:
         callback()
 
 
+def _is_postgresql_session(db: Session) -> bool:
+    bind = getattr(db, "get_bind", None)
+    if bind is None:
+        return False
+    engine_or_conn = db.get_bind()
+    return engine_or_conn is not None and engine_or_conn.dialect.name == "postgresql"
+
+
+def set_rls_context(
+    db: Session,
+    *,
+    organization_id: UUID | None = None,
+    user_id: UUID | None = None,
+    bypass: bool = False,
+) -> None:
+    """Bind transaction-local PostgreSQL GUCs used by Row-Level Security policies."""
+    if not _is_postgresql_session(db):
+        return
+    db.execute(
+        text(
+            "SELECT "
+            "set_config('app.current_org_id', :org_id, true), "
+            "set_config('app.current_user_id', :user_id, true), "
+            "set_config('app.rls_bypass', :bypass, true)"
+        ),
+        {
+            "org_id": str(organization_id) if organization_id is not None else "",
+            "user_id": str(user_id) if user_id is not None else "",
+            "bypass": "on" if bypass else "off",
+        },
+    )
+
+
+def activate_app_role(db: Session) -> None:
+    """Switch the current PostgreSQL transaction to the non-BYPASSRLS stackwatch_app role."""
+    if not _is_postgresql_session(db):
+        return
+    db.execute(text("SET LOCAL ROLE stackwatch_app"))
+
+
 def get_db() -> Generator[Session, None, None]:
     """FastAPI unit-of-work dependency: commit on success, rollback on error."""
     session = get_session_factory()()

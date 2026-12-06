@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.db import get_db
+from app.core.db import get_db, set_rls_context
 from app.core.errors import BadRequestError, ForbiddenError, NotFoundError, UnauthenticatedError
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.auth import service as auth_service
@@ -154,6 +154,7 @@ def get_auth_context(
     if not raw_token:
         raise UnauthenticatedError()
     session, user = auth_service.resolve_session(db, raw_token)
+    set_rls_context(db, user_id=user.id)
     return AuthContext(user=user, session=session)
 
 
@@ -186,6 +187,7 @@ def require_org_role(min_role: MembershipRole) -> Callable[..., OrgContext]:
         org, membership = resolved
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
+        set_rls_context(db, organization_id=org.id, user_id=user.id)
         return OrgContext(organization=org, membership=membership, user=user)
 
     return _dependency
@@ -205,6 +207,7 @@ def load_project_for_user(min_role: MembershipRole) -> Callable[..., ProjectCont
         project, membership = resolved
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
+        set_rls_context(db, organization_id=project.organization_id, user_id=user.id)
         return ProjectContext(project=project, membership=membership, user=user)
 
     return _dependency
@@ -232,6 +235,7 @@ def load_monitor_for_user(min_role: MembershipRole) -> Callable[..., MonitorCont
         monitor, membership = row[0], row[1]
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
+        set_rls_context(db, organization_id=monitor.organization_id, user_id=user.id)
         return MonitorContext(monitor=monitor, membership=membership, user=user)
 
     return _dependency
@@ -253,6 +257,7 @@ def load_incident_for_user(min_role: MembershipRole) -> Callable[..., IncidentCo
         incident, org, membership = resolved
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
+        set_rls_context(db, organization_id=org.id, user_id=user.id)
         return IncidentContext(
             incident=incident,
             organization=org,
@@ -282,6 +287,7 @@ def load_channel_for_user(min_role: MembershipRole) -> Callable[..., ChannelCont
             raise NotFoundError("Notification channel not found.")
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
+        set_rls_context(db, organization_id=org.id, user_id=user.id)
         return ChannelContext(
             channel=channel,
             organization=org,
@@ -310,6 +316,7 @@ def load_github_installation_for_user(
         installation, org, membership = resolved
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
+        set_rls_context(db, organization_id=org.id, user_id=user.id)
         return GithubInstallationContext(
             installation=installation,
             organization=org,
@@ -336,6 +343,7 @@ def load_deployment_for_user(min_role: MembershipRole) -> Callable[..., Deployme
         deployment, org, membership = resolved
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
+        set_rls_context(db, organization_id=org.id, user_id=user.id)
         return DeploymentContext(
             deployment=deployment,
             organization=org,

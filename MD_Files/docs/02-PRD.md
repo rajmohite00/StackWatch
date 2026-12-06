@@ -121,8 +121,10 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-24.2 Owners/admins can invite by email with a role; invitations expire after 7 days.
 - FR-24.3 Owners/admins can change roles and remove members; admins cannot modify owners. There must always be at least one owner.
 - FR-24.4 Every resource belongs to exactly one organization; members of other organizations can never read or modify it.
+- FR-24.5 PostgreSQL Row-Level Security (`stackwatch_app`, transaction-scoped GUC context `app.current_org_id` / `app.current_user_id`) enforces tenant isolation at the database layer as defense in depth.
 - AC-24.1 Given user A in org X and user B only in org Y, when B requests any org X resource by ID, then the response is `404 not_found` (not `403`, to avoid confirming existence).
 - AC-24.2 Given an invitation accepted by a user whose email differs from the invited email, then acceptance fails with `400 invitation_email_mismatch`.
+- AC-24.3 Given a database query executed as `stackwatch_app` without matching tenant GUC context (or targeting a foreign `organization_id`), PostgreSQL RLS returns 0 rows on reads and rejects cross-tenant writes.
 
 ### F-02 Dashboard
 - FR-02.1 The organization overview shows: count of projects by status, open incidents, monitors down, upcoming SSL expiries (< 30 days), recent deployments (last 10) and 24-hour response-time sparkline per project.

@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.db import after_commit
+from app.core.db import after_commit, set_rls_context
 from app.core.errors import (
     BadRequestError,
     ConflictError,
@@ -118,6 +118,7 @@ def signup(
     )
     db.add(user)
     db.flush()
+    set_rls_context(db, user_id=user.id)
 
     org_service.create_personal_organization(db, user, request_ctx=request_ctx)
     _session, raw_session_token, csrf_token = _create_session(db, user, request_ctx=request_ctx)
@@ -224,6 +225,7 @@ def login(
 
     user.last_login_at = utcnow()
     db.flush()
+    set_rls_context(db, user_id=user.id)
 
     _clear_failed_logins(redis_client, data.email)
     _session, raw_session_token, csrf_token = _create_session(db, user, request_ctx=request_ctx)
@@ -277,6 +279,7 @@ def login_with_optional_2fa(
 
     user.last_login_at = utcnow()
     db.flush()
+    set_rls_context(db, user_id=user.id)
 
     _clear_failed_logins(redis_client, data.email)
     _session, raw_session_token, csrf_token = _create_session(db, user, request_ctx=request_ctx)
@@ -338,6 +341,7 @@ def complete_2fa_login(
     totp_service.revoke_2fa_challenge(challenge_token, redis_client=redis_client)
     user.last_login_at = utcnow()
     db.flush()
+    set_rls_context(db, user_id=user.id)
     _clear_failed_logins(redis_client, user.email)
     _session, raw_session_token, csrf_token = _create_session(db, user, request_ctx=request_ctx)
     audit_service.record(

@@ -37,7 +37,7 @@
 - Background tasks receive IDs and re-load data; any data they write inherits `organization_id` from the parent record, never from task arguments alone.
 - Cross-tenant references are validated: e.g. connecting a repository requires `repository.organization_id == project.organization_id`; notification channel `project_ids` must belong to the same org.
 - Automated **isolation test suite** (see [13-TESTING](13-TESTING.md) §5.1) calls every endpoint with a user from another organization and expects `404`.
-- Defense in depth (roadmap Phase 11): PostgreSQL Row-Level Security policies on tenant tables.
+- **PostgreSQL Row-Level Security (Phase 11.2):** defense-in-depth policies enabled across `organizations`, `memberships`, `audit_logs`, `incident_events`, `ai_feedback`, and all `organization_id` tenant tables for the non-`BYPASSRLS` role `stackwatch_app`, scoped via transaction-local GUCs (`app.current_org_id`, `app.current_user_id`, `app.rls_bypass`) set by the session dependency layer (`set_rls_context` in [db.py](../../Backend/app/core/db.py)) and enforced via `public.app_has_org_access(uuid)`. `stackwatch_app` holds `SELECT, INSERT` only (no `UPDATE`/`DELETE`) on `audit_logs`.
 
 ## 4. Secrets management
 
