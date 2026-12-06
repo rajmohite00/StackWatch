@@ -81,7 +81,8 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 | Method & path | Auth | Request | Response | Errors |
 |---|---|---|---|---|
 | `POST /auth/signup` | public | `{email, password, full_name}` | `201 {data: User}` + `sw_session`, `sw_csrf` cookies | `409 email_taken`, `422`, `429` |
-| `POST /auth/login` | public | `{email, password}` | `200 {data: User}` + `sw_session`, `sw_csrf` cookies | `401 invalid_credentials`, `429` |
+| `POST /auth/login` | public | `{email, password}` | `200 {data: LoginResponse}` (`User + requires_2fa: false` + cookies, or `{requires_2fa: true, challenge_token}` without cookies) | `401 invalid_credentials`, `429` |
+| `POST /auth/2fa/verify` | public | `{challenge_token, code}` | `200 {data: User}` + `sw_session`, `sw_csrf` cookies | `400 invalid_token`, `401 invalid_credentials`, `429` |
 | `POST /auth/logout` | session | — | `204` | `401` |
 | `GET /auth/me` | session | — | `200 {data: {user: User, organizations: [OrgWithRole]}}` | `401` |
 | `GET /auth/csrf` | session | — | `204` + refreshed `sw_csrf` cookie | `401` |
@@ -90,7 +91,7 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 | `POST /auth/forgot-password` | public | `{email}` | `204` (always) | `429` |
 | `POST /auth/reset-password` | public | `{token, new_password}` | `204` (all sessions revoked) | `400 invalid_token`, `422` |
 
-`User`: `{id, email, full_name, email_verified: bool, created_at}`
+`User`: `{id, email, full_name, email_verified: bool, totp_enabled: bool, created_at}`
 
 ### 5.3 Users
 
@@ -98,6 +99,11 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 |---|---|---|---|
 | `PATCH /users/me` | session | `{full_name}` | `200 {data: User}` |
 | `POST /users/me/password` | session | `{current_password, new_password}` | `204` (other sessions revoked) |
+| `GET /users/me/2fa` | session | — | `200 {data: {enabled, enabled_at, remaining_recovery_codes}}` |
+| `POST /users/me/2fa/setup` | session | `{current_password}` | `200 {data: {secret, otpauth_uri}}` |
+| `POST /users/me/2fa/confirm` | session | `{code}` | `200 {data: {enabled: true, recovery_codes: [str]}}` (codes shown once) |
+| `POST /users/me/2fa/recovery-codes` | session | `{current_password}` | `200 {data: {recovery_codes: [str]}}` |
+| `DELETE /users/me/2fa` | session | `{current_password, code}` | `204` |
 | `GET /users/me/sessions` | session | — | `200 {data: [{id, ip_address, user_agent, created_at, last_seen_at, current: bool}]}` |
 | `DELETE /users/me/sessions/{session_id}` | session | — | `204` |
 | `DELETE /users/me` | session | `{password}` | `204` · `409 last_owner` |

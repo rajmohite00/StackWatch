@@ -68,3 +68,21 @@ class EmailToken(UUIDPrimaryKeyMixin, Base):
     )
 
     __table_args__ = (Index("ix_email_tokens_user_purpose", "user_id", "purpose"),)
+
+
+class UserRecoveryCode(UUIDPrimaryKeyMixin, Base):
+    """Hashed single-use recovery code for TOTP 2FA."""
+
+    __tablename__ = "user_recovery_codes"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (Index("ix_recovery_codes_user_id", "user_id"),)

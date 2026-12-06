@@ -28,6 +28,7 @@ def update_me(
             email=user.email,
             full_name=user.full_name,
             email_verified=user.email_verified,
+            totp_enabled=user.totp_enabled,
             created_at=user.created_at,
         )
     )

@@ -22,7 +22,7 @@
 - **Email tokens:** 256-bit random, hashed, single use; verification valid 48 h, reset valid 30 min, invitation valid 7 days.
 - **Account enumeration:** login and password reset return generic responses. Signup returns `409 email_taken` for an existing email — an accepted, documented risk mitigated by signup rate limits (common SaaS trade-off for usability).
 - **Brute force:** per-IP and per-email limits (§7). After 10 failed logins for an email within 1 hour, further attempts for that email require waiting 15 minutes (returns `429`), and the account owner receives an email notice.
-- **2FA:** not in v1.0 (roadmap Phase 11). Owners are encouraged to use strong passwords; GitHub write actions additionally require typed confirmation.
+- **2FA:** Optional RFC 6238 TOTP two-factor authentication with Fernet-encrypted secrets, Redis 30s time-step replay prevention, 8 SHA-256 hashed single-use recovery codes, and 5-minute single-use login challenge tokens. GitHub write actions additionally require typed confirmation.
 
 ## 3. Authorization and data isolation
 
@@ -111,7 +111,7 @@ Written in the same DB transaction as the action (`audit.record()`); entries are
 
 | Category | Actions |
 |---|---|
-| Auth | `auth.signup`, `auth.login_succeeded`, `auth.login_failed` (email hash only), `auth.logout`, `auth.password_changed`, `auth.password_reset`, `auth.session_revoked`, `user.deleted` |
+| Auth | `auth.signup`, `auth.login_succeeded`, `auth.login_failed` (email hash only), `auth.logout`, `auth.password_changed`, `auth.password_reset`, `auth.session_revoked`, `auth.totp_enabled`, `auth.totp_disabled`, `auth.totp_recovery_used`, `auth.totp_recovery_regenerated`, `user.deleted` |
 | Organization | `organization.created`, `organization.updated`, `organization.deleted`, `member.invited`, `member.joined`, `member.role_changed`, `member.removed`, `ownership.transferred` |
 | Projects/monitors | `project.created`, `project.deleted`, `monitor.created`, `monitor.updated` (changed fields, no secret values), `monitor.deleted`, `deploy_token.created`, `deploy_token.revoked` |
 | GitHub | `github.installation_linked`, `github.installation_link_rejected`, `github.installation_removed`, `repository.connected`, `repository.disconnected`, `code_access.granted`, `code_access.revoked` |

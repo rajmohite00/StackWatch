@@ -107,12 +107,14 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-01.7 Users can delete their account. If they are the sole owner of an organization with other members, they must transfer ownership first.
 - FR-01.8 Login, signup and reset endpoints are rate limited (see [12-SECURITY](12-SECURITY.md) §7).
 - FR-01.9 Login failures and password-reset requests must not reveal whether an email is registered (generic messages). Signup returns `409 email_taken` for an existing email; this accepted risk is mitigated by signup rate limits (see [12-SECURITY](12-SECURITY.md) §2).
+- FR-01.10 (Phase 11.1) Users may enable optional RFC 6238 TOTP two-factor authentication using an authenticator app; enabling 2FA requires password confirmation plus a valid 6-digit TOTP code, generates 8 single-use hashed recovery codes shown once, and revokes other active sessions. Disabling or regenerating recovery codes requires password confirmation plus a valid TOTP or recovery code. When 2FA is enabled, login issues a short-lived single-use 2FA challenge token rather than a session cookie until verified.
 
 **Acceptance criteria**
 - AC-01.1 Given a new email, when I sign up, then I am signed in, a personal organization named "<Full name>'s workspace" exists with me as `owner`, and a verification email is queued.
 - AC-01.2 Given 6 failed logins in 1 minute from one IP, then the 6th returns `429` with code `rate_limited`.
 - AC-01.3 Given a reset token used once, when it is used again, then the response is `400 invalid_token`.
 - AC-01.4 Given I revoke a session, then requests with that cookie return `401 unauthenticated`.
+- AC-01.5 Given TOTP 2FA is enabled on an account, when logging in with valid password, then a 2FA challenge is returned without setting session cookies until verified by a valid TOTP code or unused recovery code.
 
 ### F-24 Organizations, members and roles
 - FR-24.1 Users can create additional organizations and switch between them.

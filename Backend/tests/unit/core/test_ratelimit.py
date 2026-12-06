@@ -120,3 +120,9 @@ def test_rate_limit_dependency_sets_headers_and_respects_disabled(
     with TestClient(no_redis_app) as tc2:
         assert tc2.get("/open").status_code == 200
         assert tc2.get("/strict").status_code == 503
+
+    from app.core.config import Settings
+
+    no_redis_app.state.settings = Settings(app_env="test", rate_limit_enabled=False)
+    with TestClient(no_redis_app) as tc3:
+        assert tc3.get("/strict").status_code == 200

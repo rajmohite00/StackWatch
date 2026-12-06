@@ -16,6 +16,7 @@ export default defineConfig({
       "tests/components/phase7-components.test.tsx",
       "tests/components/diff-viewer.test.tsx",
       "tests/components/pr-status-card.test.tsx",
+      "tests/components/two-factor-card.test.tsx",
     ],
   },
   resolve: {

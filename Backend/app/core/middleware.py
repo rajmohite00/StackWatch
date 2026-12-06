@@ -27,6 +27,7 @@ CSRF_EXEMPT_PREFIXES = (
 CSRF_EXEMPT_EXACT = frozenset(
     {
         "/api/v1/auth/login",
+        "/api/v1/auth/2fa/verify",
         "/api/v1/auth/signup",
         "/api/v1/auth/forgot-password",
         "/api/v1/auth/reset-password",

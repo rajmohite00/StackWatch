@@ -68,12 +68,27 @@ Notation: **PK** primary key, **FK** foreign key, **U** unique, **NN** not null.
 | password_hash | text | NN | Argon2id encoded string |
 | full_name | varchar(120) | NN | |
 | email_verified_at | timestamptz | | |
+| totp_enabled | boolean | NN default false | RFC 6238 TOTP 2FA enabled flag |
+| totp_secret_encrypted | bytea | | Fernet-encrypted Base32 TOTP secret |
+| totp_pending_secret_encrypted | bytea | | Pending setup secret prior to confirmation |
+| totp_enabled_at | timestamptz | | |
 | is_active | boolean | NN default true | Operators can disable |
 | last_login_at | timestamptz | | |
 | created_at, updated_at | timestamptz | NN | |
 | deleted_at | timestamptz | | |
 
 Indexes: `ux_users_email_active (email) WHERE deleted_at IS NULL`.
+
+#### `user_recovery_codes`
+| Column | Type | Constraints |
+|---|---|---|
+| id | uuid | PK |
+| user_id | uuid | FK → users.id CASCADE, NN |
+| code_hash | char(64) | NN |
+| used_at | timestamptz | |
+| created_at | timestamptz | NN |
+
+Index: `ix_recovery_codes_user_id (user_id)`.
 
 #### `user_sessions`
 | Column | Type | Constraints |

@@ -1,0 +1,18 @@
+{
+  "venvPath": "Backend",
+  "venv": ".venv",
+  "extraPaths": [
+    "Backend"
+  ],
+  "include": [
+    "Backend"
+  ],
+  "exclude": [
+    "Backend/.venv",
+    ".venv",
+    "Frontend/node_modules",
+    "Frontend/.next"
+  ],
+  "pythonPlatform": "Windows",
+  "typeCheckingMode": "basic"
+}

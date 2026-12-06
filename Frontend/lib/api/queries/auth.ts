@@ -8,10 +8,16 @@ export type AuthMeRead = components["schemas"]["AuthMeRead"];
 export type SessionRead = components["schemas"]["SessionRead"];
 export type SignupInput = components["schemas"]["SignupRequest"];
 export type LoginInput = components["schemas"]["LoginRequest"];
+export type LoginResponse = components["schemas"]["LoginResponse"];
+export type TotpStatusRead = components["schemas"]["TotpStatusRead"];
+export type TotpSetupResponse = components["schemas"]["TotpSetupResponse"];
+export type TotpConfirmResponse = components["schemas"]["TotpConfirmResponse"];
+export type TotpRecoveryCodesResponse = components["schemas"]["TotpRecoveryCodesResponse"];
 
 export const authKeys = {
   me: ["auth", "me"] as const,
   sessions: ["users", "me", "sessions"] as const,
+  totpStatus: ["users", "me", "2fa"] as const,
 };
 
 export const authMeQueryOptions = () =>
@@ -26,9 +32,62 @@ export const sessionsQueryOptions = () =>
     queryFn: () => apiFetch<{ data: SessionRead[] }>("/users/me/sessions").then((res) => res.data),
   });
 
-export async function login(input: LoginInput): Promise<UserRead> {
-  const res = await apiFetch<{ data: UserRead }>("/auth/login", { method: "POST", body: input });
+export const totpStatusQueryOptions = () =>
+  queryOptions({
+    queryKey: authKeys.totpStatus,
+    queryFn: () => apiFetch<{ data: TotpStatusRead }>("/users/me/2fa").then((res) => res.data),
+  });
+
+export async function login(input: LoginInput): Promise<LoginResponse> {
+  const res = await apiFetch<{ data: LoginResponse }>("/auth/login", { method: "POST", body: input });
   return res.data;
+}
+
+export async function verifyTwoFactorLogin(
+  challengeToken: string,
+  code: string
+): Promise<UserRead> {
+  const res = await apiFetch<{ data: UserRead }>("/auth/2fa/verify", {
+    method: "POST",
+    body: { challenge_token: challengeToken, code },
+  });
+  return res.data;
+}
+
+export async function setupTotp(currentPassword: string): Promise<TotpSetupResponse> {
+  const res = await apiFetch<{ data: TotpSetupResponse }>("/users/me/2fa/setup", {
+    method: "POST",
+    body: { current_password: currentPassword },
+  });
+  return res.data;
+}
+
+export async function confirmTotp(code: string): Promise<TotpConfirmResponse> {
+  const res = await apiFetch<{ data: TotpConfirmResponse }>("/users/me/2fa/confirm", {
+    method: "POST",
+    body: { code },
+  });
+  return res.data;
+}
+
+export async function regenerateRecoveryCodes(
+  currentPassword: string
+): Promise<TotpRecoveryCodesResponse> {
+  const res = await apiFetch<{ data: TotpRecoveryCodesResponse }>(
+    "/users/me/2fa/recovery-codes",
+    {
+      method: "POST",
+      body: { current_password: currentPassword },
+    }
+  );
+  return res.data;
+}
+
+export async function disableTotp(currentPassword: string, code: string): Promise<void> {
+  await apiFetch<void>("/users/me/2fa", {
+    method: "DELETE",
+    body: { current_password: currentPassword, code },
+  });
 }
 
 export async function signup(input: SignupInput): Promise<UserRead> {

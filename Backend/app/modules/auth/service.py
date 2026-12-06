@@ -31,6 +31,7 @@ from app.core.time import utcnow
 from app.modules.audit import service as audit_service
 from app.modules.audit.enums import ActorType
 from app.modules.audit.schemas import AuditRequestContext
+from app.modules.auth import totp_service
 from app.modules.auth.enums import EmailTokenPurpose
 from app.modules.auth.models import EmailToken, UserSession
 from app.modules.auth.schemas import LoginRequest, SignupRequest
@@ -235,6 +236,114 @@ def login(
         action="auth.login_succeeded",
         target_type="user",
         target_id=str(user.id),
+        request_ctx=request_ctx,
+    )
+    return user, raw_session_token, csrf_token
+
+
+def login_with_optional_2fa(
+    db: Session,
+    data: LoginRequest,
+    *,
+    redis_client: Redis | None = None,
+    request_ctx: AuditRequestContext | None = None,
+) -> tuple[User, str | None, str | None, str | None]:
+    """Verify password and either create session cookies or issue a 2FA challenge."""
+    _check_email_lockout(redis_client, data.email)
+
+    user = users_service.get_user_by_email(db, data.email)
+    if user is None or not user.is_active or not verify_password(data.password, user.password_hash):
+        _record_failed_login(redis_client, data.email, user)
+        audit_service.record(
+            db,
+            organization_id=None,
+            actor_type=ActorType.USER,
+            actor_user_id=user.id if user else None,
+            action="auth.login_failed",
+            target_type="user",
+            target_id=str(user.id) if user else None,
+            metadata={"email_hash": hash_token(data.email)},
+            request_ctx=request_ctx,
+        )
+        raise UnauthenticatedError(code="invalid_credentials", message="Invalid email or password.")
+
+    if needs_password_rehash(user.password_hash):
+        user.password_hash = hash_password(data.password)
+        db.flush()
+
+    if user.totp_enabled:
+        challenge_token = totp_service.issue_2fa_challenge(user.id, redis_client=redis_client)
+        return user, None, None, challenge_token
+
+    user.last_login_at = utcnow()
+    db.flush()
+
+    _clear_failed_logins(redis_client, data.email)
+    _session, raw_session_token, csrf_token = _create_session(db, user, request_ctx=request_ctx)
+    audit_service.record(
+        db,
+        organization_id=None,
+        actor_type=ActorType.USER,
+        actor_user_id=user.id,
+        action="auth.login_succeeded",
+        target_type="user",
+        target_id=str(user.id),
+        request_ctx=request_ctx,
+    )
+    return user, raw_session_token, csrf_token, None
+
+
+def complete_2fa_login(
+    db: Session,
+    *,
+    challenge_token: str,
+    code: str,
+    redis_client: Redis | None = None,
+    request_ctx: AuditRequestContext | None = None,
+) -> tuple[User, str, str]:
+    """Verify 2FA or recovery code for an active challenge token and start a session."""
+    user_id = totp_service.consume_2fa_challenge(challenge_token, redis_client=redis_client)
+    user = users_service.get_user_by_id(db, user_id)
+    if user is None or not user.is_active or not user.totp_enabled:
+        raise UnauthenticatedError(code="invalid_credentials", message="Invalid verification code.")
+
+    _check_email_lockout(redis_client, user.email)
+    try:
+        method = totp_service.verify_second_factor_code(
+            db,
+            user,
+            code=code,
+            redis_client=redis_client,
+            request_ctx=request_ctx,
+        )
+    except UnauthenticatedError:
+        _record_failed_login(redis_client, user.email, user)
+        audit_service.record(
+            db,
+            organization_id=None,
+            actor_type=ActorType.USER,
+            actor_user_id=user.id,
+            action="auth.login_failed",
+            target_type="user",
+            target_id=str(user.id),
+            metadata={"email_hash": hash_token(user.email), "reason": "invalid_2fa"},
+            request_ctx=request_ctx,
+        )
+        raise
+
+    user.last_login_at = utcnow()
+    db.flush()
+    _clear_failed_logins(redis_client, user.email)
+    _session, raw_session_token, csrf_token = _create_session(db, user, request_ctx=request_ctx)
+    audit_service.record(
+        db,
+        organization_id=None,
+        actor_type=ActorType.USER,
+        actor_user_id=user.id,
+        action="auth.login_succeeded",
+        target_type="user",
+        target_id=str(user.id),
+        metadata={"two_factor": method},
         request_ctx=request_ctx,
     )
     return user, raw_session_token, csrf_token

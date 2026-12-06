@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
-from app.core.crypto import _get_multi_fernet
+from sqlalchemy import select
+
+from app.core.crypto import _get_multi_fernet, rotate_token
+from app.core.db import session_scope
+from app.modules.users.models import User
 
 
 def main() -> int:
-    # Validate MultiFernet configuration; table rotation columns are added in Phases 3-4.
     _get_multi_fernet()
-    print("Encryption keys validated.")
+    rotated = 0
+    with session_scope() as db:
+        users = db.scalars(select(User)).all()
+        for user in users:
+            if user.totp_secret_encrypted is not None:
+                user.totp_secret_encrypted = rotate_token(user.totp_secret_encrypted)
+                rotated += 1
+            if user.totp_pending_secret_encrypted is not None:
+                user.totp_pending_secret_encrypted = rotate_token(
+                    user.totp_pending_secret_encrypted
+                )
+                rotated += 1
+    print(f"Encryption keys validated; rotated {rotated} encrypted TOTP field(s).")
     return 0
 
 

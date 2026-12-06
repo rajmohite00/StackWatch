@@ -119,13 +119,55 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "Authenticate with email and password and issue fresh session/CSRF cookies.",
+        "description": "Authenticate with email/password; issue cookies or a 2FA challenge if enabled.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_LoginResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/verify": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify Two Factor Login",
+        "description": "Verify TOTP or single-use recovery code for a pending login challenge.",
+        "operationId": "verify_two_factor_login_api_v1_auth_2fa_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorVerifyRequest"
               }
             }
           },
@@ -348,6 +390,187 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/2fa": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Get My 2Fa Status",
+        "description": "Return TOTP two-factor authentication status and remaining recovery code count.",
+        "operationId": "get_my_2fa_status_api_v1_users_me_2fa_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_TotpStatusRead_"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Disable My 2Fa",
+        "description": "Disable two-factor authentication after verifying password and TOTP/recovery code.",
+        "operationId": "disable_my_2fa_api_v1_users_me_2fa_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpDisableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/2fa/setup": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Setup My 2Fa",
+        "description": "Generate a pending Base32 secret and otpauth URI after verifying password.",
+        "operationId": "setup_my_2fa_api_v1_users_me_2fa_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_TotpSetupResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/2fa/confirm": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Confirm My 2Fa",
+        "description": "Verify initial TOTP code, enable 2FA, revoke other sessions, and return recovery codes.",
+        "operationId": "confirm_my_2fa_api_v1_users_me_2fa_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_TotpConfirmResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/2fa/recovery-codes": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Regenerate My 2Fa Recovery Codes",
+        "description": "Replace all unused recovery codes after verifying password.",
+        "operationId": "regenerate_my_2fa_recovery_codes_api_v1_users_me_2fa_recovery_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpRecoveryRegenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_TotpRecoveryCodesResponse_"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -8047,6 +8270,91 @@
         "title": "LoginRequest",
         "description": "Email/password login payload."
       },
+      "LoginResponse": {
+        "properties": {
+          "requires_2fa": {
+            "type": "boolean",
+            "title": "Requires 2Fa",
+            "default": false
+          },
+          "challenge_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge Token"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "email_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Verified"
+          },
+          "totp_enabled": {
+            "type": "boolean",
+            "title": "Totp Enabled",
+            "default": false
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "title": "LoginResponse",
+        "description": "Login result: full user data when authenticated or a 2FA challenge."
+      },
       "MemberUserRead": {
         "properties": {
           "id": {
@@ -10654,6 +10962,18 @@
         ],
         "title": "SingleResponse[InvitationRead]"
       },
+      "SingleResponse_LoginResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LoginResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[LoginResponse]"
+      },
       "SingleResponse_MembershipRead_": {
         "properties": {
           "data": {
@@ -10821,6 +11141,54 @@
           "data"
         ],
         "title": "SingleResponse[TestNotificationResponse]"
+      },
+      "SingleResponse_TotpConfirmResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TotpConfirmResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[TotpConfirmResponse]"
+      },
+      "SingleResponse_TotpRecoveryCodesResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TotpRecoveryCodesResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[TotpRecoveryCodesResponse]"
+      },
+      "SingleResponse_TotpSetupResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TotpSetupResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[TotpSetupResponse]"
+      },
+      "SingleResponse_TotpStatusRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TotpStatusRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[TotpStatusRead]"
       },
       "SingleResponse_Union_PullRequestProposalRead__NoneType__": {
         "properties": {
@@ -11337,6 +11705,166 @@
         "title": "TestNotificationResponse",
         "description": "Result of triggering a channel test notification."
       },
+      "TotpConfirmRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "TotpConfirmRequest",
+        "description": "6-digit authenticator verification code confirming TOTP enrollment."
+      },
+      "TotpConfirmResponse": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recovery Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "recovery_codes"
+        ],
+        "title": "TotpConfirmResponse",
+        "description": "Result of enabling TOTP 2FA with one-time plaintext recovery codes."
+      },
+      "TotpDisableRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "code"
+        ],
+        "title": "TotpDisableRequest",
+        "description": "Password plus active TOTP or recovery code required to disable 2FA."
+      },
+      "TotpRecoveryCodesResponse": {
+        "properties": {
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recovery Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recovery_codes"
+        ],
+        "title": "TotpRecoveryCodesResponse",
+        "description": "Newly issued single-use recovery codes (shown once)."
+      },
+      "TotpRecoveryRegenerateRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password"
+        ],
+        "title": "TotpRecoveryRegenerateRequest",
+        "description": "Password confirmation required to rotate all unused recovery codes."
+      },
+      "TotpSetupRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password"
+        ],
+        "title": "TotpSetupRequest",
+        "description": "Password confirmation required before initiating TOTP setup."
+      },
+      "TotpSetupResponse": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "title": "Secret"
+          },
+          "otpauth_uri": {
+            "type": "string",
+            "title": "Otpauth Uri"
+          }
+        },
+        "type": "object",
+        "required": [
+          "secret",
+          "otpauth_uri"
+        ],
+        "title": "TotpSetupResponse",
+        "description": "Base32 TOTP secret and otpauth URI generated during enrollment."
+      },
+      "TotpStatusRead": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "enabled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled At"
+          },
+          "remaining_recovery_codes": {
+            "type": "integer",
+            "title": "Remaining Recovery Codes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "TotpStatusRead",
+        "description": "Current user's two-factor authentication status."
+      },
       "TransferOwnershipRequest": {
         "properties": {
           "membership_id": {
@@ -11351,6 +11879,29 @@
         ],
         "title": "TransferOwnershipRequest",
         "description": "Payload to transfer organization ownership to another member."
+      },
+      "TwoFactorVerifyRequest": {
+        "properties": {
+          "challenge_token": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 16,
+            "title": "Challenge Token"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_token",
+          "code"
+        ],
+        "title": "TwoFactorVerifyRequest",
+        "description": "Payload to complete login using a TOTP code or single-use recovery code."
       },
       "UptimeDayRead": {
         "properties": {
@@ -11400,6 +11951,11 @@
           "email_verified": {
             "type": "boolean",
             "title": "Email Verified"
+          },
+          "totp_enabled": {
+            "type": "boolean",
+            "title": "Totp Enabled",
+            "default": false
           },
           "created_at": {
             "type": "string",

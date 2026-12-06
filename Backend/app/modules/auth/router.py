@@ -16,12 +16,15 @@ from app.core.ratelimit import rate_limit_dependency
 from app.core.security import generate_token
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.auth import service as auth_service
+from app.modules.auth import totp_service
 from app.modules.auth.schemas import (
     AuthMeRead,
     ForgotPasswordRequest,
     LoginRequest,
+    LoginResponse,
     ResetPasswordRequest,
     SignupRequest,
+    TwoFactorVerifyRequest,
     VerifyEmailRequest,
 )
 from app.modules.organizations import queries as org_queries
@@ -31,6 +34,14 @@ from app.modules.users.schemas import (
     AccountDeleteRequest,
     PasswordChangeRequest,
     SessionRead,
+    TotpConfirmRequest,
+    TotpConfirmResponse,
+    TotpDisableRequest,
+    TotpRecoveryCodesResponse,
+    TotpRecoveryRegenerateRequest,
+    TotpSetupRequest,
+    TotpSetupResponse,
+    TotpStatusRead,
     UserRead,
 )
 
@@ -98,6 +109,7 @@ def signup(
             email=user.email,
             full_name=user.full_name,
             email_verified=user.email_verified,
+            totp_enabled=user.totp_enabled,
             created_at=user.created_at,
         )
     )
@@ -105,7 +117,7 @@ def signup(
 
 @router.post(
     "/login",
-    response_model=SingleResponse[UserRead],
+    response_model=SingleResponse[LoginResponse],
     dependencies=[
         Depends(
             rate_limit_dependency(scope="auth_login", limit=5, window_seconds=60, fail_closed=True)
@@ -119,11 +131,57 @@ def login(
     redis_client: Redis = Depends(get_redis),
     settings: Settings = Depends(get_settings),
     request_ctx: AuditRequestContext = Depends(get_request_context),
-) -> SingleResponse[UserRead]:
-    """Authenticate with email and password and issue fresh session/CSRF cookies."""
-    user, session_token, csrf_token = auth_service.login(
+) -> SingleResponse[LoginResponse]:
+    """Authenticate with email/password; issue cookies or a 2FA challenge if enabled."""
+    user, session_token, csrf_token, challenge_token = auth_service.login_with_optional_2fa(
         db,
         payload,
+        redis_client=redis_client,
+        request_ctx=request_ctx,
+    )
+    if challenge_token is not None:
+        return SingleResponse(
+            data=LoginResponse(requires_2fa=True, challenge_token=challenge_token)
+        )
+    if session_token is not None and csrf_token is not None:
+        _set_auth_cookies(
+            response, session_token=session_token, csrf_token=csrf_token, settings=settings
+        )
+    return SingleResponse(
+        data=LoginResponse(
+            requires_2fa=False,
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            email_verified=user.email_verified,
+            totp_enabled=user.totp_enabled,
+            created_at=user.created_at,
+        )
+    )
+
+
+@router.post(
+    "/2fa/verify",
+    response_model=SingleResponse[UserRead],
+    dependencies=[
+        Depends(
+            rate_limit_dependency(scope="auth_2fa", limit=5, window_seconds=60, fail_closed=True)
+        )
+    ],
+)
+def verify_two_factor_login(
+    payload: TwoFactorVerifyRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    redis_client: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> SingleResponse[UserRead]:
+    """Verify TOTP or single-use recovery code for a pending login challenge."""
+    user, session_token, csrf_token = auth_service.complete_2fa_login(
+        db,
+        challenge_token=payload.challenge_token,
+        code=payload.code,
         redis_client=redis_client,
         request_ctx=request_ctx,
     )
@@ -136,6 +194,7 @@ def login(
             email=user.email,
             full_name=user.full_name,
             email_verified=user.email_verified,
+            totp_enabled=user.totp_enabled,
             created_at=user.created_at,
         )
     )
@@ -167,6 +226,7 @@ def get_me(
                 email=auth.user.email,
                 full_name=auth.user.full_name,
                 email_verified=auth.user.email_verified,
+                totp_enabled=auth.user.totp_enabled,
                 created_at=auth.user.created_at,
             ),
             organizations=[
@@ -300,6 +360,96 @@ def change_password(
         request_ctx=request_ctx,
     )
     auth_service.revoke_other_sessions(db, auth.user.id, auth.session.id)
+
+
+@user_security_router.get("/me/2fa", response_model=SingleResponse[TotpStatusRead])
+def get_my_2fa_status(
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+) -> SingleResponse[TotpStatusRead]:
+    """Return TOTP two-factor authentication status and remaining recovery code count."""
+    enabled, enabled_at, remaining = totp_service.get_totp_status(db, auth.user)
+    return SingleResponse(
+        data=TotpStatusRead(
+            enabled=enabled,
+            enabled_at=enabled_at,
+            remaining_recovery_codes=remaining,
+        )
+    )
+
+
+@user_security_router.post("/me/2fa/setup", response_model=SingleResponse[TotpSetupResponse])
+def setup_my_2fa(
+    payload: TotpSetupRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+) -> SingleResponse[TotpSetupResponse]:
+    """Generate a pending Base32 secret and otpauth URI after verifying password."""
+    secret, otpauth_uri = totp_service.start_totp_setup(
+        db,
+        auth.user,
+        current_password=payload.current_password,
+    )
+    return SingleResponse(data=TotpSetupResponse(secret=secret, otpauth_uri=otpauth_uri))
+
+
+@user_security_router.post("/me/2fa/confirm", response_model=SingleResponse[TotpConfirmResponse])
+def confirm_my_2fa(
+    payload: TotpConfirmRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    redis_client: Redis = Depends(get_redis),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> SingleResponse[TotpConfirmResponse]:
+    """Verify initial TOTP code, enable 2FA, revoke other sessions, and return recovery codes."""
+    recovery_codes = totp_service.confirm_totp_setup(
+        db,
+        auth.user,
+        current_session_id=auth.session.id,
+        code=payload.code,
+        redis_client=redis_client,
+        request_ctx=request_ctx,
+    )
+    return SingleResponse(data=TotpConfirmResponse(enabled=True, recovery_codes=recovery_codes))
+
+
+@user_security_router.post(
+    "/me/2fa/recovery-codes",
+    response_model=SingleResponse[TotpRecoveryCodesResponse],
+)
+def regenerate_my_2fa_recovery_codes(
+    payload: TotpRecoveryRegenerateRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> SingleResponse[TotpRecoveryCodesResponse]:
+    """Replace all unused recovery codes after verifying password."""
+    codes = totp_service.regenerate_recovery_codes(
+        db,
+        auth.user,
+        current_password=payload.current_password,
+        request_ctx=request_ctx,
+    )
+    return SingleResponse(data=TotpRecoveryCodesResponse(recovery_codes=codes))
+
+
+@user_security_router.delete("/me/2fa", status_code=status.HTTP_204_NO_CONTENT)
+def disable_my_2fa(
+    payload: TotpDisableRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    redis_client: Redis = Depends(get_redis),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> None:
+    """Disable two-factor authentication after verifying password and TOTP/recovery code."""
+    totp_service.disable_totp(
+        db,
+        auth.user,
+        current_password=payload.current_password,
+        code=payload.code,
+        redis_client=redis_client,
+        request_ctx=request_ctx,
+    )
 
 
 @user_security_router.get("/me/sessions", response_model=SingleResponse[list[SessionRead]])

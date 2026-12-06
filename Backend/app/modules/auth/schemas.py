@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+from uuid import UUID
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.organizations.schemas import OrgWithRoleRead
@@ -65,3 +68,23 @@ class AuthMeRead(BaseModel):
 
     user: UserRead
     organizations: list[OrgWithRoleRead]
+
+
+class LoginResponse(BaseModel):
+    """Login result: full user data when authenticated or a 2FA challenge."""
+
+    requires_2fa: bool = False
+    challenge_token: str | None = None
+    id: UUID | None = None
+    email: str | None = None
+    full_name: str | None = None
+    email_verified: bool | None = None
+    totp_enabled: bool = False
+    created_at: datetime | None = None
+
+
+class TwoFactorVerifyRequest(BaseModel):
+    """Payload to complete login using a TOTP code or single-use recovery code."""
+
+    challenge_token: str = Field(min_length=16, max_length=512)
+    code: str = Field(min_length=6, max_length=32)

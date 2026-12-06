@@ -74,18 +74,29 @@ def rate_limit_dependency(
     """Build a FastAPI dependency that checks a rate limit and sets response headers."""
 
     def _dependency(request: Request, response: Response) -> None:
+        effective_settings = getattr(request.app.state, "settings", None) or get_settings()
+        if not effective_settings.rate_limit_enabled:
+            return
+
         redis_client: Redis | None = getattr(request.app.state, "redis", None)
         if redis_client is None:
-            if fail_closed and get_settings().rate_limit_enabled:
+            if fail_closed:
                 raise ServiceUnavailableError("Rate limiter unavailable.")
             return
 
         client_ip = request.client.host if request.client else "unknown"
         identifier = key_fn(request) if key_fn else client_ip
+        effective_limit = (
+            max(limit, 100)
+            if effective_settings.app_env == "development"
+            and client_ip in {"127.0.0.1", "::1", "localhost"}
+            and scope.startswith("auth_")
+            else limit
+        )
         max_limit, remaining = check_rate_limit(
             redis_client,
             key=f"{scope}:{identifier}",
-            limit=limit,
+            limit=effective_limit,
             window_seconds=window_seconds,
             fail_closed=fail_closed,
         )

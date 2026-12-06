@@ -95,9 +95,29 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Authenticate with email and password and issue fresh session/CSRF cookies.
+         * @description Authenticate with email/password; issue cookies or a 2FA challenge if enabled.
          */
         post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/2fa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Two Factor Login
+         * @description Verify TOTP or single-use recovery code for a pending login challenge.
+         */
+        post: operations["verify_two_factor_login_api_v1_auth_2fa_verify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -258,6 +278,90 @@ export interface paths {
          * @description Change current user's password and revoke all other active sessions.
          */
         post: operations["change_password_api_v1_users_me_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My 2Fa Status
+         * @description Return TOTP two-factor authentication status and remaining recovery code count.
+         */
+        get: operations["get_my_2fa_status_api_v1_users_me_2fa_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Disable My 2Fa
+         * @description Disable two-factor authentication after verifying password and TOTP/recovery code.
+         */
+        delete: operations["disable_my_2fa_api_v1_users_me_2fa_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setup My 2Fa
+         * @description Generate a pending Base32 secret and otpauth URI after verifying password.
+         */
+        post: operations["setup_my_2fa_api_v1_users_me_2fa_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm My 2Fa
+         * @description Verify initial TOTP code, enable 2FA, revoke other sessions, and return recovery codes.
+         */
+        post: operations["confirm_my_2fa_api_v1_users_me_2fa_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate My 2Fa Recovery Codes
+         * @description Replace all unused recovery codes after verifying password.
+         */
+        post: operations["regenerate_my_2fa_recovery_codes_api_v1_users_me_2fa_recovery_codes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2883,6 +2987,34 @@ export interface components {
             password: string;
         };
         /**
+         * LoginResponse
+         * @description Login result: full user data when authenticated or a 2FA challenge.
+         */
+        LoginResponse: {
+            /**
+             * Requires 2Fa
+             * @default false
+             */
+            requires_2fa: boolean;
+            /** Challenge Token */
+            challenge_token?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Email Verified */
+            email_verified?: boolean | null;
+            /**
+             * Totp Enabled
+             * @default false
+             */
+            totp_enabled: boolean;
+            /** Created At */
+            created_at?: string | null;
+        };
+        /**
          * MemberUserRead
          * @description Minimal user info displayed inside a membership entry.
          */
@@ -3905,6 +4037,10 @@ export interface components {
         SingleResponse_InvitationRead_: {
             data: components["schemas"]["InvitationRead"];
         };
+        /** SingleResponse[LoginResponse] */
+        SingleResponse_LoginResponse_: {
+            data: components["schemas"]["LoginResponse"];
+        };
         /** SingleResponse[MembershipRead] */
         SingleResponse_MembershipRead_: {
             data: components["schemas"]["MembershipRead"];
@@ -3960,6 +4096,22 @@ export interface components {
         /** SingleResponse[TestNotificationResponse] */
         SingleResponse_TestNotificationResponse_: {
             data: components["schemas"]["TestNotificationResponse"];
+        };
+        /** SingleResponse[TotpConfirmResponse] */
+        SingleResponse_TotpConfirmResponse_: {
+            data: components["schemas"]["TotpConfirmResponse"];
+        };
+        /** SingleResponse[TotpRecoveryCodesResponse] */
+        SingleResponse_TotpRecoveryCodesResponse_: {
+            data: components["schemas"]["TotpRecoveryCodesResponse"];
+        };
+        /** SingleResponse[TotpSetupResponse] */
+        SingleResponse_TotpSetupResponse_: {
+            data: components["schemas"]["TotpSetupResponse"];
+        };
+        /** SingleResponse[TotpStatusRead] */
+        SingleResponse_TotpStatusRead_: {
+            data: components["schemas"]["TotpStatusRead"];
         };
         /** SingleResponse[Union[PullRequestProposalRead, NoneType]] */
         SingleResponse_Union_PullRequestProposalRead__NoneType__: {
@@ -4140,6 +4292,83 @@ export interface components {
             status: components["schemas"]["DeliveryStatus"];
         };
         /**
+         * TotpConfirmRequest
+         * @description 6-digit authenticator verification code confirming TOTP enrollment.
+         */
+        TotpConfirmRequest: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * TotpConfirmResponse
+         * @description Result of enabling TOTP 2FA with one-time plaintext recovery codes.
+         */
+        TotpConfirmResponse: {
+            /** Enabled */
+            enabled: boolean;
+            /** Recovery Codes */
+            recovery_codes: string[];
+        };
+        /**
+         * TotpDisableRequest
+         * @description Password plus active TOTP or recovery code required to disable 2FA.
+         */
+        TotpDisableRequest: {
+            /** Current Password */
+            current_password: string;
+            /** Code */
+            code: string;
+        };
+        /**
+         * TotpRecoveryCodesResponse
+         * @description Newly issued single-use recovery codes (shown once).
+         */
+        TotpRecoveryCodesResponse: {
+            /** Recovery Codes */
+            recovery_codes: string[];
+        };
+        /**
+         * TotpRecoveryRegenerateRequest
+         * @description Password confirmation required to rotate all unused recovery codes.
+         */
+        TotpRecoveryRegenerateRequest: {
+            /** Current Password */
+            current_password: string;
+        };
+        /**
+         * TotpSetupRequest
+         * @description Password confirmation required before initiating TOTP setup.
+         */
+        TotpSetupRequest: {
+            /** Current Password */
+            current_password: string;
+        };
+        /**
+         * TotpSetupResponse
+         * @description Base32 TOTP secret and otpauth URI generated during enrollment.
+         */
+        TotpSetupResponse: {
+            /** Secret */
+            secret: string;
+            /** Otpauth Uri */
+            otpauth_uri: string;
+        };
+        /**
+         * TotpStatusRead
+         * @description Current user's two-factor authentication status.
+         */
+        TotpStatusRead: {
+            /** Enabled */
+            enabled: boolean;
+            /** Enabled At */
+            enabled_at?: string | null;
+            /**
+             * Remaining Recovery Codes
+             * @default 0
+             */
+            remaining_recovery_codes: number;
+        };
+        /**
          * TransferOwnershipRequest
          * @description Payload to transfer organization ownership to another member.
          */
@@ -4149,6 +4378,16 @@ export interface components {
              * Format: uuid
              */
             membership_id: string;
+        };
+        /**
+         * TwoFactorVerifyRequest
+         * @description Payload to complete login using a TOTP code or single-use recovery code.
+         */
+        TwoFactorVerifyRequest: {
+            /** Challenge Token */
+            challenge_token: string;
+            /** Code */
+            code: string;
         };
         /**
          * UptimeDayRead
@@ -4181,6 +4420,11 @@ export interface components {
             full_name: string;
             /** Email Verified */
             email_verified: boolean;
+            /**
+             * Totp Enabled
+             * @default false
+             */
+            totp_enabled: boolean;
             /**
              * Created At
              * Format: date-time
@@ -4350,6 +4594,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_LoginResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_two_factor_login_api_v1_auth_2fa_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorVerifyRequest"];
             };
         };
         responses: {
@@ -4559,6 +4836,156 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_2fa_status_api_v1_users_me_2fa_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_TotpStatusRead_"];
+                };
+            };
+        };
+    };
+    disable_my_2fa_api_v1_users_me_2fa_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpDisableRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setup_my_2fa_api_v1_users_me_2fa_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_TotpSetupResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_my_2fa_api_v1_users_me_2fa_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_TotpConfirmResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regenerate_my_2fa_recovery_codes_api_v1_users_me_2fa_recovery_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpRecoveryRegenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_TotpRecoveryCodesResponse_"];
+                };
             };
             /** @description Validation Error */
             422: {

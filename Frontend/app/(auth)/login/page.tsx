@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/errors";
-import { authKeys, authMeQueryOptions, login } from "@/lib/api/queries/auth";
+import { authKeys, authMeQueryOptions, login, verifyTwoFactorLogin } from "@/lib/api/queries/auth";
 
 function LoginForm() {
   const router = useRouter();
@@ -18,25 +18,36 @@ function LoginForm() {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  async function completeRedirect() {
+    await queryClient.invalidateQueries({ queryKey: authKeys.me });
+    const me = await queryClient.fetchQuery(authMeQueryOptions());
+    const next = searchParams.get("next");
+    if (next && next.startsWith("/") && !next.startsWith("//")) {
+      router.push(next);
+    } else if (me.organizations[0]) {
+      router.push(`/o/${me.organizations[0].slug}`);
+    } else {
+      router.push("/onboarding");
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      await login({ email, password });
-      await queryClient.invalidateQueries({ queryKey: authKeys.me });
-      const me = await queryClient.fetchQuery(authMeQueryOptions());
-      const next = searchParams.get("next");
-      if (next && next.startsWith("/") && !next.startsWith("//")) {
-        router.push(next);
-      } else if (me.organizations[0]) {
-        router.push(`/o/${me.organizations[0].slug}`);
-      } else {
-        router.push("/onboarding");
+      const res = await login({ email, password });
+      if (res.requires_2fa && res.challenge_token) {
+        setChallengeToken(res.challenge_token);
+        setTwoFactorCode("");
+        return;
       }
+      await completeRedirect();
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
@@ -48,6 +59,78 @@ function LoginForm() {
     }
   }
 
+  async function handleVerify2fa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!challengeToken) return;
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      await verifyTwoFactorLogin(challengeToken, twoFactorCode.trim());
+      await completeRedirect();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(err.message);
+      } else {
+        toast.error("Unable to verify two-factor code.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (challengeToken) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Two-factor verification</CardTitle>
+          <CardDescription>
+            Enter the 6-digit code from your authenticator app or one of your recovery codes
+            (`XXXX-XXXX`).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={(e) => void handleVerify2fa(e)} className="space-y-4">
+            {errorMsg && (
+              <p
+                role="alert"
+                className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down"
+              >
+                {errorMsg}
+              </p>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="two-factor-code">Verification or recovery code</Label>
+              <Input
+                id="two-factor-code"
+                type="text"
+                required
+                autoComplete="one-time-code"
+                placeholder="123456 or ABCD-EFGH"
+                value={twoFactorCode}
+                onChange={(e) => setTwoFactorCode(e.target.value)}
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "Verifying…" : "Verify and sign in"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setChallengeToken(null);
+                setTwoFactorCode("");
+                setErrorMsg(null);
+              }}
+            >
+              Back to password sign-in
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -57,7 +140,10 @@ function LoginForm() {
       <CardContent>
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           {errorMsg && (
-            <p role="alert" className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down">
+            <p
+              role="alert"
+              className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down"
+            >
               {errorMsg}
             </p>
           )}
