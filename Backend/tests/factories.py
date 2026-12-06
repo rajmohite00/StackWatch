@@ -14,6 +14,7 @@ from app.modules.auth.enums import EmailTokenPurpose
 from app.modules.auth.models import EmailToken, UserSession
 from app.modules.organizations.enums import MembershipRole
 from app.modules.organizations.models import Invitation, Membership, Organization
+from app.modules.projects.models import Project, ProjectDeployToken
 from app.modules.users.models import User
 
 
@@ -127,3 +128,46 @@ def make_email_token(
     db.add(tok)
     db.flush()
     return tok, raw_token
+
+
+def make_project(
+    db: Session,
+    *,
+    org: Organization,
+    name: str = "Demo Shop",
+    slug: str | None = None,
+    production_url: str | None = "https://shop.example.com",
+    environment: str = "production",
+) -> Project:
+    project = Project(
+        organization_id=org.id,
+        name=name,
+        slug=slug or f"proj-{secrets.token_hex(4)}",
+        production_url=production_url,
+        environment=environment,
+    )
+    db.add(project)
+    db.flush()
+    return project
+
+
+def make_deploy_token(
+    db: Session,
+    *,
+    project: Project,
+    created_by: User | None = None,
+    name: str = "GitHub Actions",
+) -> tuple[ProjectDeployToken, str]:
+    prefix = secrets.token_hex(4)
+    plaintext = f"swd_{prefix}_{generate_token(24)}"
+    tok = ProjectDeployToken(
+        organization_id=project.organization_id,
+        project_id=project.id,
+        name=name,
+        token_prefix=prefix,
+        token_hash=hash_token(plaintext),
+        created_by_user_id=created_by.id if created_by else None,
+    )
+    db.add(tok)
+    db.flush()
+    return tok, plaintext

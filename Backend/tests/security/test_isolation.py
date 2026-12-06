@@ -9,13 +9,21 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.main import create_app
-from tests.factories import make_invitation, make_org, make_session, make_user
+from tests.factories import (
+    make_deploy_token,
+    make_invitation,
+    make_org,
+    make_project,
+    make_session,
+    make_user,
+)
 
-# Every route accepting org/member/invitation path params must be registered here.
+# Every route accepting org/member/invitation/project path params must be registered here.
 COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/v1/organizations/{org_id}"),
     ("PATCH", "/api/v1/organizations/{org_id}"),
     ("DELETE", "/api/v1/organizations/{org_id}"),
+    ("GET", "/api/v1/organizations/{org_id}/overview"),
     ("GET", "/api/v1/organizations/{org_id}/members"),
     ("PATCH", "/api/v1/organizations/{org_id}/members/{membership_id}"),
     ("DELETE", "/api/v1/organizations/{org_id}/members/{membership_id}"),
@@ -23,6 +31,15 @@ COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/v1/organizations/{org_id}/invitations"),
     ("POST", "/api/v1/organizations/{org_id}/invitations"),
     ("DELETE", "/api/v1/invitations/{invitation_id}"),
+    ("GET", "/api/v1/organizations/{org_id}/projects"),
+    ("POST", "/api/v1/organizations/{org_id}/projects"),
+    ("GET", "/api/v1/projects/{project_id}"),
+    ("PATCH", "/api/v1/projects/{project_id}"),
+    ("DELETE", "/api/v1/projects/{project_id}"),
+    ("GET", "/api/v1/projects/{project_id}/summary"),
+    ("GET", "/api/v1/projects/{project_id}/deploy-tokens"),
+    ("POST", "/api/v1/projects/{project_id}/deploy-tokens"),
+    ("DELETE", "/api/v1/projects/{project_id}/deploy-tokens/{token_id}"),
 }
 
 
@@ -125,3 +142,44 @@ def test_ac_24_1_foreign_org_resources_return_404(
         == 404
     )
     assert pg_client.delete(f"/api/v1/invitations/{inv_a.id}", headers=headers).status_code == 404
+
+    proj_a = make_project(db_session, org=org_a)
+    tok_a, _ = make_deploy_token(db_session, project=proj_a, created_by=owner_a)
+
+    assert pg_client.get(f"/api/v1/organizations/{org_a.id}/overview").status_code == 404
+    assert pg_client.get(f"/api/v1/organizations/{org_a.id}/projects").status_code == 404
+    assert (
+        pg_client.post(
+            f"/api/v1/organizations/{org_a.id}/projects",
+            json={"name": "Foreign"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert pg_client.get(f"/api/v1/projects/{proj_a.id}").status_code == 404
+    assert (
+        pg_client.patch(
+            f"/api/v1/projects/{proj_a.id}",
+            json={"name": "Hacked"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert pg_client.delete(f"/api/v1/projects/{proj_a.id}", headers=headers).status_code == 404
+    assert pg_client.get(f"/api/v1/projects/{proj_a.id}/summary").status_code == 404
+    assert pg_client.get(f"/api/v1/projects/{proj_a.id}/deploy-tokens").status_code == 404
+    assert (
+        pg_client.post(
+            f"/api/v1/projects/{proj_a.id}/deploy-tokens",
+            json={"name": "Hacked"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.delete(
+            f"/api/v1/projects/{proj_a.id}/deploy-tokens/{tok_a.id}",
+            headers=headers,
+        ).status_code
+        == 404
+    )

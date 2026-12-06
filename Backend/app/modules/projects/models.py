@@ -1,0 +1,68 @@
+"""Project and ProjectDeployToken SQLAlchemy models."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, func, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
+
+
+class Project(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
+    """Production application grouping monitors, repository, and deployments."""
+
+    __tablename__ = "projects"
+
+    organization_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    slug: Mapped[str] = mapped_column(String(48), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    production_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    environment: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="production", server_default=text("'production'")
+    )
+    ai_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+
+    __table_args__ = (
+        Index(
+            "ux_projects_org_slug_active",
+            "organization_id",
+            "slug",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index("ix_projects_organization_id", "organization_id"),
+    )
+
+
+class ProjectDeployToken(UUIDPrimaryKeyMixin, Base):
+    """Scoped bearer token used by customer CI to ingest deployments."""
+
+    __tablename__ = "project_deploy_tokens"
+
+    organization_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    token_prefix: Mapped[str] = mapped_column(String(8), nullable=False, unique=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (Index("ix_project_deploy_tokens_project_id", "project_id"),)

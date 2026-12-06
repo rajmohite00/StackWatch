@@ -1,0 +1,59 @@
+"use client";
+
+import Link from "next/link";
+import { Menu, RefreshCw } from "lucide-react";
+import { UserMenu } from "@/components/layout/user-menu";
+import { Button } from "@/components/ui/button";
+import type { UserRead } from "@/lib/api/queries/auth";
+
+export type TopbarProps = {
+  orgName: string;
+  orgSlug: string;
+  user: UserRead | null;
+  onOpenMobileMenu: () => void;
+  onRefresh: () => void;
+};
+
+export function Topbar({
+  orgName,
+  orgSlug,
+  user,
+  onOpenMobileMenu,
+  onRefresh,
+}: TopbarProps) {
+  return (
+    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 lg:px-6">
+      <div className="flex min-w-0 items-center gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Open menu"
+          className="lg:hidden"
+          onClick={onOpenMobileMenu}
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+          <Link href={`/o/${orgSlug}`} className="truncate font-medium text-text hover:underline">
+            {orgName}
+          </Link>
+        </nav>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onRefresh}
+          aria-label="Refresh workspace data"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Refresh</span>
+        </Button>
+        <UserMenu user={user} />
+      </div>
+    </header>
+  );
+}

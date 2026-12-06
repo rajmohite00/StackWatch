@@ -20,6 +20,8 @@ from app.modules.auth.models import UserSession
 from app.modules.organizations import queries as org_queries
 from app.modules.organizations.enums import MembershipRole, has_min_role
 from app.modules.organizations.models import Membership, Organization
+from app.modules.projects import queries as project_queries
+from app.modules.projects.models import Project
 from app.modules.users.models import User
 
 
@@ -36,6 +38,15 @@ class OrgContext:
     """Resolved organization and current user's membership."""
 
     organization: Organization
+    membership: Membership
+    user: User
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectContext:
+    """Resolved project and current user's organization membership."""
+
+    project: Project
     membership: Membership
     user: User
 
@@ -110,5 +121,24 @@ def require_org_role(min_role: MembershipRole) -> Callable[..., OrgContext]:
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
         return OrgContext(organization=org, membership=membership, user=user)
+
+    return _dependency
+
+
+def load_project_for_user(min_role: MembershipRole) -> Callable[..., ProjectContext]:
+    """Dependency loading an active project joined with the current user's membership."""
+
+    def _dependency(
+        project_id: UUID,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ) -> ProjectContext:
+        resolved = project_queries.get_project_for_user(db, project_id=project_id, user_id=user.id)
+        if resolved is None:
+            raise NotFoundError("Project not found.")
+        project, membership = resolved
+        if not has_min_role(membership.role, min_role):
+            raise ForbiddenError()
+        return ProjectContext(project=project, membership=membership, user=user)
 
     return _dependency

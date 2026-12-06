@@ -1,0 +1,150 @@
+"""Pydantic schemas for projects, deploy tokens, summary, and organization overview."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.modules.organizations.constants import ORG_SLUG_RE
+from app.modules.projects.enums import DeploymentSourceMode
+
+
+class ProjectCreate(BaseModel):
+    """Payload to create a project."""
+
+    name: str = Field(min_length=1, max_length=80)
+    slug: str | None = Field(default=None, min_length=3, max_length=48)
+    description: str | None = Field(default=None, max_length=500)
+    production_url: str | None = Field(default=None, max_length=2048)
+    environment: str = Field(default="production", min_length=1, max_length=40)
+
+    @field_validator("slug")
+    @classmethod
+    def validate_slug(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        normalized = v.strip().lower()
+        if not ORG_SLUG_RE.match(normalized):
+            raise ValueError(
+                "Slug must be 3-48 lowercase alphanumeric characters or hyphens, "
+                "starting and ending with a letter or digit."
+            )
+        return normalized
+
+
+class ProjectUpdate(BaseModel):
+    """Payload to update a project."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    production_url: str | None = Field(default=None, max_length=2048)
+    environment: str | None = Field(default=None, min_length=1, max_length=40)
+    ai_enabled: bool | None = None
+
+
+class ProjectRead(BaseModel):
+    """Public project representation."""
+
+    id: UUID
+    organization_id: UUID
+    name: str
+    slug: str
+    description: str | None
+    production_url: str | None
+    environment: str
+    repository: dict[str, Any] | None = None
+    deployment_source: DeploymentSourceMode = DeploymentSourceMode.API_ONLY
+    deployment_branch: str | None = None
+    deployment_workflow_name: str | None = None
+    ai_enabled: bool
+    code_access: dict[str, Any] | None = None
+    created_at: datetime
+
+
+class ProjectUptimeRead(BaseModel):
+    """Project uptime percentages over standard windows."""
+
+    h24: float | None = None
+    d7: float | None = None
+    d30: float | None = None
+
+
+class UptimeDayRead(BaseModel):
+    """Single day entry in the 90-day uptime bar."""
+
+    date: str
+    uptime_pct: float | None = None
+    incident_count: int = 0
+
+
+class ProjectSummaryRead(BaseModel):
+    """Aggregated project status summary."""
+
+    status: str = "unknown"
+    uptime: ProjectUptimeRead
+    uptime_days: list[UptimeDayRead]
+    monitors: list[dict[str, Any]]
+    latest_deployment: dict[str, Any] | None = None
+    open_incident_count: int = 0
+
+
+class ProjectStatusSummaryRead(BaseModel):
+    """Project row inside the organization overview."""
+
+    id: UUID
+    name: str
+    slug: str
+    environment: str
+    status: str = "unknown"
+    uptime_30d: float | None = None
+    p95_24h_ms: int | None = None
+    sparkline: list[int] = Field(default_factory=list)
+    last_deployment: dict[str, Any] | None = None
+
+
+class OverviewKpisRead(BaseModel):
+    """Top-level organization overview KPIs."""
+
+    projects_total: int
+    projects_operational: int
+    open_incidents: int
+    avg_response_ms_24h: int | None = None
+    ssl_expiring_count: int = 0
+
+
+class OrganizationOverviewRead(BaseModel):
+    """Organization overview payload."""
+
+    projects: list[ProjectStatusSummaryRead]
+    open_incidents: list[dict[str, Any]]
+    recent_deployments: list[dict[str, Any]]
+    ssl_expiring: list[dict[str, Any]]
+    kpis: OverviewKpisRead
+
+
+class DeployTokenCreate(BaseModel):
+    """Payload to create a project deploy token."""
+
+    name: str = Field(min_length=1, max_length=80)
+
+
+class DeployTokenRead(BaseModel):
+    """Deploy token metadata (secret never returned after creation)."""
+
+    id: UUID
+    name: str
+    token_prefix: str
+    created_at: datetime
+    last_used_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+
+class DeployTokenCreatedRead(BaseModel):
+    """One-time response containing the plaintext deploy token."""
+
+    id: UUID
+    name: str
+    token: str

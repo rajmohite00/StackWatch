@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
-    include: ["tests/lib/**/*.test.ts"],
+    include: ["tests/lib/**/*.test.ts", "tests/components/status-badge.test.tsx"],
   },
   resolve: {
     alias: {

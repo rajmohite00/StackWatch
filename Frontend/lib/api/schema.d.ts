@@ -244,30 +244,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Me
-         * @description Soft-delete current user's account and clear auth cookies.
-         */
-        delete: operations["delete_me_api_v1_users_me_delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Me
-         * @description Update current user's profile.
-         */
-        patch: operations["update_me_api_v1_users_me_patch"];
-        trace?: never;
-    };
     "/api/v1/users/me/password": {
         parameters: {
             query?: never;
@@ -326,6 +302,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Me
+         * @description Soft-delete current user's account and clear auth cookies.
+         */
+        delete: operations["delete_me_api_v1_users_me_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Me
+         * @description Update current user's profile.
+         */
+        patch: operations["update_me_api_v1_users_me_patch"];
         trace?: never;
     };
     "/api/v1/organizations": {
@@ -508,6 +508,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{org_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Organization Overview
+         * @description Return organization KPIs, project status summaries, incidents, and deployments.
+         */
+        get: operations["get_organization_overview_api_v1_organizations__org_id__overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Projects
+         * @description List projects in an organization using cursor pagination.
+         */
+        get: operations["list_projects_api_v1_organizations__org_id__projects_get"];
+        put?: never;
+        /**
+         * Create Project
+         * @description Create a new project.
+         */
+        post: operations["create_project_api_v1_organizations__org_id__projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project
+         * @description Return project details.
+         */
+        get: operations["get_project_api_v1_projects__project_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Project
+         * @description Soft-delete a project.
+         */
+        delete: operations["delete_project_api_v1_projects__project_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Project
+         * @description Update project fields (admin required for ai_enabled).
+         */
+        patch: operations["update_project_api_v1_projects__project_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Summary
+         * @description Return project uptime and status summary.
+         */
+        get: operations["get_project_summary_api_v1_projects__project_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/deploy-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Deploy Tokens
+         * @description List deploy tokens for a project.
+         */
+        get: operations["list_deploy_tokens_api_v1_projects__project_id__deploy_tokens_get"];
+        put?: never;
+        /**
+         * Create Deploy Token
+         * @description Generate a new deploy token (shown once).
+         */
+        post: operations["create_deploy_token_api_v1_projects__project_id__deploy_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/deploy-tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Deploy Token
+         * @description Revoke a project deploy token.
+         */
+        delete: operations["revoke_deploy_token_api_v1_projects__project_id__deploy_tokens__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -529,6 +665,59 @@ export interface components {
             /** Organizations */
             organizations: components["schemas"]["OrgWithRoleRead"][];
         };
+        /**
+         * DeployTokenCreate
+         * @description Payload to create a project deploy token.
+         */
+        DeployTokenCreate: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * DeployTokenCreatedRead
+         * @description One-time response containing the plaintext deploy token.
+         */
+        DeployTokenCreatedRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Token */
+            token: string;
+        };
+        /**
+         * DeployTokenRead
+         * @description Deploy token metadata (secret never returned after creation).
+         */
+        DeployTokenRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Token Prefix */
+            token_prefix: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
+        };
+        /**
+         * DeploymentSourceMode
+         * @description Configured deployment source for a project (persisted in Phase 5).
+         * @enum {string}
+         */
+        DeploymentSourceMode: "github_deployments" | "workflow_runs" | "push_to_branch" | "api_only";
         /** FeatureFlagsRead */
         FeatureFlagsRead: {
             /** Ai */
@@ -740,6 +929,27 @@ export interface components {
             confirm_slug: string;
         };
         /**
+         * OrganizationOverviewRead
+         * @description Organization overview payload.
+         */
+        OrganizationOverviewRead: {
+            /** Projects */
+            projects: components["schemas"]["ProjectStatusSummaryRead"][];
+            /** Open Incidents */
+            open_incidents: {
+                [key: string]: unknown;
+            }[];
+            /** Recent Deployments */
+            recent_deployments: {
+                [key: string]: unknown;
+            }[];
+            /** Ssl Expiring */
+            ssl_expiring: {
+                [key: string]: unknown;
+            }[];
+            kpis: components["schemas"]["OverviewKpisRead"];
+        };
+        /**
          * OrganizationRead
          * @description Organization summary.
          */
@@ -772,6 +982,32 @@ export interface components {
             slug?: string | null;
         };
         /**
+         * OverviewKpisRead
+         * @description Top-level organization overview KPIs.
+         */
+        OverviewKpisRead: {
+            /** Projects Total */
+            projects_total: number;
+            /** Projects Operational */
+            projects_operational: number;
+            /** Open Incidents */
+            open_incidents: number;
+            /** Avg Response Ms 24H */
+            avg_response_ms_24h?: number | null;
+            /**
+             * Ssl Expiring Count
+             * @default 0
+             */
+            ssl_expiring_count: number;
+        };
+        /** Page[ProjectRead] */
+        Page_ProjectRead_: {
+            /** Data */
+            data: components["schemas"]["ProjectRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
          * PasswordChangeRequest
          * @description Payload to change the current user's password.
          */
@@ -780,6 +1016,159 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /**
+         * ProjectCreate
+         * @description Payload to create a project.
+         */
+        ProjectCreate: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Production Url */
+            production_url?: string | null;
+            /**
+             * Environment
+             * @default production
+             */
+            environment: string;
+        };
+        /**
+         * ProjectRead
+         * @description Public project representation.
+         */
+        ProjectRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Description */
+            description: string | null;
+            /** Production Url */
+            production_url: string | null;
+            /** Environment */
+            environment: string;
+            /** Repository */
+            repository?: {
+                [key: string]: unknown;
+            } | null;
+            /** @default api_only */
+            deployment_source: components["schemas"]["DeploymentSourceMode"];
+            /** Deployment Branch */
+            deployment_branch?: string | null;
+            /** Deployment Workflow Name */
+            deployment_workflow_name?: string | null;
+            /** Ai Enabled */
+            ai_enabled: boolean;
+            /** Code Access */
+            code_access?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ProjectStatusSummaryRead
+         * @description Project row inside the organization overview.
+         */
+        ProjectStatusSummaryRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Environment */
+            environment: string;
+            /**
+             * Status
+             * @default unknown
+             */
+            status: string;
+            /** Uptime 30D */
+            uptime_30d?: number | null;
+            /** P95 24H Ms */
+            p95_24h_ms?: number | null;
+            /** Sparkline */
+            sparkline?: number[];
+            /** Last Deployment */
+            last_deployment?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * ProjectSummaryRead
+         * @description Aggregated project status summary.
+         */
+        ProjectSummaryRead: {
+            /**
+             * Status
+             * @default unknown
+             */
+            status: string;
+            uptime: components["schemas"]["ProjectUptimeRead"];
+            /** Uptime Days */
+            uptime_days: components["schemas"]["UptimeDayRead"][];
+            /** Monitors */
+            monitors: {
+                [key: string]: unknown;
+            }[];
+            /** Latest Deployment */
+            latest_deployment?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Open Incident Count
+             * @default 0
+             */
+            open_incident_count: number;
+        };
+        /**
+         * ProjectUpdate
+         * @description Payload to update a project.
+         */
+        ProjectUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Production Url */
+            production_url?: string | null;
+            /** Environment */
+            environment?: string | null;
+            /** Ai Enabled */
+            ai_enabled?: boolean | null;
+        };
+        /**
+         * ProjectUptimeRead
+         * @description Project uptime percentages over standard windows.
+         */
+        ProjectUptimeRead: {
+            /** H24 */
+            h24?: number | null;
+            /** D7 */
+            d7?: number | null;
+            /** D30 */
+            d30?: number | null;
         };
         /**
          * ResetPasswordRequest
@@ -834,6 +1223,10 @@ export interface components {
         SingleResponse_AuthMeRead_: {
             data: components["schemas"]["AuthMeRead"];
         };
+        /** SingleResponse[DeployTokenCreatedRead] */
+        SingleResponse_DeployTokenCreatedRead_: {
+            data: components["schemas"]["DeployTokenCreatedRead"];
+        };
         /** SingleResponse[InvitationRead] */
         SingleResponse_InvitationRead_: {
             data: components["schemas"]["InvitationRead"];
@@ -846,13 +1239,30 @@ export interface components {
         SingleResponse_OrgWithRoleRead_: {
             data: components["schemas"]["OrgWithRoleRead"];
         };
+        /** SingleResponse[OrganizationOverviewRead] */
+        SingleResponse_OrganizationOverviewRead_: {
+            data: components["schemas"]["OrganizationOverviewRead"];
+        };
         /** SingleResponse[OrganizationRead] */
         SingleResponse_OrganizationRead_: {
             data: components["schemas"]["OrganizationRead"];
         };
+        /** SingleResponse[ProjectRead] */
+        SingleResponse_ProjectRead_: {
+            data: components["schemas"]["ProjectRead"];
+        };
+        /** SingleResponse[ProjectSummaryRead] */
+        SingleResponse_ProjectSummaryRead_: {
+            data: components["schemas"]["ProjectSummaryRead"];
+        };
         /** SingleResponse[UserRead] */
         SingleResponse_UserRead_: {
             data: components["schemas"]["UserRead"];
+        };
+        /** SingleResponse[list[DeployTokenRead]] */
+        SingleResponse_list_DeployTokenRead__: {
+            /** Data */
+            data: components["schemas"]["DeployTokenRead"][];
         };
         /** SingleResponse[list[InvitationRead]] */
         SingleResponse_list_InvitationRead__: {
@@ -884,6 +1294,21 @@ export interface components {
              * Format: uuid
              */
             membership_id: string;
+        };
+        /**
+         * UptimeDayRead
+         * @description Single day entry in the 90-day uptime bar.
+         */
+        UptimeDayRead: {
+            /** Date */
+            date: string;
+            /** Uptime Pct */
+            uptime_pct?: number | null;
+            /**
+             * Incident Count
+             * @default 0
+             */
+            incident_count: number;
         };
         /**
          * UserRead
@@ -1238,70 +1663,6 @@ export interface operations {
             };
         };
     };
-    delete_me_api_v1_users_me_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccountDeleteRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_me_api_v1_users_me_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SingleResponse_UserRead_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     change_password_api_v1_users_me_password_post: {
         parameters: {
             query?: never;
@@ -1370,6 +1731,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_me_api_v1_users_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_me_api_v1_users_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_UserRead_"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1786,6 +2211,330 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SingleResponse_OrgWithRoleRead_"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_organization_overview_api_v1_organizations__org_id__overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_OrganizationOverviewRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_projects_api_v1_organizations__org_id__projects_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ProjectRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_project_api_v1_organizations__org_id__projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ProjectRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_api_v1_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ProjectRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_api_v1_projects__project_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_api_v1_projects__project_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ProjectRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_summary_api_v1_projects__project_id__summary_get: {
+        parameters: {
+            query?: {
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ProjectSummaryRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_deploy_tokens_api_v1_projects__project_id__deploy_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_DeployTokenRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_deploy_token_api_v1_projects__project_id__deploy_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeployTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_DeployTokenCreatedRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_deploy_token_api_v1_projects__project_id__deploy_tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

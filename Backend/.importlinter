@@ -16,6 +16,8 @@ ignore_imports =
     app.core.deps -> app.modules.organizations.enums
     app.core.deps -> app.modules.organizations.models
     app.core.deps -> app.modules.organizations.queries
+    app.core.deps -> app.modules.projects.models
+    app.core.deps -> app.modules.projects.queries
     app.core.deps -> app.modules.users.models
 
 [importlinter:contract:module_layers]
@@ -42,4 +44,5 @@ ignore_imports =
     app.modules.meta.router -> app.core.deps
     app.modules.users.router -> app.core.deps
     app.modules.organizations.router -> app.core.deps
+    app.modules.projects.router -> app.core.deps
     app.modules.auth.router -> app.core.deps
