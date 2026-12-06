@@ -10,6 +10,15 @@ from app.core.config import get_settings
 from app.core.db import session_scope
 from app.core.security import hash_password
 from app.core.time import utcnow
+from app.modules.audit import models as _audit_models  # noqa: F401
+from app.modules.auth import models as _auth_models  # noqa: F401
+from app.modules.checks import models as _check_models  # noqa: F401
+from app.modules.comparisons import models as _comparison_models  # noqa: F401
+from app.modules.deployments import models as _deployment_models  # noqa: F401
+from app.modules.github import models as _github_models  # noqa: F401
+from app.modules.incidents import models as _incident_models  # noqa: F401
+from app.modules.monitors import models as _monitor_models  # noqa: F401
+from app.modules.notifications import models as _notification_models  # noqa: F401
 from app.modules.organizations.enums import MembershipRole
 from app.modules.organizations.models import Membership, Organization
 from app.modules.projects.models import Project

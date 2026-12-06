@@ -1,7 +1,7 @@
 """Phase 5 tables: github_installations, repositories, github_webhook_deliveries, deployments, project repository links.
 
-Revision ID: 20261206_1900_phase5_github_deployments
-Revises: 20261206_1800_phase4_ssl_incidents_notifications
+Revision ID: 20261206_1900_phase5_github
+Revises: 20261206_1800_phase4_alerts
 Create Date: 2026-12-06 19:00:00+00:00
 """
 
@@ -14,8 +14,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "20261206_1900_phase5_github_deployments"
-down_revision: str | None = "20261206_1800_phase4_ssl_incidents_notifications"
+revision: str = "20261206_1900_phase5_github"
+down_revision: str | None = "20261206_1800_phase4_alerts"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

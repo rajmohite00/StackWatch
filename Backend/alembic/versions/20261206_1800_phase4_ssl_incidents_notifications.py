@@ -1,6 +1,6 @@
 """Phase 4 tables: ssl_checks, incidents, incident_events, notification_channels, notification_deliveries.
 
-Revision ID: 20261206_1800_phase4_ssl_incidents_notifications
+Revision ID: 20261206_1800_phase4_alerts
 Revises: 20261206_1700_phase3_monitoring
 Create Date: 2026-12-06 18:00:00+00:00
 """
@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "20261206_1800_phase4_ssl_incidents_notifications"
+revision: str = "20261206_1800_phase4_alerts"
 down_revision: str | None = "20261206_1700_phase3_monitoring"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
