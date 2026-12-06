@@ -68,6 +68,10 @@ celery_app.conf.update(
             "task": "comparisons.dispatch_due",
             "schedule": 60.0,
         },
+        "suggestions-dispatch-due-verifications": {
+            "task": "suggestions.dispatch_due_verifications",
+            "schedule": 300.0,
+        },
         "comparisons-compute-baselines": {
             "task": "comparisons.compute_baselines",
             "schedule": crontab(minute=10),

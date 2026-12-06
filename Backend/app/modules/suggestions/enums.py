@@ -22,3 +22,32 @@ class RiskLevel(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
+
+
+class PullRequestStatus(StrEnum):
+    """Lifecycle states for an approval-based PullRequestProposal."""
+
+    CREATING = "creating"
+    OPEN = "open"
+    MERGED = "merged"
+    CLOSED = "closed"
+    FAILED = "failed"
+
+
+class PrChecksStatus(StrEnum):
+    """Aggregated GitHub CI check status on a PR head SHA."""
+
+    NONE = "none"
+    PENDING = "pending"
+    SUCCESS = "success"
+    FAILURE = "failure"
+
+
+class VerificationStatus(StrEnum):
+    """Post-merge live monitoring verification status."""
+
+    NOT_STARTED = "not_started"
+    PENDING = "pending"
+    VERIFIED = "verified"
+    NOT_VERIFIED = "not_verified"
+    INCONCLUSIVE = "inconclusive"

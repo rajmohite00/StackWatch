@@ -12,6 +12,7 @@ from redis.exceptions import RedisError
 from sqlalchemy import column, select, table
 from sqlalchemy.orm import Session
 
+from app.core.db import after_commit
 from app.core.errors import UnauthenticatedError
 from app.core.security import constant_time_compare, hash_token
 from app.core.time import utcnow
@@ -27,6 +28,7 @@ from app.modules.incidents.enums import IncidentSeverity, IncidentType
 from app.modules.organizations.models import Organization
 from app.modules.projects.enums import DeploymentSourceMode
 from app.modules.projects.models import Project, ProjectDeployToken
+from app.workers.celery_app import celery_app
 
 _TERMINAL_STATUSES = frozenset(
     {
@@ -199,6 +201,15 @@ def _sync_deployment_incident(db: Session, *, deployment: Deployment, project: P
             monitor_name=project.name,
             reason=f"Deployment {deployment.external_id} succeeded.",
             event_data={"deployment_id": str(deployment.id)},
+        )
+        dep_id_str = str(deployment.id)
+        after_commit(
+            db,
+            lambda: celery_app.send_task(
+                "suggestions.verify_fix_for_deployment",
+                args=[dep_id_str],
+                queue="analysis",
+            ),
         )
 
 

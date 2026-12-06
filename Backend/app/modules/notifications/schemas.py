@@ -21,6 +21,7 @@ ALLOWED_NOTIFICATION_EVENTS: frozenset[str] = frozenset(
         "ssl.expiring",
         "deployment.failed",
         "analysis.completed",
+        "pull_request.created",
     }
 )
 

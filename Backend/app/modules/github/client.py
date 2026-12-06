@@ -442,3 +442,181 @@ class GitHubClient:
         if not isinstance(sha, str) or len(sha) < 7:
             raise ExternalServiceError(f"Branch '{branch}' payload missing commit SHA.")
         return sha
+
+    def mint_write_token(self, github_installation_id: int, full_name: str) -> str:
+        """Mint an uncached write-scoped installation token restricted to one repository."""
+        repo_short = full_name.split("/")[-1]
+        return self.create_installation_token(
+            github_installation_id,
+            repositories=[repo_short],
+            permissions={"contents": "write", "pull_requests": "write"},
+            redis_client=None,
+            cache_read_token=False,
+        )
+
+    def _request_json(
+        self,
+        token: str,
+        method: str,
+        path: str,
+        *,
+        json_body: dict[str, Any] | None = None,
+        allow_404: bool = False,
+    ) -> dict[str, Any] | list[Any] | None:
+        with external_client(
+            base_url=self.api_base,
+            headers=self._headers(token),
+            timeout_s=20.0,
+        ) as client:
+            resp = _request_with_retry(client, method, path, json=json_body)
+        if allow_404 and resp.status_code == 404:
+            return None
+        if not resp.is_success:
+            raise ExternalServiceError(
+                f"GitHub API {method} {path} failed with HTTP {resp.status_code}."
+            )
+        return resp.json()  # type: ignore[no-any-return]
+
+    def get_git_ref(self, token: str, full_name: str, branch: str) -> dict[str, Any] | None:
+        """Return Git ref payload for heads/<branch> or None if absent."""
+        data = self._request_json(
+            token,
+            "GET",
+            f"/repos/{full_name}/git/ref/heads/{quote(branch, safe='/')}",
+            allow_404=True,
+        )
+        return data if isinstance(data, dict) else None
+
+    def create_branch_ref(self, token: str, full_name: str, branch: str, sha: str) -> str:
+        """Create refs/heads/<branch> pointing to sha and return object sha."""
+        data = self._request_json(
+            token,
+            "POST",
+            f"/repos/{full_name}/git/refs",
+            json_body={"ref": f"refs/heads/{branch}", "sha": sha},
+        )
+        obj = data.get("object") if isinstance(data, dict) else None
+        return str(obj.get("sha") if isinstance(obj, dict) else sha)
+
+    def get_git_commit(self, token: str, full_name: str, commit_sha: str) -> dict[str, Any]:
+        """Fetch Git commit metadata including tree SHA and commit message."""
+        data = self._request_json(
+            token,
+            "GET",
+            f"/repos/{full_name}/git/commits/{quote(commit_sha, safe='')}",
+        )
+        if not isinstance(data, dict):
+            raise ExternalServiceError("Unexpected GitHub commit payload.")
+        return data
+
+    def create_blob(self, token: str, full_name: str, content: str) -> str:
+        """Create a UTF-8 Git blob and return its SHA."""
+        data = self._request_json(
+            token,
+            "POST",
+            f"/repos/{full_name}/git/blobs",
+            json_body={"content": content, "encoding": "utf-8"},
+        )
+        if not isinstance(data, dict) or not isinstance(data.get("sha"), str):
+            raise ExternalServiceError("GitHub blob creation missing SHA.")
+        return str(data["sha"])
+
+    def create_tree(
+        self,
+        token: str,
+        full_name: str,
+        *,
+        base_tree_sha: str,
+        entries: list[dict[str, str]],
+    ) -> str:
+        """Create a Git tree layered atop base_tree_sha and return its SHA."""
+        data = self._request_json(
+            token,
+            "POST",
+            f"/repos/{full_name}/git/trees",
+            json_body={"base_tree": base_tree_sha, "tree": entries},
+        )
+        if not isinstance(data, dict) or not isinstance(data.get("sha"), str):
+            raise ExternalServiceError("GitHub tree creation missing SHA.")
+        return str(data["sha"])
+
+    def create_commit(
+        self,
+        token: str,
+        full_name: str,
+        *,
+        message: str,
+        tree_sha: str,
+        parents: list[str],
+    ) -> str:
+        """Create a Git commit object and return its SHA."""
+        data = self._request_json(
+            token,
+            "POST",
+            f"/repos/{full_name}/git/commits",
+            json_body={"message": message, "tree": tree_sha, "parents": parents},
+        )
+        if not isinstance(data, dict) or not isinstance(data.get("sha"), str):
+            raise ExternalServiceError("GitHub commit creation missing SHA.")
+        return str(data["sha"])
+
+    def update_branch_ref(
+        self,
+        token: str,
+        full_name: str,
+        branch: str,
+        commit_sha: str,
+    ) -> str:
+        """Fast-forward refs/heads/<branch> to commit_sha."""
+        data = self._request_json(
+            token,
+            "PATCH",
+            f"/repos/{full_name}/git/refs/heads/{quote(branch, safe='/')}",
+            json_body={"sha": commit_sha, "force": False},
+        )
+        obj = data.get("object") if isinstance(data, dict) else None
+        return str(obj.get("sha") if isinstance(obj, dict) else commit_sha)
+
+    def list_pull_requests(
+        self,
+        token: str,
+        full_name: str,
+        *,
+        head_branch: str,
+    ) -> list[dict[str, Any]]:
+        """List PRs matching <owner>:<head_branch> across all states."""
+        owner = full_name.split("/")[0]
+        head_param = quote(f"{owner}:{head_branch}", safe=":")
+        data = self._request_json(
+            token,
+            "GET",
+            f"/repos/{full_name}/pulls?head={head_param}&state=all",
+        )
+        return [item for item in data if isinstance(item, dict)] if isinstance(data, list) else []
+
+    def create_pull_request(
+        self,
+        token: str,
+        full_name: str,
+        *,
+        title: str,
+        head: str,
+        base: str,
+        body: str,
+    ) -> dict[str, Any]:
+        """Create a draft pull request. Always sends draft=True."""
+        data = self._request_json(
+            token,
+            "POST",
+            f"/repos/{full_name}/pulls",
+            json_body={
+                "title": title,
+                "head": head,
+                "base": base,
+                "body": body,
+                "draft": True,
+            },
+        )
+        if not isinstance(data, dict) or not isinstance(data.get("number"), int):
+            raise ExternalServiceError("GitHub PR creation payload invalid.")
+        return data

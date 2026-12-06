@@ -153,3 +153,36 @@ def build_suggestion_diff(
         unified_diff=unified_diff,
         diff_sha256=diff_sha256,
     )
+
+
+def apply_file_diff_hunks(original_text: str, file_diff: SuggestionFileDiff) -> str:
+    """Reconstruct updated file text by applying stored diff hunks to original_text."""
+    had_trailing_nl = original_text.endswith("\n")
+    orig_lines = original_text.splitlines()
+    out_lines: list[str] = []
+    cursor = 1  # 1-based line number matching DiffHunk.old_start
+
+    for hunk in file_diff.hunks:
+        while cursor < hunk.old_start and cursor <= len(orig_lines):
+            out_lines.append(orig_lines[cursor - 1])
+            cursor += 1
+        for line in hunk.lines:
+            if line.type == "context":
+                if cursor <= len(orig_lines):
+                    out_lines.append(orig_lines[cursor - 1])
+                else:
+                    out_lines.append(line.text)
+                cursor += 1
+            elif line.type == "del":
+                cursor += 1
+            elif line.type == "add":
+                out_lines.append(line.text)
+
+    while cursor <= len(orig_lines):
+        out_lines.append(orig_lines[cursor - 1])
+        cursor += 1
+
+    rebuilt = "\n".join(out_lines)
+    if had_trailing_nl and rebuilt and not rebuilt.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt

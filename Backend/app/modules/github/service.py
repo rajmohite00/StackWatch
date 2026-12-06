@@ -914,6 +914,22 @@ def process_webhook_delivery(
         )
         return "delegated_to_deployments"
 
+    if delivery.app_kind == GithubAppKind.CODE_ACCESS and event in (
+        "pull_request",
+        "check_suite",
+        "check_run",
+        "status",
+    ):
+        after_commit(
+            db,
+            lambda: celery_app.send_task(
+                "suggestions.process_webhook_event",
+                args=[delivery.delivery_id],
+                queue="webhooks",
+            ),
+        )
+        return "delegated_to_suggestions"
+
     inst = (
         github_queries.get_installation_by_external_id(
             db,

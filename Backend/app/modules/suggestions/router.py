@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from redis import Redis
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,7 @@ from app.modules.ai import queries as ai_queries
 from app.modules.ai.models import AiAnalysis
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.organizations.enums import MembershipRole, has_min_role
+from app.modules.suggestions import pr_service as suggestions_pr_service
 from app.modules.suggestions import queries as suggestion_queries
 from app.modules.suggestions import service as suggestions_service
 from app.modules.suggestions.models import CodeSuggestion
@@ -30,6 +31,8 @@ from app.modules.suggestions.schemas import (
     CodeSuggestionRead,
     CodeSuggestionRejectRequest,
     CodeSuggestionSummaryRead,
+    PullRequestCreateRequest,
+    PullRequestProposalRead,
 )
 from app.modules.users.models import User
 
@@ -146,3 +149,50 @@ def reject_code_suggestion(
         request_ctx=request_ctx,
     )
     return SingleResponse(data=suggestions_service.to_suggestion_read(db, updated))
+
+
+@router.post(
+    "/code-suggestions/{suggestion_id}/pull-request",
+    response_model=SingleResponse[PullRequestProposalRead],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def approve_and_create_pull_request(
+    suggestion_id: UUID,
+    payload: PullRequestCreateRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> SingleResponse[PullRequestProposalRead]:
+    """Approve a ready code suggestion and enqueue draft PR creation (admin+ only)."""
+    suggestion = _load_suggestion_for_user(suggestion_id, MembershipRole.ADMIN, db, user)
+    proposal, created = suggestions_pr_service.approve_and_request_pr(
+        db,
+        suggestion=suggestion,
+        user=user,
+        data=payload,
+        request_ctx=request_ctx,
+    )
+    response.status_code = status.HTTP_202_ACCEPTED if created else status.HTTP_200_OK
+    return SingleResponse(data=suggestions_pr_service.to_pr_proposal_read(db, proposal))
+
+
+@router.get(
+    "/code-suggestions/{suggestion_id}/pull-request",
+    response_model=SingleResponse[PullRequestProposalRead | None],
+)
+def get_code_suggestion_pull_request(
+    suggestion_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> SingleResponse[PullRequestProposalRead | None]:
+    """Fetch the pull request proposal and verification state for a code suggestion."""
+    suggestion = _load_suggestion_for_user(suggestion_id, MembershipRole.VIEWER, db, user)
+    proposal = suggestion_queries.get_pr_proposal_by_suggestion_id(db, suggestion_id=suggestion.id)
+    return SingleResponse(
+        data=(
+            suggestions_pr_service.to_pr_proposal_read(db, proposal)
+            if proposal is not None
+            else None
+        )
+    )

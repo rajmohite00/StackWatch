@@ -150,6 +150,85 @@ def get_contents(owner: str, repo: str, file_path: str, ref: str = "main") -> di
     }
 
 
+_PR_STATE: dict[str, Any] = {"refs": {}, "prs": []}
+
+
+@app.get("/repos/{owner}/{repo}/git/ref/heads/{branch:path}")
+def get_git_ref(owner: str, repo: str, branch: str) -> dict[str, Any]:
+    _ = (owner, repo)
+    sha = _PR_STATE["refs"].get(branch)
+    if sha is None:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return {"ref": f"refs/heads/{branch}", "object": {"sha": sha}}
+
+
+@app.post("/repos/{owner}/{repo}/git/refs", status_code=201)
+async def create_git_ref(owner: str, repo: str, request: Request) -> dict[str, Any]:
+    _ = (owner, repo)
+    body = await request.json()
+    branch = str(body["ref"]).removeprefix("refs/heads/")
+    _PR_STATE["refs"][branch] = str(body["sha"])
+    return {"ref": body["ref"], "object": {"sha": str(body["sha"])}}
+
+
+@app.patch("/repos/{owner}/{repo}/git/refs/heads/{branch:path}")
+async def update_git_ref(owner: str, repo: str, branch: str, request: Request) -> dict[str, Any]:
+    _ = (owner, repo)
+    body = await request.json()
+    _PR_STATE["refs"][branch] = str(body["sha"])
+    return {"ref": f"refs/heads/{branch}", "object": {"sha": str(body["sha"])}}
+
+
+@app.get("/repos/{owner}/{repo}/git/commits/{sha}")
+def get_git_commit(owner: str, repo: str, sha: str) -> dict[str, Any]:
+    _ = (owner, repo)
+    return {"sha": sha, "tree": {"sha": "t" * 40}, "message": "Base commit"}
+
+
+@app.post("/repos/{owner}/{repo}/git/blobs", status_code=201)
+async def create_blob(owner: str, repo: str, request: Request) -> dict[str, str]:
+    _ = (owner, repo)
+    _ = await request.json()
+    return {"sha": "1" * 40}
+
+
+@app.post("/repos/{owner}/{repo}/git/trees", status_code=201)
+async def create_tree(owner: str, repo: str, request: Request) -> dict[str, str]:
+    _ = (owner, repo)
+    _ = await request.json()
+    return {"sha": "2" * 40}
+
+
+@app.post("/repos/{owner}/{repo}/git/commits", status_code=201)
+async def create_commit(owner: str, repo: str, request: Request) -> dict[str, str]:
+    _ = (owner, repo)
+    body = await request.json()
+    return {"sha": "3" * 40, "message": str(body.get("message") or "")}
+
+
+@app.get("/repos/{owner}/{repo}/pulls")
+def list_pulls(owner: str, repo: str, head: str = "") -> list[dict[str, Any]]:
+    _ = (owner, repo)
+    branch = head.split(":", 1)[-1]
+    return [pr for pr in _PR_STATE["prs"] if pr["head"]["ref"] == branch]
+
+
+@app.post("/repos/{owner}/{repo}/pulls", status_code=201)
+async def create_pull(owner: str, repo: str, request: Request) -> dict[str, Any]:
+    body = await request.json()
+    num = len(_PR_STATE["prs"]) + 101
+    pr = {
+        "number": num,
+        "html_url": f"https://github.com/{owner}/{repo}/pull/{num}",
+        "draft": bool(body.get("draft", True)),
+        "head": {"ref": str(body["head"]), "sha": "3" * 40},
+        "base": {"ref": str(body["base"])},
+        "state": "open",
+    }
+    _PR_STATE["prs"].append(pr)
+    return pr
+
+
 if __name__ == "__main__":
     import uvicorn
 
