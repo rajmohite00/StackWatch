@@ -508,26 +508,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organizations/{org_id}/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Organization Overview
-         * @description Return organization KPIs, project status summaries, incidents, and deployments.
-         */
-        get: operations["get_organization_overview_api_v1_organizations__org_id__overview_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/organizations/{org_id}/projects": {
         parameters: {
             query?: never;
@@ -580,26 +560,6 @@ export interface paths {
         patch: operations["update_project_api_v1_projects__project_id__patch"];
         trace?: never;
     };
-    "/api/v1/projects/{project_id}/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Project Summary
-         * @description Return project uptime and status summary.
-         */
-        get: operations["get_project_summary_api_v1_projects__project_id__summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project_id}/deploy-tokens": {
         parameters: {
             query?: never;
@@ -644,6 +604,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/monitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Monitors
+         * @description List monitors belonging to a project.
+         */
+        get: operations["list_monitors_api_v1_projects__project_id__monitors_get"];
+        put?: never;
+        /**
+         * Create Monitor
+         * @description Create a new HTTP or API monitor (requires verified email).
+         */
+        post: operations["create_monitor_api_v1_projects__project_id__monitors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitors/{monitor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Monitor
+         * @description Return monitor configuration with masked header values.
+         */
+        get: operations["get_monitor_api_v1_monitors__monitor_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Monitor
+         * @description Soft-delete a monitor.
+         */
+        delete: operations["delete_monitor_api_v1_monitors__monitor_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Monitor
+         * @description Update monitor settings.
+         */
+        patch: operations["update_monitor_api_v1_monitors__monitor_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/monitors/{monitor_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Monitor
+         * @description Pause monitor check scheduling.
+         */
+        post: operations["pause_monitor_api_v1_monitors__monitor_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitors/{monitor_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Monitor
+         * @description Resume monitor check scheduling.
+         */
+        post: operations["resume_monitor_api_v1_monitors__monitor_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Organization Overview
+         * @description Return live organization KPIs and project status summaries.
+         */
+        get: operations["get_organization_overview_api_v1_organizations__org_id__overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Summary
+         * @description Return live project uptime, 90-day bar, and monitor summaries.
+         */
+        get: operations["get_project_summary_api_v1_projects__project_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/monitors/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Monitor Configuration
+         * @description Run a synchronous SSRF-guarded test check without storing it.
+         */
+        post: operations["test_monitor_configuration_api_v1_projects__project_id__monitors_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitors/{monitor_id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Monitor Checks
+         * @description List check results for a monitor (response_snippet restricted to member+).
+         */
+        get: operations["list_monitor_checks_api_v1_monitors__monitor_id__checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/monitors/{monitor_id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Monitor Metrics
+         * @description Return response time buckets and uptime percentage for a monitor.
+         */
+        get: operations["get_monitor_metrics_api_v1_monitors__monitor_id__metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -664,6 +816,59 @@ export interface components {
             user: components["schemas"]["UserRead"];
             /** Organizations */
             organizations: components["schemas"]["OrgWithRoleRead"][];
+        };
+        /**
+         * CheckErrorKind
+         * @description Normalized check failure classifications.
+         * @enum {string}
+         */
+        CheckErrorKind: "timeout" | "dns_failure" | "connection_refused" | "connection_error" | "tls_error" | "http_status" | "assertion_failed" | "blocked_target" | "too_many_redirects" | "response_too_large" | "internal_error";
+        /**
+         * CheckResultRead
+         * @description Single check execution result.
+         */
+        CheckResultRead: {
+            /** Id */
+            id: number;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Attempt */
+            attempt: number;
+            /** Success */
+            success: boolean;
+            /** Status Code */
+            status_code?: number | null;
+            /** Response Time Ms */
+            response_time_ms?: number | null;
+            timings: components["schemas"]["CheckTimingsRead"];
+            /** Response Size Bytes */
+            response_size_bytes?: number | null;
+            error_kind?: components["schemas"]["CheckErrorKind"] | null;
+            /** Error Message */
+            error_message?: string | null;
+            /** Assertion Failures */
+            assertion_failures?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Response Snippet */
+            response_snippet?: string | null;
+        };
+        /**
+         * CheckTimingsRead
+         * @description Timing phase breakdown in milliseconds.
+         */
+        CheckTimingsRead: {
+            /** Dns Ms */
+            dns_ms?: number | null;
+            /** Connect Ms */
+            connect_ms?: number | null;
+            /** Tls Ms */
+            tls_ms?: number | null;
+            /** Ttfb Ms */
+            ttfb_ms?: number | null;
         };
         /**
          * DeployTokenCreate
@@ -713,6 +918,28 @@ export interface components {
             revoked_at?: string | null;
         };
         /**
+         * DeploymentMarkerRead
+         * @description Deployment marker overlay for response-time charts.
+         */
+        DeploymentMarkerRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Commit Sha */
+            commit_sha?: string | null;
+            /** Commit Message */
+            commit_message?: string | null;
+            /** Commit Author */
+            commit_author?: string | null;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+        };
+        /**
          * DeploymentSourceMode
          * @description Configured deployment source for a project (persisted in Phase 5).
          * @enum {string}
@@ -760,6 +987,12 @@ export interface components {
             status: string;
             checks: components["schemas"]["HealthReadyChecks"];
         };
+        /**
+         * HttpMethod
+         * @description Allowed HTTP request methods for synthetic checks.
+         * @enum {string}
+         */
+        HttpMethod: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "OPTIONS";
         /**
          * InvitationAcceptRequest
          * @description Token payload to accept an organization invitation.
@@ -888,6 +1121,243 @@ export interface components {
             limits: components["schemas"]["LimitsRead"];
         };
         /**
+         * MetricPointRead
+         * @description Aggregated time-series bucket for response time and uptime charts.
+         */
+        MetricPointRead: {
+            /**
+             * T
+             * Format: date-time
+             */
+            t: string;
+            /** Avg Ms */
+            avg_ms?: number | null;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+            /** Success Count */
+            success_count: number;
+            /** Total Count */
+            total_count: number;
+        };
+        /**
+         * MonitorAssertion
+         * @description Validated API monitor assertion rule.
+         */
+        MonitorAssertion: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "body_contains" | "body_not_contains" | "json_path_exists" | "json_path_equals" | "header_equals" | "response_time_below";
+            /** Path */
+            path?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Value */
+            value?: string | number | boolean | null;
+        };
+        /**
+         * MonitorCreate
+         * @description Payload to create or test a synthetic monitor.
+         */
+        MonitorCreate: {
+            /** Name */
+            name: string;
+            /** @default http */
+            type: components["schemas"]["MonitorType"];
+            /** Url */
+            url: string;
+            /** @default GET */
+            method: components["schemas"]["HttpMethod"];
+            /** Headers */
+            headers?: components["schemas"]["MonitorHeaderInput"][];
+            /** Body */
+            body?: string | null;
+            /** Expected Status Codes */
+            expected_status_codes?: string | null;
+            /** Assertions */
+            assertions?: components["schemas"]["MonitorAssertion"][];
+            /**
+             * Interval Seconds
+             * @default 60
+             */
+            interval_seconds: number;
+            /**
+             * Timeout Ms
+             * @default 10000
+             */
+            timeout_ms: number;
+            /**
+             * Failure Threshold
+             * @default 2
+             */
+            failure_threshold: number;
+            /**
+             * Recovery Threshold
+             * @default 2
+             */
+            recovery_threshold: number;
+            /** Latency Threshold Ms */
+            latency_threshold_ms?: number | null;
+            /**
+             * Follow Redirects
+             * @default true
+             */
+            follow_redirects: boolean;
+            /**
+             * Ssl Check Enabled
+             * @default true
+             */
+            ssl_check_enabled: boolean;
+        };
+        /**
+         * MonitorHeaderInput
+         * @description Custom HTTP header submitted on create/update (value null preserves existing on PATCH).
+         */
+        MonitorHeaderInput: {
+            /** Name */
+            name: string;
+            /** Value */
+            value?: string | null;
+        };
+        /**
+         * MonitorHeaderMasked
+         * @description Masked header representation returned by API responses.
+         */
+        MonitorHeaderMasked: {
+            /** Name */
+            name: string;
+            /**
+             * Value
+             * @default ••••••
+             */
+            value: string;
+        };
+        /**
+         * MonitorMetricsRead
+         * @description Time-series response metrics and uptime percentage for a monitor.
+         */
+        MonitorMetricsRead: {
+            /** Bucket Seconds */
+            bucket_seconds: number;
+            /** Points */
+            points: components["schemas"]["MetricPointRead"][];
+            /** Uptime Pct */
+            uptime_pct?: number | null;
+            /** Deployments */
+            deployments?: components["schemas"]["DeploymentMarkerRead"][];
+        };
+        /**
+         * MonitorRead
+         * @description Monitor details returned by the API (headers masked, body omitted).
+         */
+        MonitorRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Name */
+            name: string;
+            type: components["schemas"]["MonitorType"];
+            /** Url */
+            url: string;
+            method: components["schemas"]["HttpMethod"];
+            /** Headers */
+            headers: components["schemas"]["MonitorHeaderMasked"][];
+            /** Expected Status Codes */
+            expected_status_codes: string;
+            /** Assertions */
+            assertions: components["schemas"]["MonitorAssertion"][];
+            /** Interval Seconds */
+            interval_seconds: number;
+            /** Timeout Ms */
+            timeout_ms: number;
+            /** Failure Threshold */
+            failure_threshold: number;
+            /** Recovery Threshold */
+            recovery_threshold: number;
+            /** Latency Threshold Ms */
+            latency_threshold_ms: number | null;
+            /** Follow Redirects */
+            follow_redirects: boolean;
+            /** Ssl Check Enabled */
+            ssl_check_enabled: boolean;
+            status: components["schemas"]["MonitorStatus"];
+            current_state: components["schemas"]["MonitorState"];
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /**
+             * Next Check At
+             * Format: date-time
+             */
+            next_check_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * MonitorState
+         * @description Observed health state of a monitor.
+         * @enum {string}
+         */
+        MonitorState: "up" | "down" | "degraded" | "unknown";
+        /**
+         * MonitorStatus
+         * @description Administrative scheduling status of a monitor.
+         * @enum {string}
+         */
+        MonitorStatus: "active" | "paused";
+        /**
+         * MonitorType
+         * @description Supported synthetic monitor types.
+         * @enum {string}
+         */
+        MonitorType: "http" | "api";
+        /**
+         * MonitorUpdate
+         * @description Partial payload to update an existing monitor.
+         */
+        MonitorUpdate: {
+            /** Name */
+            name?: string | null;
+            type?: components["schemas"]["MonitorType"] | null;
+            /** Url */
+            url?: string | null;
+            method?: components["schemas"]["HttpMethod"] | null;
+            /** Headers */
+            headers?: components["schemas"]["MonitorHeaderInput"][] | null;
+            /** Body */
+            body?: string | null;
+            /** Expected Status Codes */
+            expected_status_codes?: string | null;
+            /** Assertions */
+            assertions?: components["schemas"]["MonitorAssertion"][] | null;
+            /** Interval Seconds */
+            interval_seconds?: number | null;
+            /** Timeout Ms */
+            timeout_ms?: number | null;
+            /** Failure Threshold */
+            failure_threshold?: number | null;
+            /** Recovery Threshold */
+            recovery_threshold?: number | null;
+            /** Latency Threshold Ms */
+            latency_threshold_ms?: number | null;
+            /** Follow Redirects */
+            follow_redirects?: boolean | null;
+            /** Ssl Check Enabled */
+            ssl_check_enabled?: boolean | null;
+        };
+        /**
          * OrgWithRoleRead
          * @description Organization summary including the current user's role.
          */
@@ -999,6 +1469,13 @@ export interface components {
              * @default 0
              */
             ssl_expiring_count: number;
+        };
+        /** Page[CheckResultRead] */
+        Page_CheckResultRead_: {
+            /** Data */
+            data: components["schemas"]["CheckResultRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** Page[ProjectRead] */
         Page_ProjectRead_: {
@@ -1223,6 +1700,10 @@ export interface components {
         SingleResponse_AuthMeRead_: {
             data: components["schemas"]["AuthMeRead"];
         };
+        /** SingleResponse[CheckResultRead] */
+        SingleResponse_CheckResultRead_: {
+            data: components["schemas"]["CheckResultRead"];
+        };
         /** SingleResponse[DeployTokenCreatedRead] */
         SingleResponse_DeployTokenCreatedRead_: {
             data: components["schemas"]["DeployTokenCreatedRead"];
@@ -1234,6 +1715,14 @@ export interface components {
         /** SingleResponse[MembershipRead] */
         SingleResponse_MembershipRead_: {
             data: components["schemas"]["MembershipRead"];
+        };
+        /** SingleResponse[MonitorMetricsRead] */
+        SingleResponse_MonitorMetricsRead_: {
+            data: components["schemas"]["MonitorMetricsRead"];
+        };
+        /** SingleResponse[MonitorRead] */
+        SingleResponse_MonitorRead_: {
+            data: components["schemas"]["MonitorRead"];
         };
         /** SingleResponse[OrgWithRoleRead] */
         SingleResponse_OrgWithRoleRead_: {
@@ -1273,6 +1762,11 @@ export interface components {
         SingleResponse_list_MembershipRead__: {
             /** Data */
             data: components["schemas"]["MembershipRead"][];
+        };
+        /** SingleResponse[list[MonitorRead]] */
+        SingleResponse_list_MonitorRead__: {
+            /** Data */
+            data: components["schemas"]["MonitorRead"][];
         };
         /** SingleResponse[list[OrgWithRoleRead]] */
         SingleResponse_list_OrgWithRoleRead__: {
@@ -2223,37 +2717,6 @@ export interface operations {
             };
         };
     };
-    get_organization_overview_api_v1_organizations__org_id__overview_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                org_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SingleResponse_OrganizationOverviewRead_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_projects_api_v1_organizations__org_id__projects_get: {
         parameters: {
             query?: {
@@ -2418,39 +2881,6 @@ export interface operations {
             };
         };
     };
-    get_project_summary_api_v1_projects__project_id__summary_get: {
-        parameters: {
-            query?: {
-                tz?: string;
-            };
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SingleResponse_ProjectSummaryRead_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_deploy_tokens_api_v1_projects__project_id__deploy_tokens_get: {
         parameters: {
             query?: never;
@@ -2535,6 +2965,399 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_monitors_api_v1_projects__project_id__monitors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_MonitorRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_monitor_api_v1_projects__project_id__monitors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_monitor_api_v1_monitors__monitor_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_monitor_api_v1_monitors__monitor_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_monitor_api_v1_monitors__monitor_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_monitor_api_v1_monitors__monitor_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_monitor_api_v1_monitors__monitor_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_organization_overview_api_v1_organizations__org_id__overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_OrganizationOverviewRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_summary_api_v1_projects__project_id__summary_get: {
+        parameters: {
+            query?: {
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ProjectSummaryRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_monitor_configuration_api_v1_projects__project_id__monitors_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_CheckResultRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_monitor_checks_api_v1_monitors__monitor_id__checks_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                success?: boolean | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CheckResultRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_monitor_metrics_api_v1_monitors__monitor_id__metrics_get: {
+        parameters: {
+            query?: {
+                range?: "24h" | "7d" | "30d" | "90d";
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorMetricsRead_"];
+                };
             };
             /** @description Validation Error */
             422: {

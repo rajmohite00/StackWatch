@@ -1,0 +1,236 @@
+"""Read-only queries for check results, rollups, uptime calculations, and dashboard metrics."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
+
+from app.core.time import utcnow
+from app.modules.checks.enums import CheckErrorKind
+from app.modules.checks.models import CheckResult, CheckRollupHourly
+from app.modules.checks.schemas import MetricPointRead
+from app.modules.monitors.enums import MonitorState, MonitorStatus
+from app.modules.monitors.models import Monitor
+
+
+def list_checks_for_monitor(
+    db: Session,
+    *,
+    monitor_id: UUID,
+    from_dt: datetime | None = None,
+    to_dt: datetime | None = None,
+    success: bool | None = None,
+    limit: int = 25,
+    before_checked_at: datetime | None = None,
+) -> list[CheckResult]:
+    """List check results for a monitor, newest first."""
+    stmt = select(CheckResult).where(CheckResult.monitor_id == monitor_id)
+    if from_dt is not None:
+        stmt = stmt.where(CheckResult.checked_at >= from_dt)
+    if to_dt is not None:
+        stmt = stmt.where(CheckResult.checked_at <= to_dt)
+    if success is not None:
+        stmt = stmt.where(CheckResult.success.is_(success))
+    if before_checked_at is not None:
+        stmt = stmt.where(CheckResult.checked_at < before_checked_at)
+    stmt = stmt.order_by(CheckResult.checked_at.desc(), CheckResult.id.desc()).limit(limit + 1)
+    return list(db.scalars(stmt).all())
+
+
+def compute_uptime_pct(
+    db: Session, *, monitor_id: UUID, since: datetime, until: datetime | None = None
+) -> float | None:
+    """Compute sample-based uptime % excluding internal_error checks."""
+    end = until or utcnow()
+    stmt = select(
+        func.count().label("total"),
+        func.count().filter(CheckResult.success.is_(True)).label("ok"),
+    ).where(
+        CheckResult.monitor_id == monitor_id,
+        CheckResult.checked_at >= since,
+        CheckResult.checked_at <= end,
+        CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
+    )
+    row = db.execute(stmt).first()
+    if row is None or not row[0]:
+        return None
+    total, ok = int(row[0]), int(row[1])
+    return round((ok / total) * 100.0, 2)
+
+
+def compute_project_uptime_windows(
+    db: Session, *, monitor_ids: list[UUID]
+) -> tuple[float | None, float | None, float | None]:
+    """Return weighted mean (24h, 7d, 30d) uptime across monitors."""
+    if not monitor_ids:
+        return None, None, None
+    now = utcnow()
+    results: list[float | None] = []
+    for delta in (timedelta(hours=24), timedelta(days=7), timedelta(days=30)):
+        since = now - delta
+        if delta <= timedelta(hours=24):
+            row = db.execute(
+                select(
+                    func.count().label("total"),
+                    func.count().filter(CheckResult.success.is_(True)).label("ok"),
+                ).where(
+                    CheckResult.monitor_id.in_(monitor_ids),
+                    CheckResult.checked_at >= since,
+                    CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
+                )
+            ).first()
+        else:
+            row = db.execute(
+                select(
+                    func.coalesce(func.sum(CheckRollupHourly.total_count), 0),
+                    func.coalesce(func.sum(CheckRollupHourly.success_count), 0),
+                ).where(
+                    CheckRollupHourly.monitor_id.in_(monitor_ids),
+                    CheckRollupHourly.bucket_start >= since,
+                )
+            ).first()
+        if row is None or not row[0]:
+            results.append(None)
+        else:
+            total, ok = int(row[0]), int(row[1])
+            results.append(round((ok / total) * 100.0, 2) if total > 0 else None)
+    return results[0], results[1], results[2]
+
+
+def get_90d_uptime_days(
+    db: Session, *, monitor_ids: list[UUID], tz_name: str = "UTC"
+) -> list[dict[str, Any]]:
+    """Aggregate daily uptime % for the past 90 days in the client's timezone."""
+    try:
+        tz = ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        tz = ZoneInfo("UTC")
+
+    now_local = utcnow().astimezone(tz)
+    today_local = now_local.date()
+    start_utc = utcnow() - timedelta(days=91)
+
+    buckets: dict[str, tuple[int, int]] = {}
+    if monitor_ids:
+        rows = db.scalars(
+            select(CheckRollupHourly).where(
+                CheckRollupHourly.monitor_id.in_(monitor_ids),
+                CheckRollupHourly.bucket_start >= start_utc,
+            )
+        ).all()
+        for row in rows:
+            day_key = row.bucket_start.astimezone(tz).date().isoformat()
+            prev_total, prev_ok = buckets.get(day_key, (0, 0))
+            buckets[day_key] = (prev_total + row.total_count, prev_ok + row.success_count)
+
+    days: list[dict[str, Any]] = []
+    for offset in range(89, -1, -1):
+        day_str = (today_local - timedelta(days=offset)).isoformat()
+        total, ok = buckets.get(day_str, (0, 0))
+        pct = round((ok / total) * 100.0, 2) if total > 0 else None
+        days.append({"date": day_str, "uptime_pct": pct, "incident_count": 0})
+    return days
+
+
+def get_monitor_metrics(
+    db: Session, *, monitor_id: UUID, range_key: str
+) -> tuple[int, list[MetricPointRead], float | None]:
+    """Return (bucket_seconds, points, uptime_pct) for 24h|7d|30d|90d."""
+    now = utcnow()
+    if range_key == "24h":
+        bucket_seconds = 300
+        since = now - timedelta(hours=24)
+        sql = text(
+            """
+            SELECT
+                to_timestamp(floor(extract(epoch from checked_at) / 300) * 300) AS bucket,
+                count(*) FILTER (WHERE error_kind IS DISTINCT FROM 'internal_error') AS total_count,
+                count(*) FILTER (
+                    WHERE success = true AND error_kind IS DISTINCT FROM 'internal_error'
+                ) AS success_count,
+                round(avg(response_time_ms) FILTER (WHERE success = true))::int AS avg_ms,
+                round(percentile_cont(0.5) WITHIN GROUP (ORDER BY response_time_ms)
+                    FILTER (WHERE success = true))::int AS p50_ms,
+                round(percentile_cont(0.95) WITHIN GROUP (ORDER BY response_time_ms)
+                    FILTER (WHERE success = true))::int AS p95_ms
+            FROM check_results
+            WHERE monitor_id = :monitor_id AND checked_at >= :since
+            GROUP BY 1
+            ORDER BY 1 ASC
+            """
+        )
+        rows = db.execute(sql, {"monitor_id": monitor_id, "since": since}).all()
+        points = [
+            MetricPointRead(
+                t=row[0],
+                total_count=int(row[1] or 0),
+                success_count=int(row[2] or 0),
+                avg_ms=row[3],
+                p50_ms=row[4],
+                p95_ms=row[5],
+            )
+            for row in rows
+        ]
+        uptime = compute_uptime_pct(db, monitor_id=monitor_id, since=since, until=now)
+        return bucket_seconds, points, uptime
+
+    days_map = {"7d": (7, 3600), "30d": (30, 21600), "90d": (90, 86400)}
+    days, bucket_seconds = days_map.get(range_key, (7, 3600))
+    since = now - timedelta(days=days)
+
+    sql = text(
+        """
+        SELECT
+            to_timestamp(floor(extract(epoch from bucket_start) / :bucket_s) * :bucket_s) AS bucket,
+            sum(total_count)::int AS total_count,
+            sum(success_count)::int AS success_count,
+            CASE WHEN sum(success_count) > 0
+                THEN round(sum(coalesce(avg_ms, 0) * success_count)::numeric
+                     / sum(success_count))::int
+                ELSE NULL END AS avg_ms,
+            max(p50_ms)::int AS p50_ms,
+            max(p95_ms)::int AS p95_ms
+        FROM check_rollups_hourly
+        WHERE monitor_id = :monitor_id AND bucket_start >= :since
+        GROUP BY 1
+        ORDER BY 1 ASC
+        """
+    )
+    rows = db.execute(
+        sql, {"monitor_id": monitor_id, "since": since, "bucket_s": bucket_seconds}
+    ).all()
+    points = [
+        MetricPointRead(
+            t=row[0],
+            total_count=int(row[1] or 0),
+            success_count=int(row[2] or 0),
+            avg_ms=row[3],
+            p50_ms=row[4],
+            p95_ms=row[5],
+        )
+        for row in rows
+    ]
+    total_all = sum(p.total_count for p in points)
+    ok_all = sum(p.success_count for p in points)
+    uptime = round((ok_all / total_all) * 100.0, 2) if total_all > 0 else None
+    return bucket_seconds, points, uptime
+
+
+def derive_project_status(monitors: list[Monitor]) -> str:
+    """Summarize aggregate project status from its monitors."""
+    active = [m for m in monitors if m.status == MonitorStatus.ACTIVE]
+    if not active:
+        return "paused" if monitors else "unknown"
+    states = {m.current_state for m in active}
+    if MonitorState.DOWN in states:
+        return "down"
+    if MonitorState.DEGRADED in states:
+        return "degraded"
+    if MonitorState.UP in states:
+        return "up"
+    return "unknown"

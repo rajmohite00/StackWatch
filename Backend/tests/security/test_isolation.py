@@ -12,13 +12,14 @@ from app.main import create_app
 from tests.factories import (
     make_deploy_token,
     make_invitation,
+    make_monitor,
     make_org,
     make_project,
     make_session,
     make_user,
 )
 
-# Every route accepting org/member/invitation/project path params must be registered here.
+# Every route accepting org/member/invitation/project/monitor path params must be registered here.
 COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/v1/organizations/{org_id}"),
     ("PATCH", "/api/v1/organizations/{org_id}"),
@@ -40,6 +41,16 @@ COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/v1/projects/{project_id}/deploy-tokens"),
     ("POST", "/api/v1/projects/{project_id}/deploy-tokens"),
     ("DELETE", "/api/v1/projects/{project_id}/deploy-tokens/{token_id}"),
+    ("GET", "/api/v1/projects/{project_id}/monitors"),
+    ("POST", "/api/v1/projects/{project_id}/monitors"),
+    ("POST", "/api/v1/projects/{project_id}/monitors/test"),
+    ("GET", "/api/v1/monitors/{monitor_id}"),
+    ("PATCH", "/api/v1/monitors/{monitor_id}"),
+    ("DELETE", "/api/v1/monitors/{monitor_id}"),
+    ("POST", "/api/v1/monitors/{monitor_id}/pause"),
+    ("POST", "/api/v1/monitors/{monitor_id}/resume"),
+    ("GET", "/api/v1/monitors/{monitor_id}/checks"),
+    ("GET", "/api/v1/monitors/{monitor_id}/metrics"),
 }
 
 
@@ -57,7 +68,13 @@ def test_all_tenant_routes_are_covered_by_isolation_suite() -> None:
             continue
         if any(
             param in route.path
-            for param in ("{org_id}", "{membership_id}", "{invitation_id}", "{project_id}")
+            for param in (
+                "{org_id}",
+                "{membership_id}",
+                "{invitation_id}",
+                "{project_id}",
+                "{monitor_id}",
+            )
         ):
             for method in route.methods:
                 if method not in ("HEAD", "OPTIONS"):
@@ -183,3 +200,34 @@ def test_ac_24_1_foreign_org_resources_return_404(
         ).status_code
         == 404
     )
+
+    mon_a = make_monitor(db_session, project=proj_a)
+    assert pg_client.get(f"/api/v1/projects/{proj_a.id}/monitors").status_code == 404
+    assert (
+        pg_client.post(
+            f"/api/v1/projects/{proj_a.id}/monitors",
+            json={"name": "Foreign", "url": "https://example.com"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.post(
+            f"/api/v1/projects/{proj_a.id}/monitors/test",
+            json={"name": "Foreign", "url": "https://example.com"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert pg_client.get(f"/api/v1/monitors/{mon_a.id}").status_code == 404
+    assert (
+        pg_client.patch(
+            f"/api/v1/monitors/{mon_a.id}", json={"name": "Hacked"}, headers=headers
+        ).status_code
+        == 404
+    )
+    assert pg_client.delete(f"/api/v1/monitors/{mon_a.id}", headers=headers).status_code == 404
+    assert pg_client.post(f"/api/v1/monitors/{mon_a.id}/pause", headers=headers).status_code == 404
+    assert pg_client.post(f"/api/v1/monitors/{mon_a.id}/resume", headers=headers).status_code == 404
+    assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/checks").status_code == 404
+    assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/metrics").status_code == 404

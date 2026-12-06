@@ -12,6 +12,8 @@ from app.core.security import generate_token, hash_password, hash_token
 from app.core.time import utcnow
 from app.modules.auth.enums import EmailTokenPurpose
 from app.modules.auth.models import EmailToken, UserSession
+from app.modules.monitors.enums import HttpMethod, MonitorType
+from app.modules.monitors.models import Monitor
 from app.modules.organizations.enums import MembershipRole
 from app.modules.organizations.models import Invitation, Membership, Organization
 from app.modules.projects.models import Project, ProjectDeployToken
@@ -171,3 +173,29 @@ def make_deploy_token(
     db.add(tok)
     db.flush()
     return tok, plaintext
+
+
+def make_monitor(
+    db: Session,
+    *,
+    project: Project,
+    name: str = "Homepage",
+    monitor_type: MonitorType = MonitorType.HTTP,
+    url: str = "https://example.com/health",
+    interval_seconds: int = 60,
+) -> Monitor:
+    monitor = Monitor(
+        organization_id=project.organization_id,
+        project_id=project.id,
+        name=name,
+        type=monitor_type,
+        url=url,
+        method=HttpMethod.GET,
+        expected_status_codes="200-399" if monitor_type == MonitorType.HTTP else "200-299",
+        assertions=[],
+        interval_seconds=interval_seconds,
+        next_check_at=utcnow(),
+    )
+    db.add(monitor)
+    db.flush()
+    return monitor

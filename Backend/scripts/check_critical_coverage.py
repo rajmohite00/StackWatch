@@ -12,6 +12,7 @@ CRITICAL_FILES = (
     "app/core/security.py",
     "app/core/redaction.py",
     "app/core/ratelimit.py",
+    "app/modules/checks/state.py",
 )
 
 MIN_PERCENT = 95.0

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, FolderGit2, Plus } from "lucide-react";
+import { Sparkline } from "@/components/charts/sparkline";
 import { DataTable } from "@/components/feedback/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -108,6 +109,11 @@ export default function OrgOverviewPage() {
                 render: (row) => (
                   <span className="font-mono tabular-nums">{formatDurationMs(row.p95_24h_ms)}</span>
                 ),
+              },
+              {
+                key: "sparkline",
+                header: "24 h trend",
+                render: (row) => <Sparkline points={row.sparkline ?? []} />,
               },
             ]}
             rows={data.projects}

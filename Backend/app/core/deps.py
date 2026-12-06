@@ -9,6 +9,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 from redis import Redis
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -17,6 +18,7 @@ from app.core.errors import BadRequestError, ForbiddenError, NotFoundError, Unau
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.auth import service as auth_service
 from app.modules.auth.models import UserSession
+from app.modules.monitors.models import Monitor
 from app.modules.organizations import queries as org_queries
 from app.modules.organizations.enums import MembershipRole, has_min_role
 from app.modules.organizations.models import Membership, Organization
@@ -47,6 +49,15 @@ class ProjectContext:
     """Resolved project and current user's organization membership."""
 
     project: Project
+    membership: Membership
+    user: User
+
+
+@dataclass(frozen=True, slots=True)
+class MonitorContext:
+    """Resolved monitor and current user's organization membership."""
+
+    monitor: Monitor
     membership: Membership
     user: User
 
@@ -140,5 +151,32 @@ def load_project_for_user(min_role: MembershipRole) -> Callable[..., ProjectCont
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
         return ProjectContext(project=project, membership=membership, user=user)
+
+    return _dependency
+
+
+def load_monitor_for_user(min_role: MembershipRole) -> Callable[..., MonitorContext]:
+    """Dependency loading an active monitor joined with the current user's membership."""
+
+    def _dependency(
+        monitor_id: UUID,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ) -> MonitorContext:
+        row = db.execute(
+            select(Monitor, Membership)
+            .join(Membership, Membership.organization_id == Monitor.organization_id)
+            .where(
+                Monitor.id == monitor_id,
+                Monitor.deleted_at.is_(None),
+                Membership.user_id == user.id,
+            )
+        ).first()
+        if row is None:
+            raise NotFoundError("Monitor not found.")
+        monitor, membership = row[0], row[1]
+        if not has_min_role(membership.role, min_role):
+            raise ForbiddenError()
+        return MonitorContext(monitor=monitor, membership=membership, user=user)
 
     return _dependency

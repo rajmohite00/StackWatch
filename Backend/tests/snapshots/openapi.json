@@ -1092,51 +1092,6 @@
         }
       }
     },
-    "/api/v1/organizations/{org_id}/overview": {
-      "get": {
-        "tags": [
-          "projects",
-          "organizations"
-        ],
-        "summary": "Get Organization Overview",
-        "description": "Return organization KPIs, project status summaries, incidents, and deployments.",
-        "operationId": "get_organization_overview_api_v1_organizations__org_id__overview_get",
-        "parameters": [
-          {
-            "name": "org_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Org Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SingleResponse_OrganizationOverviewRead_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/organizations/{org_id}/projects": {
       "get": {
         "tags": [
@@ -1392,61 +1347,6 @@
         }
       }
     },
-    "/api/v1/projects/{project_id}/summary": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "summary": "Get Project Summary",
-        "description": "Return project uptime and status summary.",
-        "operationId": "get_project_summary_api_v1_projects__project_id__summary_get",
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Project Id"
-            }
-          },
-          {
-            "name": "tz",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 64,
-              "default": "UTC",
-              "title": "Tz"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SingleResponse_ProjectSummaryRead_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/projects/{project_id}/deploy-tokens": {
       "get": {
         "tags": [
@@ -1589,6 +1489,670 @@
           }
         }
       }
+    },
+    "/api/v1/projects/{project_id}/monitors": {
+      "get": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "List Monitors",
+        "description": "List monitors belonging to a project.",
+        "operationId": "list_monitors_api_v1_projects__project_id__monitors_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_list_MonitorRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Create Monitor",
+        "description": "Create a new HTTP or API monitor (requires verified email).",
+        "operationId": "create_monitor_api_v1_projects__project_id__monitors_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitors/{monitor_id}": {
+      "get": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Get Monitor",
+        "description": "Return monitor configuration with masked header values.",
+        "operationId": "get_monitor_api_v1_monitors__monitor_id__get",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Update Monitor",
+        "description": "Update monitor settings.",
+        "operationId": "update_monitor_api_v1_monitors__monitor_id__patch",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Delete Monitor",
+        "description": "Soft-delete a monitor.",
+        "operationId": "delete_monitor_api_v1_monitors__monitor_id__delete",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitors/{monitor_id}/pause": {
+      "post": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Pause Monitor",
+        "description": "Pause monitor check scheduling.",
+        "operationId": "pause_monitor_api_v1_monitors__monitor_id__pause_post",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitors/{monitor_id}/resume": {
+      "post": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Resume Monitor",
+        "description": "Resume monitor check scheduling.",
+        "operationId": "resume_monitor_api_v1_monitors__monitor_id__resume_post",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{org_id}/overview": {
+      "get": {
+        "tags": [
+          "checks",
+          "organizations"
+        ],
+        "summary": "Get Organization Overview",
+        "description": "Return live organization KPIs and project status summaries.",
+        "operationId": "get_organization_overview_api_v1_organizations__org_id__overview_get",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_OrganizationOverviewRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/summary": {
+      "get": {
+        "tags": [
+          "checks",
+          "projects"
+        ],
+        "summary": "Get Project Summary",
+        "description": "Return live project uptime, 90-day bar, and monitor summaries.",
+        "operationId": "get_project_summary_api_v1_projects__project_id__summary_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_ProjectSummaryRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/monitors/test": {
+      "post": {
+        "tags": [
+          "checks",
+          "monitors"
+        ],
+        "summary": "Test Monitor Configuration",
+        "description": "Run a synchronous SSRF-guarded test check without storing it.",
+        "operationId": "test_monitor_configuration_api_v1_projects__project_id__monitors_test_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_CheckResultRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitors/{monitor_id}/checks": {
+      "get": {
+        "tags": [
+          "checks"
+        ],
+        "summary": "List Monitor Checks",
+        "description": "List check results for a monitor (response_snippet restricted to member+).",
+        "operationId": "list_monitor_checks_api_v1_monitors__monitor_id__checks_get",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "success",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Success"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CheckResultRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitors/{monitor_id}/metrics": {
+      "get": {
+        "tags": [
+          "checks"
+        ],
+        "summary": "Get Monitor Metrics",
+        "description": "Return response time buckets and uptime percentage for a monitor.",
+        "operationId": "get_monitor_metrics_api_v1_monitors__monitor_id__metrics_get",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "24h",
+                "7d",
+                "30d",
+                "90d"
+              ],
+              "type": "string",
+              "default": "24h",
+              "title": "Range"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorMetricsRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1629,6 +2193,189 @@
         ],
         "title": "AuthMeRead",
         "description": "Authenticated user plus all organizations they belong to."
+      },
+      "CheckErrorKind": {
+        "type": "string",
+        "enum": [
+          "timeout",
+          "dns_failure",
+          "connection_refused",
+          "connection_error",
+          "tls_error",
+          "http_status",
+          "assertion_failed",
+          "blocked_target",
+          "too_many_redirects",
+          "response_too_large",
+          "internal_error"
+        ],
+        "title": "CheckErrorKind",
+        "description": "Normalized check failure classifications."
+      },
+      "CheckResultRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Code"
+          },
+          "response_time_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Time Ms"
+          },
+          "timings": {
+            "$ref": "#/components/schemas/CheckTimingsRead"
+          },
+          "response_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Size Bytes"
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckErrorKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "assertion_failures": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assertion Failures"
+          },
+          "response_snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Snippet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "checked_at",
+          "attempt",
+          "success",
+          "timings"
+        ],
+        "title": "CheckResultRead",
+        "description": "Single check execution result."
+      },
+      "CheckTimingsRead": {
+        "properties": {
+          "dns_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dns Ms"
+          },
+          "connect_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connect Ms"
+          },
+          "tls_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tls Ms"
+          },
+          "ttfb_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttfb Ms"
+          }
+        },
+        "type": "object",
+        "title": "CheckTimingsRead",
+        "description": "Timing phase breakdown in milliseconds."
       },
       "DeployTokenCreate": {
         "properties": {
@@ -1725,6 +2472,60 @@
         ],
         "title": "DeployTokenRead",
         "description": "Deploy token metadata (secret never returned after creation)."
+      },
+      "DeploymentMarkerRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "commit_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Message"
+          },
+          "commit_author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Author"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "finished_at"
+        ],
+        "title": "DeploymentMarkerRead",
+        "description": "Deployment marker overlay for response-time charts."
       },
       "DeploymentSourceMode": {
         "type": "string",
@@ -1841,6 +2642,19 @@
           "checks"
         ],
         "title": "HealthReadyRead"
+      },
+      "HttpMethod": {
+        "type": "string",
+        "enum": [
+          "GET",
+          "HEAD",
+          "POST",
+          "PUT",
+          "PATCH",
+          "OPTIONS"
+        ],
+        "title": "HttpMethod",
+        "description": "Allowed HTTP request methods for synthetic checks."
       },
       "InvitationAcceptRequest": {
         "properties": {
@@ -2094,6 +2908,693 @@
         ],
         "title": "MetaRead"
       },
+      "MetricPointRead": {
+        "properties": {
+          "t": {
+            "type": "string",
+            "format": "date-time",
+            "title": "T"
+          },
+          "avg_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Ms"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "success_count": {
+            "type": "integer",
+            "title": "Success Count"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "t",
+          "success_count",
+          "total_count"
+        ],
+        "title": "MetricPointRead",
+        "description": "Aggregated time-series bucket for response time and uptime charts."
+      },
+      "MonitorAssertion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "body_contains",
+              "body_not_contains",
+              "json_path_exists",
+              "json_path_equals",
+              "header_equals",
+              "response_time_below"
+            ],
+            "title": "Type"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "MonitorAssertion",
+        "description": "Validated API monitor assertion rule."
+      },
+      "MonitorCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/MonitorType",
+            "default": "http"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 8,
+            "title": "Url"
+          },
+          "method": {
+            "$ref": "#/components/schemas/HttpMethod",
+            "default": "GET"
+          },
+          "headers": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorHeaderInput"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Headers"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10240
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "expected_status_codes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Status Codes"
+          },
+          "assertions": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorAssertion"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Assertions"
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "title": "Interval Seconds",
+            "default": 60
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "maximum": 30000.0,
+            "minimum": 1000.0,
+            "title": "Timeout Ms",
+            "default": 10000
+          },
+          "failure_threshold": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Failure Threshold",
+            "default": 2
+          },
+          "recovery_threshold": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Recovery Threshold",
+            "default": 2
+          },
+          "latency_threshold_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Threshold Ms"
+          },
+          "follow_redirects": {
+            "type": "boolean",
+            "title": "Follow Redirects",
+            "default": true
+          },
+          "ssl_check_enabled": {
+            "type": "boolean",
+            "title": "Ssl Check Enabled",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "MonitorCreate",
+        "description": "Payload to create or test a synthetic monitor."
+      },
+      "MonitorHeaderInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "MonitorHeaderInput",
+        "description": "Custom HTTP header submitted on create/update (value null preserves existing on PATCH)."
+      },
+      "MonitorHeaderMasked": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "default": "\u2022\u2022\u2022\u2022\u2022\u2022"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "MonitorHeaderMasked",
+        "description": "Masked header representation returned by API responses."
+      },
+      "MonitorMetricsRead": {
+        "properties": {
+          "bucket_seconds": {
+            "type": "integer",
+            "title": "Bucket Seconds"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/MetricPointRead"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "uptime_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uptime Pct"
+          },
+          "deployments": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentMarkerRead"
+            },
+            "type": "array",
+            "title": "Deployments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bucket_seconds",
+          "points"
+        ],
+        "title": "MonitorMetricsRead",
+        "description": "Time-series response metrics and uptime percentage for a monitor."
+      },
+      "MonitorRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/MonitorType"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "method": {
+            "$ref": "#/components/schemas/HttpMethod"
+          },
+          "headers": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorHeaderMasked"
+            },
+            "type": "array",
+            "title": "Headers"
+          },
+          "expected_status_codes": {
+            "type": "string",
+            "title": "Expected Status Codes"
+          },
+          "assertions": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorAssertion"
+            },
+            "type": "array",
+            "title": "Assertions"
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "title": "Interval Seconds"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "title": "Timeout Ms"
+          },
+          "failure_threshold": {
+            "type": "integer",
+            "title": "Failure Threshold"
+          },
+          "recovery_threshold": {
+            "type": "integer",
+            "title": "Recovery Threshold"
+          },
+          "latency_threshold_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Threshold Ms"
+          },
+          "follow_redirects": {
+            "type": "boolean",
+            "title": "Follow Redirects"
+          },
+          "ssl_check_enabled": {
+            "type": "boolean",
+            "title": "Ssl Check Enabled"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MonitorStatus"
+          },
+          "current_state": {
+            "$ref": "#/components/schemas/MonitorState"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "next_check_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Check At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "type",
+          "url",
+          "method",
+          "headers",
+          "expected_status_codes",
+          "assertions",
+          "interval_seconds",
+          "timeout_ms",
+          "failure_threshold",
+          "recovery_threshold",
+          "latency_threshold_ms",
+          "follow_redirects",
+          "ssl_check_enabled",
+          "status",
+          "current_state",
+          "last_checked_at",
+          "next_check_at",
+          "created_at"
+        ],
+        "title": "MonitorRead",
+        "description": "Monitor details returned by the API (headers masked, body omitted)."
+      },
+      "MonitorState": {
+        "type": "string",
+        "enum": [
+          "up",
+          "down",
+          "degraded",
+          "unknown"
+        ],
+        "title": "MonitorState",
+        "description": "Observed health state of a monitor."
+      },
+      "MonitorStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "paused"
+        ],
+        "title": "MonitorStatus",
+        "description": "Administrative scheduling status of a monitor."
+      },
+      "MonitorType": {
+        "type": "string",
+        "enum": [
+          "http",
+          "api"
+        ],
+        "title": "MonitorType",
+        "description": "Supported synthetic monitor types."
+      },
+      "MonitorUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048,
+                "minLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HttpMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "headers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MonitorHeaderInput"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headers"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10240
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "expected_status_codes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Status Codes"
+          },
+          "assertions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MonitorAssertion"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assertions"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "timeout_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30000.0,
+                "minimum": 1000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Ms"
+          },
+          "failure_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Threshold"
+          },
+          "recovery_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Threshold"
+          },
+          "latency_threshold_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Threshold Ms"
+          },
+          "follow_redirects": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Redirects"
+          },
+          "ssl_check_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssl Check Enabled"
+          }
+        },
+        "type": "object",
+        "title": "MonitorUpdate",
+        "description": "Partial payload to update an existing monitor."
+      },
       "OrgWithRoleRead": {
         "properties": {
           "id": {
@@ -2329,6 +3830,33 @@
         ],
         "title": "OverviewKpisRead",
         "description": "Top-level organization overview KPIs."
+      },
+      "Page_CheckResultRead_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResultRead"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Page[CheckResultRead]"
       },
       "Page_ProjectRead_": {
         "properties": {
@@ -2918,6 +4446,18 @@
         ],
         "title": "SingleResponse[AuthMeRead]"
       },
+      "SingleResponse_CheckResultRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CheckResultRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[CheckResultRead]"
+      },
       "SingleResponse_DeployTokenCreatedRead_": {
         "properties": {
           "data": {
@@ -2953,6 +4493,30 @@
           "data"
         ],
         "title": "SingleResponse[MembershipRead]"
+      },
+      "SingleResponse_MonitorMetricsRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MonitorMetricsRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[MonitorMetricsRead]"
+      },
+      "SingleResponse_MonitorRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MonitorRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[MonitorRead]"
       },
       "SingleResponse_OrgWithRoleRead_": {
         "properties": {
@@ -3073,6 +4637,22 @@
           "data"
         ],
         "title": "SingleResponse[list[MembershipRead]]"
+      },
+      "SingleResponse_list_MonitorRead__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorRead"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[list[MonitorRead]]"
       },
       "SingleResponse_list_OrgWithRoleRead__": {
         "properties": {

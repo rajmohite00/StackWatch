@@ -24,27 +24,12 @@ from app.modules.projects.schemas import (
     DeployTokenCreate,
     DeployTokenCreatedRead,
     DeployTokenRead,
-    OrganizationOverviewRead,
     ProjectCreate,
     ProjectRead,
-    ProjectSummaryRead,
     ProjectUpdate,
 )
 
 router = APIRouter(tags=["projects"])
-
-
-@router.get(
-    "/organizations/{org_id}/overview",
-    tags=["organizations"],
-    response_model=SingleResponse[OrganizationOverviewRead],
-)
-def get_organization_overview(
-    ctx: OrgContext = Depends(require_org_role(MembershipRole.VIEWER)),
-    db: Session = Depends(get_db),
-) -> SingleResponse[OrganizationOverviewRead]:
-    """Return organization KPIs, project status summaries, incidents, and deployments."""
-    return SingleResponse(data=project_service.get_organization_overview(db, ctx.organization))
 
 
 @router.get("/organizations/{org_id}/projects", response_model=Page[ProjectRead])
@@ -118,16 +103,6 @@ def delete_project(
 ) -> None:
     """Soft-delete a project."""
     project_service.delete_project(db, ctx.project, ctx.user, request_ctx=request_ctx)
-
-
-@router.get("/projects/{project_id}/summary", response_model=SingleResponse[ProjectSummaryRead])
-def get_project_summary(
-    tz: str = Query(default="UTC", max_length=64),
-    ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.VIEWER)),
-    db: Session = Depends(get_db),
-) -> SingleResponse[ProjectSummaryRead]:
-    """Return project uptime and status summary."""
-    return SingleResponse(data=project_service.get_summary(db, ctx.project, tz=tz))
 
 
 @router.get(

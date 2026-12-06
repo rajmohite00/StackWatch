@@ -2,22 +2,109 @@
 
 from __future__ import annotations
 
-import structlog
+from datetime import timedelta
 
+import structlog
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.core.db import session_scope
+from app.core.time import utcnow
 from app.workers.celery_app import celery_app
 
 logger = structlog.get_logger(__name__)
 
+RAW_RETENTION_DAYS = 30
+ROLLUP_RETENTION_DAYS = 396  # ~13 months
+SOFT_DELETE_RETENTION_DAYS = 30
+TOKEN_RETENTION_DAYS = 7
+SESSION_RETENTION_DAYS = 30
+AUDIT_RETENTION_DAYS = 365
+
+
+def manage_check_partitions(db: Session) -> dict[str, int]:
+    """Create daily partitions 7 days ahead and drop partitions older than 30 days."""
+    today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    created = 0
+    for offset in range(0, 8):
+        day = today + timedelta(days=offset)
+        next_day = day + timedelta(days=1)
+        part_name = f"check_results_p{day.strftime('%Y%m%d')}"
+        db.execute(
+            text(
+                f"CREATE TABLE IF NOT EXISTS {part_name} PARTITION OF check_results "
+                f"FOR VALUES FROM ('{day.isoformat()}') TO ('{next_day.isoformat()}')"
+            )
+        )
+        created += 1
+
+    cutoff_str = (today - timedelta(days=RAW_RETENTION_DAYS)).strftime("%Y%m%d")
+    dropped = 0
+    existing = db.scalars(
+        text(
+            "SELECT tablename FROM pg_tables "
+            "WHERE schemaname = 'public' AND tablename LIKE 'check_results_p%'"
+        )
+    ).all()
+    for table_name in existing:
+        suffix = str(table_name).removeprefix("check_results_p")
+        if len(suffix) == 8 and suffix.isdigit() and suffix < cutoff_str:
+            db.execute(text(f"DROP TABLE IF EXISTS {table_name}"))
+            dropped += 1
+    return {"created": created, "dropped": dropped}
+
+
+def run_retention_cleanup(db: Session) -> None:
+    """Enforce retention rules across rollups, soft-deleted records, sessions, tokens, and audit."""
+    now = utcnow()
+    db.execute(
+        text("DELETE FROM check_rollups_hourly WHERE bucket_start < :cutoff"),
+        {"cutoff": now - timedelta(days=ROLLUP_RETENTION_DAYS)},
+    )
+    db.execute(
+        text("DELETE FROM monitors WHERE deleted_at IS NOT NULL AND deleted_at < :cutoff"),
+        {"cutoff": now - timedelta(days=SOFT_DELETE_RETENTION_DAYS)},
+    )
+    db.execute(
+        text("DELETE FROM projects WHERE deleted_at IS NOT NULL AND deleted_at < :cutoff"),
+        {"cutoff": now - timedelta(days=SOFT_DELETE_RETENTION_DAYS)},
+    )
+    db.execute(
+        text(
+            "DELETE FROM user_sessions "
+            "WHERE (revoked_at IS NOT NULL AND revoked_at < :cutoff) "
+            "OR expires_at < :cutoff"
+        ),
+        {"cutoff": now - timedelta(days=SESSION_RETENTION_DAYS)},
+    )
+    db.execute(
+        text(
+            "DELETE FROM email_tokens "
+            "WHERE (used_at IS NOT NULL AND used_at < :cutoff) "
+            "OR expires_at < :cutoff"
+        ),
+        {"cutoff": now - timedelta(days=TOKEN_RETENTION_DAYS)},
+    )
+    db.execute(
+        text("DELETE FROM audit_logs WHERE created_at < :cutoff"),
+        {"cutoff": now - timedelta(days=AUDIT_RETENTION_DAYS)},
+    )
+
 
 @celery_app.task(name="maintenance.manage_partitions", queue="default", soft_time_limit=300)
-def manage_partitions() -> None:
-    """Create upcoming daily partitions for check_results (implemented in Phase 3)."""
+def manage_partitions() -> dict[str, int]:
+    """Create upcoming daily partitions for check_results and drop expired ones."""
     logger.info("task.started", task_name="maintenance.manage_partitions")
-    logger.info("task.finished", task_name="maintenance.manage_partitions")
+    with session_scope() as db:
+        result = manage_check_partitions(db)
+    logger.info("task.finished", task_name="maintenance.manage_partitions", **result)
+    return result
 
 
 @celery_app.task(name="maintenance.retention_cleanup", queue="default", soft_time_limit=600)
 def retention_cleanup() -> None:
-    """Prune expired rows and partitions per retention policy (implemented per phase)."""
+    """Prune expired rows per retention policy."""
     logger.info("task.started", task_name="maintenance.retention_cleanup")
+    with session_scope() as db:
+        run_retention_cleanup(db)
     logger.info("task.finished", task_name="maintenance.retention_cleanup")

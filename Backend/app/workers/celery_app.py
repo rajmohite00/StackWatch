@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from celery import Celery
+from celery.schedules import crontab
 from kombu import Queue  # type: ignore[attr-defined]
 
 from app.core.config import get_settings
@@ -50,5 +51,22 @@ celery_app.conf.update(
         "auth.send_email": {"queue": "notifications"},
         "reports.generate": {"queue": "default"},
     },
-    beat_schedule={},
+    beat_schedule={
+        "checks-dispatch-due": {
+            "task": "checks.dispatch_due",
+            "schedule": 15.0,
+        },
+        "checks-rollup-hour": {
+            "task": "checks.rollup_hour",
+            "schedule": crontab(minute=5),
+        },
+        "maintenance-manage-partitions": {
+            "task": "maintenance.manage_partitions",
+            "schedule": crontab(hour=1, minute=0),
+        },
+        "maintenance-retention-cleanup": {
+            "task": "maintenance.retention_cleanup",
+            "schedule": crontab(hour=2, minute=0),
+        },
+    },
 )
