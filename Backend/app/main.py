@@ -20,9 +20,11 @@ from app.core.middleware import (
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.router import user_security_router
 from app.modules.checks.router import router as checks_router
+from app.modules.incidents.router import router as incidents_router
 from app.modules.meta.router import router as meta_router
 from app.modules.meta.test_support_router import router as test_support_router
 from app.modules.monitors.router import router as monitors_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.projects.router import router as projects_router
 from app.modules.users.router import router as users_router
@@ -75,6 +77,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects_router, prefix="/api/v1")
     app.include_router(monitors_router, prefix="/api/v1")
     app.include_router(checks_router, prefix="/api/v1")
+    app.include_router(incidents_router, prefix="/api/v1")
+    app.include_router(notifications_router, prefix="/api/v1")
     if cfg.app_env == "test":
         app.include_router(test_support_router, prefix="/api/v1")
 

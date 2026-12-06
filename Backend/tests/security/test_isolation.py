@@ -11,8 +11,10 @@ from app.core.config import Settings
 from app.main import create_app
 from tests.factories import (
     make_deploy_token,
+    make_incident,
     make_invitation,
     make_monitor,
+    make_notification_channel,
     make_org,
     make_project,
     make_session,
@@ -51,6 +53,19 @@ COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("POST", "/api/v1/monitors/{monitor_id}/resume"),
     ("GET", "/api/v1/monitors/{monitor_id}/checks"),
     ("GET", "/api/v1/monitors/{monitor_id}/metrics"),
+    ("GET", "/api/v1/monitors/{monitor_id}/ssl"),
+    ("GET", "/api/v1/organizations/{org_id}/incidents"),
+    ("GET", "/api/v1/projects/{project_id}/incidents"),
+    ("GET", "/api/v1/incidents/{incident_id}"),
+    ("PATCH", "/api/v1/incidents/{incident_id}"),
+    ("GET", "/api/v1/incidents/{incident_id}/events"),
+    ("POST", "/api/v1/incidents/{incident_id}/notes"),
+    ("GET", "/api/v1/organizations/{org_id}/notification-channels"),
+    ("POST", "/api/v1/organizations/{org_id}/notification-channels"),
+    ("PATCH", "/api/v1/notification-channels/{channel_id}"),
+    ("DELETE", "/api/v1/notification-channels/{channel_id}"),
+    ("POST", "/api/v1/notification-channels/{channel_id}/test"),
+    ("GET", "/api/v1/organizations/{org_id}/notification-deliveries"),
 }
 
 
@@ -74,6 +89,8 @@ def test_all_tenant_routes_are_covered_by_isolation_suite() -> None:
                 "{invitation_id}",
                 "{project_id}",
                 "{monitor_id}",
+                "{incident_id}",
+                "{channel_id}",
             )
         ):
             for method in route.methods:
@@ -231,3 +248,60 @@ def test_ac_24_1_foreign_org_resources_return_404(
     assert pg_client.post(f"/api/v1/monitors/{mon_a.id}/resume", headers=headers).status_code == 404
     assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/checks").status_code == 404
     assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/metrics").status_code == 404
+    assert pg_client.get(f"/api/v1/monitors/{mon_a.id}/ssl").status_code == 404
+
+    inc_a = make_incident(db_session, project=proj_a, monitor=mon_a)
+    assert pg_client.get(f"/api/v1/organizations/{org_a.id}/incidents").status_code == 404
+    assert pg_client.get(f"/api/v1/projects/{proj_a.id}/incidents").status_code == 404
+    assert pg_client.get(f"/api/v1/incidents/{inc_a.id}").status_code == 404
+    assert (
+        pg_client.patch(
+            f"/api/v1/incidents/{inc_a.id}", json={"status": "acknowledged"}, headers=headers
+        ).status_code
+        == 404
+    )
+    assert pg_client.get(f"/api/v1/incidents/{inc_a.id}/events").status_code == 404
+    assert (
+        pg_client.post(
+            f"/api/v1/incidents/{inc_a.id}/notes", json={"note": "Hacked"}, headers=headers
+        ).status_code
+        == 404
+    )
+
+    ch_a = make_notification_channel(db_session, org=org_a, created_by=owner_a)
+    assert (
+        pg_client.get(f"/api/v1/organizations/{org_a.id}/notification-channels").status_code == 404
+    )
+    assert (
+        pg_client.post(
+            f"/api/v1/organizations/{org_a.id}/notification-channels",
+            json={
+                "type": "discord",
+                "name": "Hacked",
+                "events": ["incident.opened"],
+                "webhook_url": "https://discord.com/api/webhooks/12345/abc",
+            },
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.patch(
+            f"/api/v1/notification-channels/{ch_a.id}",
+            json={"name": "Hacked"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.delete(f"/api/v1/notification-channels/{ch_a.id}", headers=headers).status_code
+        == 404
+    )
+    assert (
+        pg_client.post(f"/api/v1/notification-channels/{ch_a.id}/test", headers=headers).status_code
+        == 404
+    )
+    assert (
+        pg_client.get(f"/api/v1/organizations/{org_a.id}/notification-deliveries").status_code
+        == 404
+    )

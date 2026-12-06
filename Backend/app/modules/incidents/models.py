@@ -46,7 +46,11 @@ class Incident(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=False,
     )
     status: Mapped[IncidentStatus] = mapped_column(
-        Enum(IncidentStatus, name="incident_status", values_callable=lambda e: [m.value for m in e]),
+        Enum(
+            IncidentStatus,
+            name="incident_status",
+            values_callable=lambda e: [m.value for m in e],
+        ),
         nullable=False,
         default=IncidentStatus.OPEN,
     )

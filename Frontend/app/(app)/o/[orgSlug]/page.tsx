@@ -2,19 +2,24 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, FolderGit2, Plus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FolderGit2, Plus, ShieldAlert } from "lucide-react";
 import { Sparkline } from "@/components/charts/sparkline";
 import { DataTable } from "@/components/feedback/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { OverviewSkeleton } from "@/components/feedback/loading-skeletons";
+import { RelativeTime } from "@/components/feedback/relative-time";
 import { PageHeader } from "@/components/layout/page-header";
+import { IncidentStatusBadge } from "@/components/status/incident-status-badge";
 import { MetricCard } from "@/components/status/metric-card";
+import { SeverityBadge } from "@/components/status/severity-badge";
 import { StatusBadge } from "@/components/status/status-badge";
 import type { MonitorStatusValue } from "@/components/status/status-dot";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveOrg } from "@/hooks/use-active-org";
+import type { IncidentSeverity, IncidentStatus } from "@/lib/api/queries/incidents";
 import { formatDurationMs } from "@/lib/format/duration";
 import { formatUptimePct } from "@/lib/format/numbers";
 import { orgOverviewQueryOptions } from "@/lib/api/queries/projects";
@@ -136,25 +141,102 @@ export default function OrgOverviewPage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <CardTitle>Open incidents</CardTitle>
+                <Link
+                  href={`/o/${orgSlug}/incidents`}
+                  className="text-xs font-medium text-accent hover:underline"
+                >
+                  View all
+                </Link>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center gap-2 text-sm text-muted">
-                  <CheckCircle2 className="h-4 w-4 text-status-up" />
-                  <span>No incidents. All monitors are healthy.</span>
-                </div>
+                {data.open_incidents.length === 0 ? (
+                  <div className="flex items-center gap-2 text-sm text-muted">
+                    <CheckCircle2 className="h-4 w-4 text-status-up" />
+                    <span>No incidents. All monitors are healthy.</span>
+                  </div>
+                ) : (
+                  <ul className="space-y-3">
+                    {data.open_incidents.map((inc) => {
+                      const incId = String(inc.id ?? "");
+                      const sev = (inc.severity as IncidentSeverity) || "minor";
+                      const st = (inc.status as IncidentStatus) || "open";
+                      return (
+                        <li
+                          key={incId}
+                          className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background p-3"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <SeverityBadge severity={sev} />
+                              <IncidentStatusBadge status={st} />
+                            </div>
+                            <Link
+                              href={`/o/${orgSlug}/incidents/${incId}`}
+                              className="block truncate text-sm font-medium text-text hover:text-accent hover:underline"
+                            >
+                              {String(inc.title ?? "Incident")}
+                            </Link>
+                            {typeof inc.project_name === "string" && inc.project_name ? (
+                              <p className="text-xs text-muted">{inc.project_name}</p>
+                            ) : null}
+                          </div>
+                          {typeof inc.opened_at === "string" && inc.opened_at ? (
+                            <span className="shrink-0 text-xs text-muted">
+                              <RelativeTime value={inc.opened_at} />
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>Recent deployments</CardTitle>
+                <CardTitle>SSL certificates &amp; deployments</CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted">
-                  No deployments received yet. Connect a repository or configure CI ingest inside a
-                  project.
-                </p>
+              <CardContent className="space-y-3">
+                {data.ssl_expiring.length > 0 ? (
+                  <ul className="space-y-2">
+                    {data.ssl_expiring.map((cert) => {
+                      const monId = String(cert.monitor_id ?? "");
+                      const projId = String(cert.project_id ?? "");
+                      const valid = Boolean(cert.is_valid);
+                      const days =
+                        typeof cert.days_remaining === "number" ? cert.days_remaining : null;
+                      return (
+                        <li
+                          key={monId}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            {valid ? (
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-status-degraded" />
+                            ) : (
+                              <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-status-down" />
+                            )}
+                            <Link
+                              href={`/o/${orgSlug}/projects/${projId}/monitors/${monId}`}
+                              className="truncate font-medium text-text hover:underline"
+                            >
+                              {String(cert.monitor_name ?? cert.hostname ?? "Monitor")}
+                            </Link>
+                          </div>
+                          <Badge variant={valid ? "warning" : "destructive"}>
+                            {valid && days !== null ? `${days}d left` : "Invalid"}
+                          </Badge>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted">
+                    All monitored TLS certificates are valid and have more than 30 days remaining.
+                  </p>
+                )}
               </CardContent>
             </Card>
           </div>

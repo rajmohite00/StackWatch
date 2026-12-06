@@ -18,7 +18,11 @@ from app.core.errors import BadRequestError, ForbiddenError, NotFoundError, Unau
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.auth import service as auth_service
 from app.modules.auth.models import UserSession
+from app.modules.incidents import queries as incident_queries
+from app.modules.incidents.models import Incident
 from app.modules.monitors.models import Monitor
+from app.modules.notifications import queries as notification_queries
+from app.modules.notifications.models import NotificationChannel
 from app.modules.organizations import queries as org_queries
 from app.modules.organizations.enums import MembershipRole, has_min_role
 from app.modules.organizations.models import Membership, Organization
@@ -58,6 +62,26 @@ class MonitorContext:
     """Resolved monitor and current user's organization membership."""
 
     monitor: Monitor
+    membership: Membership
+    user: User
+
+
+@dataclass(frozen=True, slots=True)
+class IncidentContext:
+    """Resolved incident, organization, and current user's membership."""
+
+    incident: Incident
+    organization: Organization
+    membership: Membership
+    user: User
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelContext:
+    """Resolved notification channel, organization, and current user's membership."""
+
+    channel: NotificationChannel
+    organization: Organization
     membership: Membership
     user: User
 
@@ -178,5 +202,60 @@ def load_monitor_for_user(min_role: MembershipRole) -> Callable[..., MonitorCont
         if not has_min_role(membership.role, min_role):
             raise ForbiddenError()
         return MonitorContext(monitor=monitor, membership=membership, user=user)
+
+    return _dependency
+
+
+def load_incident_for_user(min_role: MembershipRole) -> Callable[..., IncidentContext]:
+    """Dependency loading an incident joined with the current user's org membership."""
+
+    def _dependency(
+        incident_id: UUID,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ) -> IncidentContext:
+        resolved = incident_queries.get_incident_for_user(
+            db, incident_id=incident_id, user_id=user.id
+        )
+        if resolved is None:
+            raise NotFoundError("Incident not found.")
+        incident, org, membership = resolved
+        if not has_min_role(membership.role, min_role):
+            raise ForbiddenError()
+        return IncidentContext(
+            incident=incident,
+            organization=org,
+            membership=membership,
+            user=user,
+        )
+
+    return _dependency
+
+
+def load_channel_for_user(min_role: MembershipRole) -> Callable[..., ChannelContext]:
+    """Dependency loading a notification channel joined with user's org membership."""
+
+    def _dependency(
+        channel_id: UUID,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ) -> ChannelContext:
+        resolved = notification_queries.get_channel_for_user(
+            db, channel_id=channel_id, user_id=user.id
+        )
+        if resolved is None:
+            raise NotFoundError("Notification channel not found.")
+        channel, membership = resolved
+        org = db.get(Organization, channel.organization_id)
+        if org is None or org.deleted_at is not None:
+            raise NotFoundError("Notification channel not found.")
+        if not has_min_role(membership.role, min_role):
+            raise ForbiddenError()
+        return ChannelContext(
+            channel=channel,
+            organization=org,
+            membership=membership,
+            user=user,
+        )
 
     return _dependency

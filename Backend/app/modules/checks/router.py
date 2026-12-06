@@ -22,7 +22,12 @@ from app.core.ratelimit import rate_limit_dependency
 from app.core.time import format_iso_utc, parse_dt
 from app.modules.checks import queries as check_queries
 from app.modules.checks import service as checks_service
-from app.modules.checks.schemas import CheckResultRead, CheckTimingsRead, MonitorMetricsRead
+from app.modules.checks.schemas import (
+    CheckResultRead,
+    CheckTimingsRead,
+    MonitorMetricsRead,
+    SslCheckRead,
+)
 from app.modules.monitors.schemas import MonitorCreate
 from app.modules.organizations.enums import MembershipRole, has_min_role
 from app.modules.projects.schemas import OrganizationOverviewRead, ProjectSummaryRead
@@ -141,3 +146,12 @@ def get_monitor_metrics(
     """Return response time buckets and uptime percentage for a monitor."""
     _ = tz
     return SingleResponse(data=checks_service.get_metrics(db, ctx.monitor, range_key=range))
+
+
+@router.get("/monitors/{monitor_id}/ssl", response_model=SingleResponse[SslCheckRead | None])
+def get_monitor_ssl(
+    ctx: MonitorContext = Depends(load_monitor_for_user(MembershipRole.VIEWER)),
+    db: Session = Depends(get_db),
+) -> SingleResponse[SslCheckRead | None]:
+    """Return latest TLS certificate inspection result for an HTTPS monitor."""
+    return SingleResponse(data=checks_service.get_latest_ssl(db, ctx.monitor))

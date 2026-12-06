@@ -1,3 +1,186 @@
-export default function PlaceholderPage() {
-  return <div className="p-6 text-sm text-muted">This section will be implemented in its roadmap phase.</div>;
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
+import { ErrorState } from "@/components/feedback/error-state";
+import { IncidentHeader } from "@/components/incidents/incident-header";
+import { IncidentTimeline } from "@/components/incidents/incident-timeline";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { useActiveOrg } from "@/hooks/use-active-org";
+import { ApiError } from "@/lib/api/errors";
+import {
+  addIncidentNote,
+  incidentDetailQueryOptions,
+  incidentEventsQueryOptions,
+  incidentKeys,
+  updateIncidentStatus,
+  type IncidentStatus,
+} from "@/lib/api/queries/incidents";
+import { can } from "@/lib/permissions";
+
+export default function IncidentDetailPage() {
+  const params = useParams<{ orgSlug: string; incidentId: string }>();
+  const queryClient = useQueryClient();
+  const { org } = useActiveOrg();
+
+  const [noteText, setNoteText] = useState("");
+  const [updating, setUpdating] = useState(false);
+  const [addingNote, setAddingNote] = useState(false);
+
+  const incidentQuery = useQuery(incidentDetailQueryOptions(params.incidentId));
+  const eventsQuery = useQuery(incidentEventsQueryOptions(params.incidentId));
+
+  if (incidentQuery.isLoading) {
+    return <Skeleton className="h-72 w-full" />;
+  }
+  if (incidentQuery.error) {
+    return (
+      <ErrorState
+        error={incidentQuery.error}
+        onRetry={() => void incidentQuery.refetch()}
+      />
+    );
+  }
+
+  const incident = incidentQuery.data;
+  if (!incident) return null;
+
+  const canManage = can(org?.role, "manage_incidents");
+
+  async function handleTransition(targetStatus: IncidentStatus, note?: string) {
+    if (!incident) return;
+    setUpdating(true);
+    try {
+      await updateIncidentStatus(incident.id, { status: targetStatus, note: note ?? null });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: incidentKeys.detail(incident.id) }),
+        queryClient.invalidateQueries({ queryKey: incidentKeys.events(incident.id) }),
+      ]);
+      toast.success(
+        targetStatus === "acknowledged" ? "Incident acknowledged." : "Incident resolved."
+      );
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to update incident.");
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  async function handleAddNote(e: React.FormEvent) {
+    e.preventDefault();
+    if (!incident || !noteText.trim()) return;
+    setAddingNote(true);
+    try {
+      await addIncidentNote(incident.id, noteText.trim());
+      setNoteText("");
+      await queryClient.invalidateQueries({ queryKey: incidentKeys.events(incident.id) });
+      toast.success("Note added.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to add note.");
+    } finally {
+      setAddingNote(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link
+          href={`/o/${params.orgSlug}/incidents`}
+          className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-text"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to incidents</span>
+        </Link>
+      </div>
+
+      <IncidentHeader
+        incident={incident}
+        orgSlug={params.orgSlug}
+        canManage={canManage}
+        updating={updating}
+        onTransition={handleTransition}
+      />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Timeline</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {eventsQuery.isLoading ? (
+              <Skeleton className="h-36 w-full" />
+            ) : eventsQuery.error ? (
+              <ErrorState
+                error={eventsQuery.error}
+                onRetry={() => void eventsQuery.refetch()}
+              />
+            ) : (
+              <IncidentTimeline events={eventsQuery.data ?? []} />
+            )}
+
+            {canManage && (
+              <form
+                onSubmit={(e) => void handleAddNote(e)}
+                className="space-y-3 border-t border-border pt-4"
+              >
+                <Textarea
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  placeholder="Post an investigation note or status update…"
+                  rows={3}
+                  maxLength={2000}
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={addingNote || !noteText.trim()}
+                  >
+                    {addingNote ? "Adding note…" : "Add note"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Details</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <div>
+              <p className="text-xs text-muted">Deduplication key</p>
+              <p className="break-all font-mono text-xs text-text">{incident.dedup_key}</p>
+            </div>
+            {incident.resolution && (
+              <div>
+                <p className="text-xs text-muted">Resolution mode</p>
+                <p className="capitalize text-text">{incident.resolution}</p>
+              </div>
+            )}
+            {incident.monitor_id && (
+              <div className="pt-2">
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <Link
+                    href={`/o/${params.orgSlug}/projects/${incident.project_id}/monitors/${incident.monitor_id}`}
+                  >
+                    Inspect monitor checks
+                  </Link>
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
 }

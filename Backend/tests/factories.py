@@ -8,12 +8,18 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core.crypto import encrypt_json
 from app.core.security import generate_token, hash_password, hash_token
 from app.core.time import utcnow
 from app.modules.auth.enums import EmailTokenPurpose
 from app.modules.auth.models import EmailToken, UserSession
+from app.modules.checks.models import SslCheck
+from app.modules.incidents.enums import IncidentSeverity, IncidentStatus, IncidentType
+from app.modules.incidents.models import Incident
 from app.modules.monitors.enums import HttpMethod, MonitorType
 from app.modules.monitors.models import Monitor
+from app.modules.notifications.enums import ChannelType
+from app.modules.notifications.models import NotificationChannel
 from app.modules.organizations.enums import MembershipRole
 from app.modules.organizations.models import Invitation, Membership, Organization
 from app.modules.projects.models import Project, ProjectDeployToken
@@ -199,3 +205,106 @@ def make_monitor(
     db.add(monitor)
     db.flush()
     return monitor
+
+
+def make_ssl_check(
+    db: Session,
+    *,
+    monitor: Monitor,
+    hostname: str = "example.com",
+    is_valid: bool = True,
+    days_remaining: int | None = 60,
+    serial_number: str = "abc123",
+    last_notified_threshold: int | None = None,
+) -> SslCheck:
+    now = utcnow()
+    row = SslCheck(
+        monitor_id=monitor.id,
+        organization_id=monitor.organization_id,
+        hostname=hostname,
+        checked_at=now,
+        is_valid=is_valid,
+        validation_error=None if is_valid else "certificate verify failed",
+        issuer="CN=Test CA",
+        subject=f"CN={hostname}",
+        san=[hostname],
+        serial_number=serial_number,
+        not_before=now - timedelta(days=30),
+        not_after=now + timedelta(days=days_remaining or 60),
+        days_remaining=days_remaining,
+        last_notified_threshold=last_notified_threshold,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def make_incident(
+    db: Session,
+    *,
+    project: Project,
+    monitor: Monitor | None = None,
+    incident_type: IncidentType = IncidentType.MONITOR_DOWN,
+    severity: IncidentSeverity = IncidentSeverity.CRITICAL,
+    title: str = "Service is down",
+    dedup_key: str | None = None,
+) -> Incident:
+    inc = Incident(
+        organization_id=project.organization_id,
+        project_id=project.id,
+        monitor_id=monitor.id if monitor else None,
+        type=incident_type,
+        severity=severity,
+        status=IncidentStatus.OPEN,
+        title=title,
+        summary="Consecutive checks failed.",
+        dedup_key=dedup_key or f"monitor_down:{secrets.token_hex(6)}",
+        opened_at=utcnow(),
+    )
+    db.add(inc)
+    db.flush()
+    return inc
+
+
+def make_notification_channel(
+    db: Session,
+    *,
+    org: Organization,
+    created_by: User | None = None,
+    name: str = "Ops Alerts",
+    channel_type: ChannelType = ChannelType.DISCORD,
+) -> NotificationChannel:
+    config = (
+        {"webhook_url": "https://discord.com/api/webhooks/123456789/secretToken99"}
+        if channel_type == ChannelType.DISCORD
+        else {
+            "recipients": [
+                {
+                    "email": "ops@example.com",
+                    "confirmed": True,
+                    "confirmed_at": utcnow().isoformat(),
+                    "token_hash": None,
+                    "token_expires_at": None,
+                }
+            ]
+        }
+    )
+    preview = (
+        "https://discord.com/api/webhooks/123456789/••••en99"
+        if channel_type == ChannelType.DISCORD
+        else "o***@example.com"
+    )
+    ch = NotificationChannel(
+        organization_id=org.id,
+        type=channel_type,
+        name=name,
+        config_encrypted=encrypt_json(config),
+        config_preview=preview,
+        events=["incident.opened", "incident.resolved", "ssl.expiring"],
+        project_ids=None,
+        enabled=True,
+        created_by_user_id=created_by.id if created_by else None,
+    )
+    db.add(ch)
+    db.flush()
+    return ch

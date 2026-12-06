@@ -54,10 +54,10 @@ export function Sidebar({
       visible: can(role, "manage_integrations"),
     },
     {
-      href: `${base}/settings/general`,
+      href: can(role, "manage_members") ? `${base}/settings/general` : `${base}/settings/notifications`,
       label: "Settings",
       icon: Settings,
-      visible: can(role, "manage_members"),
+      visible: can(role, "manage_monitors"),
       matchPrefix: `${base}/settings`,
     },
   ].filter((item) => item.visible);

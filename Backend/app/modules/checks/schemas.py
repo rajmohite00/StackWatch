@@ -65,3 +65,21 @@ class MonitorMetricsRead(BaseModel):
     points: list[MetricPointRead]
     uptime_pct: float | None = None
     deployments: list[DeploymentMarkerRead] = Field(default_factory=list)
+
+
+class SslCheckRead(BaseModel):
+    """Latest TLS certificate inspection result for an HTTPS monitor."""
+
+    id: UUID
+    monitor_id: UUID
+    hostname: str
+    checked_at: datetime
+    is_valid: bool
+    validation_error: str | None = None
+    issuer: str | None = None
+    subject: str | None = None
+    san: list[str] | None = None
+    serial_number: str | None = None
+    not_before: datetime | None = None
+    not_after: datetime | None = None
+    days_remaining: int | None = None

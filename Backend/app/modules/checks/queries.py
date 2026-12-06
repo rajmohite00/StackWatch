@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.time import utcnow
 from app.modules.checks.enums import CheckErrorKind
-from app.modules.checks.models import CheckResult, CheckRollupHourly
+from app.modules.checks.models import CheckResult, CheckRollupHourly, SslCheck
 from app.modules.checks.schemas import MetricPointRead
 from app.modules.monitors.enums import MonitorState, MonitorStatus
 from app.modules.monitors.models import Monitor
@@ -234,3 +234,49 @@ def derive_project_status(monitors: list[Monitor]) -> str:
     if MonitorState.UP in states:
         return "up"
     return "unknown"
+
+
+def get_latest_ssl_check(db: Session, monitor_id: UUID) -> SslCheck | None:
+    """Return the most recent TLS certificate inspection record for a monitor."""
+    stmt = (
+        select(SslCheck)
+        .where(SslCheck.monitor_id == monitor_id)
+        .order_by(SslCheck.checked_at.desc(), SslCheck.created_at.desc())
+        .limit(1)
+    )
+    return db.scalar(stmt)
+
+
+def list_expiring_ssl_for_org(
+    db: Session,
+    organization_id: UUID,
+    *,
+    days_threshold: int = 30,
+) -> list[tuple[SslCheck, str, UUID]]:
+    """Return latest expiring/invalid SSL checks across active HTTPS monitors in an org."""
+    latest_subq = (
+        select(
+            SslCheck.monitor_id,
+            func.max(SslCheck.checked_at).label("max_checked_at"),
+        )
+        .where(SslCheck.organization_id == organization_id)
+        .group_by(SslCheck.monitor_id)
+        .subquery()
+    )
+    stmt = (
+        select(SslCheck, Monitor.name, Monitor.project_id)
+        .join(
+            latest_subq,
+            (SslCheck.monitor_id == latest_subq.c.monitor_id)
+            & (SslCheck.checked_at == latest_subq.c.max_checked_at),
+        )
+        .join(Monitor, Monitor.id == SslCheck.monitor_id)
+        .where(
+            Monitor.organization_id == organization_id,
+            Monitor.deleted_at.is_(None),
+            Monitor.status == MonitorStatus.ACTIVE,
+            (SslCheck.is_valid.is_(False)) | (SslCheck.days_remaining <= days_threshold),
+        )
+        .order_by(SslCheck.is_valid.asc(), SslCheck.days_remaining.asc())
+    )
+    return [(row[0], row[1], row[2]) for row in db.execute(stmt).all()]

@@ -13,7 +13,11 @@ ignore_imports =
     app.core.deps -> app.modules.audit.schemas
     app.core.deps -> app.modules.auth.models
     app.core.deps -> app.modules.auth.service
+    app.core.deps -> app.modules.incidents.models
+    app.core.deps -> app.modules.incidents.queries
     app.core.deps -> app.modules.monitors.models
+    app.core.deps -> app.modules.notifications.models
+    app.core.deps -> app.modules.notifications.queries
     app.core.deps -> app.modules.organizations.enums
     app.core.deps -> app.modules.organizations.models
     app.core.deps -> app.modules.organizations.queries
@@ -48,4 +52,6 @@ ignore_imports =
     app.modules.projects.router -> app.core.deps
     app.modules.monitors.router -> app.core.deps
     app.modules.checks.router -> app.core.deps
+    app.modules.incidents.router -> app.core.deps
+    app.modules.notifications.router -> app.core.deps
     app.modules.auth.router -> app.core.deps

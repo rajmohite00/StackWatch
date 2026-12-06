@@ -56,6 +56,10 @@ celery_app.conf.update(
             "task": "checks.dispatch_due",
             "schedule": 15.0,
         },
+        "checks-dispatch-ssl-due": {
+            "task": "checks.dispatch_ssl_due",
+            "schedule": crontab(minute=15),
+        },
         "checks-rollup-hour": {
             "task": "checks.rollup_hour",
             "schedule": crontab(minute=5),

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pause, Pencil, Play, Trash2 } from "lucide-react";
+import { Pause, Pencil, Play, ShieldCheck, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ResponseTimeChart } from "@/components/charts/response-time-chart";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -27,6 +27,7 @@ import {
   monitorDetailQueryOptions,
   monitorKeys,
   monitorMetricsQueryOptions,
+  monitorSslQueryOptions,
   pauseMonitor,
   resumeMonitor,
   type MetricsRange,
@@ -51,6 +52,10 @@ export default function MonitorDetailPage() {
 
   const monitorQuery = useQuery(monitorDetailQueryOptions(params.monitorId));
   const metricsQuery = useQuery(monitorMetricsQueryOptions(params.monitorId, range));
+  const sslQuery = useQuery({
+    ...monitorSslQueryOptions(params.monitorId),
+    enabled: Boolean(monitorQuery.data?.url.toLowerCase().startsWith("https://")),
+  });
   const checksQuery = useQuery(
     monitorChecksQueryOptions(params.monitorId, { success: successFilter, cursor })
   );
@@ -208,6 +213,99 @@ export default function MonitorDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {monitor.url.toLowerCase().startsWith("https://") && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="flex items-center gap-2">
+              {sslQuery.data?.is_valid === false ? (
+                <ShieldAlert className="h-4 w-4 text-status-down" />
+              ) : (
+                <ShieldCheck className="h-4 w-4 text-status-up" />
+              )}
+              <span>TLS / SSL certificate</span>
+            </CardTitle>
+            {sslQuery.data && (
+              <Badge
+                variant={
+                  !sslQuery.data.is_valid
+                    ? "destructive"
+                    : (sslQuery.data.days_remaining ?? 999) <= 14
+                      ? "warning"
+                      : "success"
+                }
+              >
+                {!sslQuery.data.is_valid
+                  ? "Invalid"
+                  : sslQuery.data.days_remaining !== null && sslQuery.data.days_remaining !== undefined
+                    ? `${sslQuery.data.days_remaining}d remaining`
+                    : "Valid"}
+              </Badge>
+            )}
+          </CardHeader>
+          <CardContent>
+            {sslQuery.isLoading ? (
+              <Skeleton className="h-20 w-full" />
+            ) : sslQuery.error ? (
+              <p className="text-sm text-status-down">Unable to load SSL certificate status.</p>
+            ) : !sslQuery.data ? (
+              <p className="text-sm text-muted">
+                No TLS certificate check recorded yet. Checks run automatically every hour.
+              </p>
+            ) : (
+              <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <p className="text-xs text-muted">Hostname</p>
+                  <p className="font-mono text-xs text-text">{sslQuery.data.hostname}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted">Issuer</p>
+                  <p className="truncate text-xs text-text">{sslQuery.data.issuer ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted">Subject</p>
+                  <p className="truncate text-xs text-text">{sslQuery.data.subject ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted">Expires</p>
+                  <p className="text-xs text-text">
+                    {sslQuery.data.not_after ? (
+                      <RelativeTime value={sslQuery.data.not_after} />
+                    ) : (
+                      "—"
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted">Serial number</p>
+                  <p className="truncate font-mono text-xs text-text">
+                    {sslQuery.data.serial_number ?? "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted">Last inspected</p>
+                  <p className="text-xs text-text">
+                    <RelativeTime value={sslQuery.data.checked_at} />
+                  </p>
+                </div>
+                {sslQuery.data.san && sslQuery.data.san.length > 0 && (
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <p className="text-xs text-muted">Subject Alternative Names</p>
+                    <p className="mt-0.5 break-all font-mono text-xs text-text">
+                      {sslQuery.data.san.join(", ")}
+                    </p>
+                  </div>
+                )}
+                {sslQuery.data.validation_error && (
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <p className="text-xs text-status-down">{sslQuery.data.validation_error}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">

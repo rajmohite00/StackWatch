@@ -1,0 +1,6 @@
+You were added as a notification recipient for $organization_name on StackWatch (channel: $channel_name).
+
+Confirm your email address to begin receiving alert emails:
+$confirm_url
+
+This link expires in 7 days. If you did not expect this notification, you can safely ignore this message.

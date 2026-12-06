@@ -1,0 +1,13 @@
+[$severity] $title
+
+Organization: $organization_name
+Project: $project_name
+Monitor: $monitor_name
+Event: $event_type
+Status: $status
+Occurred at: $occurred_at
+
+Summary:
+$summary
+
+View incident: $incident_url

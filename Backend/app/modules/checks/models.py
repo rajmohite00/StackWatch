@@ -102,9 +102,7 @@ class SslCheck(Base):
 
     __tablename__ = "ssl_checks"
 
-    id: Mapped[UUID] = mapped_column(
-        primary_key=True, server_default=text("gen_random_uuid()")
-    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
     monitor_id: Mapped[UUID] = mapped_column(
         ForeignKey("monitors.id", ondelete="CASCADE"), nullable=False
     )
@@ -127,6 +125,4 @@ class SslCheck(Base):
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
 
-    __table_args__ = (
-        Index("ix_ssl_checks_monitor_time", "monitor_id", text("checked_at DESC")),
-    )
+    __table_args__ = (Index("ix_ssl_checks_monitor_time", "monitor_id", text("checked_at DESC")),)

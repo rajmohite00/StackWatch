@@ -19,6 +19,7 @@ ROLLUP_RETENTION_DAYS = 396  # ~13 months
 SOFT_DELETE_RETENTION_DAYS = 30
 TOKEN_RETENTION_DAYS = 7
 SESSION_RETENTION_DAYS = 30
+SSL_AND_DELIVERY_RETENTION_DAYS = 90
 AUDIT_RETENTION_DAYS = 365
 
 
@@ -88,6 +89,14 @@ def run_retention_cleanup(db: Session) -> None:
     db.execute(
         text("DELETE FROM audit_logs WHERE created_at < :cutoff"),
         {"cutoff": now - timedelta(days=AUDIT_RETENTION_DAYS)},
+    )
+    db.execute(
+        text("DELETE FROM ssl_checks WHERE checked_at < :cutoff"),
+        {"cutoff": now - timedelta(days=SSL_AND_DELIVERY_RETENTION_DAYS)},
+    )
+    db.execute(
+        text("DELETE FROM notification_deliveries WHERE created_at < :cutoff"),
+        {"cutoff": now - timedelta(days=SSL_AND_DELIVERY_RETENTION_DAYS)},
     )
 
 

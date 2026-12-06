@@ -11,7 +11,7 @@ from uuid import UUID
 
 import httpx
 import structlog
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -20,17 +20,27 @@ from app.core.errors import BlockedTargetError, ValidationFailedError
 from app.core.http_client import safe_target_client
 from app.core.netguard import resolve_and_check
 from app.core.redaction import redact_text
-from app.core.time import utcnow
+from app.core.time import format_iso_utc, utcnow
 from app.modules.checks import queries as check_queries
 from app.modules.checks.assertions import evaluate_assertions, parse_expected_status_codes
 from app.modules.checks.enums import CheckErrorKind
-from app.modules.checks.models import CheckResult
+from app.modules.checks.models import CheckResult, SslCheck
 from app.modules.checks.schemas import (
     CheckResultRead,
     CheckTimingsRead,
     MonitorMetricsRead,
+    SslCheckRead,
+)
+from app.modules.checks.ssl import (
+    classify_ssl_expiry_severity,
+    determine_ssl_threshold_to_notify,
+    inspect_tls_certificate,
 )
 from app.modules.checks.state import apply_check_outcome
+from app.modules.incidents import queries as incident_queries
+from app.modules.incidents import service as incidents_service
+from app.modules.incidents.enums import IncidentSeverity, IncidentStatus, IncidentType
+from app.modules.incidents.models import Incident
 from app.modules.monitors import service as monitors_service
 from app.modules.monitors.enums import HttpMethod, MonitorStatus
 from app.modules.monitors.models import Monitor
@@ -581,6 +591,48 @@ def run_check(db: Session, monitor_id: UUID, scheduled_at: datetime, attempt: in
     monitor.consecutive_successes = transition.consecutive_successes
     db.flush()
 
+    monitor_dedup = f"monitor_down:{monitor.id}"
+    if transition.incident_action in ("open", "append_failure"):
+        reason_parts: list[str] = []
+        if outcome.status_code is not None:
+            reason_parts.append(f"HTTP {outcome.status_code}")
+        if outcome.error_kind is not None:
+            reason_parts.append(outcome.error_kind.value)
+        if outcome.error_message:
+            reason_parts.append(outcome.error_message)
+        summary_text = (
+            ": ".join(reason_parts) if reason_parts else f"Monitor '{monitor.name}' failed check."
+        )
+        incidents_service.open_or_update(
+            db,
+            organization_id=monitor.organization_id,
+            project_id=monitor.project_id,
+            monitor_id=monitor.id,
+            incident_type=IncidentType.MONITOR_DOWN,
+            severity=IncidentSeverity.CRITICAL,
+            title=f"{monitor.name} is down",
+            summary=summary_text,
+            dedup_key=monitor_dedup,
+            monitor_name=monitor.name,
+            event_data={
+                "status_code": outcome.status_code,
+                "error_kind": outcome.error_kind.value if outcome.error_kind else None,
+                "response_time_ms": outcome.response_time_ms,
+                "consecutive_failures": transition.consecutive_failures,
+            },
+        )
+    elif transition.incident_action == "resolve":
+        incidents_service.resolve_auto(
+            db,
+            dedup_key=monitor_dedup,
+            monitor_name=monitor.name,
+            reason=(
+                f"{monitor.name} recovered after "
+                f"{transition.consecutive_successes} consecutive successful checks."
+            ),
+            event_data={"response_time_ms": outcome.response_time_ms},
+        )
+
     if (
         transition.should_recheck
         and (monitor.next_check_at - outcome.checked_at).total_seconds() >= 30
@@ -597,6 +649,207 @@ def run_check(db: Session, monitor_id: UUID, scheduled_at: datetime, attempt: in
                 countdown=20,
             ),
         )
+
+
+def dispatch_ssl_due(db: Session) -> int:
+    """Enqueue SSL certificate checks for active HTTPS monitors due for hourly inspection."""
+    cutoff = utcnow() - timedelta(minutes=55)
+    latest_subq = (
+        select(
+            SslCheck.monitor_id,
+            func.max(SslCheck.checked_at).label("last_ssl_at"),
+        )
+        .group_by(SslCheck.monitor_id)
+        .subquery()
+    )
+    stmt = (
+        select(Monitor.id)
+        .join(Project, Project.id == Monitor.project_id)
+        .join(Organization, Organization.id == Monitor.organization_id)
+        .outerjoin(latest_subq, latest_subq.c.monitor_id == Monitor.id)
+        .where(
+            Monitor.deleted_at.is_(None),
+            Monitor.status == MonitorStatus.ACTIVE,
+            Monitor.url.ilike("https://%"),
+            Project.deleted_at.is_(None),
+            Organization.deleted_at.is_(None),
+            (latest_subq.c.last_ssl_at.is_(None)) | (latest_subq.c.last_ssl_at <= cutoff),
+        )
+        .order_by(Monitor.id.asc())
+    )
+    monitor_ids = list(db.scalars(stmt).all())
+    for monitor_id in monitor_ids:
+        celery_app.send_task("checks.run_ssl_check", args=[str(monitor_id)], queue="checks")
+    return len(monitor_ids)
+
+
+def run_ssl_check(db: Session, monitor_id: UUID) -> SslCheck | None:
+    """Inspect TLS certificate for an HTTPS monitor and sync SSL incidents/alerts."""
+    monitor = db.get(Monitor, monitor_id)
+    if (
+        monitor is None
+        or monitor.deleted_at is not None
+        or monitor.status != MonitorStatus.ACTIVE
+        or not monitor.url.lower().startswith("https://")
+    ):
+        return None
+
+    url = monitor.url
+    db.commit()
+
+    settings = get_settings()
+    inspected = inspect_tls_certificate(
+        url,
+        allow_private=settings.check_allow_private_targets,
+        timeout_s=10.0,
+    )
+
+    monitor = db.get(Monitor, monitor_id)
+    if monitor is None or monitor.deleted_at is not None:
+        return None
+
+    previous = check_queries.get_latest_ssl_check(db, monitor.id)
+    threshold_to_notify = determine_ssl_threshold_to_notify(
+        is_valid=inspected.is_valid,
+        days_remaining=inspected.days_remaining,
+        serial_number=inspected.serial_number,
+        previous_serial=previous.serial_number if previous else None,
+        previous_last_threshold=previous.last_notified_threshold if previous else None,
+    )
+    if threshold_to_notify is not None:
+        effective_threshold: int | None = threshold_to_notify
+    elif (
+        previous is not None
+        and previous.serial_number is not None
+        and previous.serial_number == inspected.serial_number
+        and inspected.days_remaining is not None
+        and inspected.days_remaining <= 30
+    ):
+        effective_threshold = previous.last_notified_threshold
+    else:
+        effective_threshold = None
+
+    ssl_row = SslCheck(
+        monitor_id=monitor.id,
+        organization_id=monitor.organization_id,
+        hostname=inspected.hostname,
+        checked_at=inspected.checked_at,
+        is_valid=inspected.is_valid,
+        validation_error=inspected.validation_error,
+        issuer=inspected.issuer,
+        subject=inspected.subject,
+        san=inspected.san,
+        serial_number=inspected.serial_number,
+        not_before=inspected.not_before,
+        not_after=inspected.not_after,
+        days_remaining=inspected.days_remaining,
+        last_notified_threshold=effective_threshold,
+    )
+    db.add(ssl_row)
+    db.flush()
+
+    invalid_dedup = f"ssl_invalid:{monitor.id}"
+    expiring_dedup = f"ssl_expiring:{monitor.id}"
+
+    if not inspected.is_valid or (
+        inspected.days_remaining is not None and inspected.days_remaining < 0
+    ):
+        incidents_service.open_or_update(
+            db,
+            organization_id=monitor.organization_id,
+            project_id=monitor.project_id,
+            monitor_id=monitor.id,
+            incident_type=IncidentType.SSL_INVALID,
+            severity=IncidentSeverity.CRITICAL,
+            title=f"SSL certificate invalid for {inspected.hostname}",
+            summary=inspected.validation_error or "TLS certificate validation failed or expired.",
+            dedup_key=invalid_dedup,
+            monitor_name=monitor.name,
+            event_data={
+                "hostname": inspected.hostname,
+                "days_remaining": inspected.days_remaining,
+                "validation_error": inspected.validation_error,
+            },
+        )
+        return ssl_row
+
+    incidents_service.resolve_auto(
+        db,
+        dedup_key=invalid_dedup,
+        monitor_name=monitor.name,
+        reason=f"TLS certificate for {inspected.hostname} is valid.",
+    )
+
+    if inspected.days_remaining is not None and inspected.days_remaining <= 30:
+        sev_str = classify_ssl_expiry_severity(inspected.days_remaining)
+        sev = IncidentSeverity(sev_str)
+        inc, created_now = incidents_service.open_or_update(
+            db,
+            organization_id=monitor.organization_id,
+            project_id=monitor.project_id,
+            monitor_id=monitor.id,
+            incident_type=IncidentType.SSL_EXPIRING,
+            severity=sev,
+            title=(
+                f"SSL certificate expiring in {inspected.days_remaining}d for {inspected.hostname}"
+            ),
+            summary=(
+                f"Certificate for {inspected.hostname} expires in "
+                f"{inspected.days_remaining} day(s)"
+                + (f" ({format_iso_utc(inspected.not_after)})." if inspected.not_after else ".")
+            ),
+            dedup_key=expiring_dedup,
+            monitor_name=monitor.name,
+            event_data={
+                "hostname": inspected.hostname,
+                "days_remaining": inspected.days_remaining,
+                "serial_number": inspected.serial_number,
+                "threshold": threshold_to_notify,
+            },
+            notify_event_type="ssl.expiring",
+        )
+        if not created_now and threshold_to_notify is not None:
+            incidents_service.schedule_incident_notification(
+                db,
+                incident=inc,
+                event_type="ssl.expiring",
+                dedup_key=(
+                    f"ssl.expiring:{monitor.id}:{inspected.serial_number or 'na'}:"
+                    f"{threshold_to_notify}"
+                ),
+                monitor_name=monitor.name,
+            )
+    else:
+        incidents_service.resolve_auto(
+            db,
+            dedup_key=expiring_dedup,
+            monitor_name=monitor.name,
+            reason=f"SSL certificate for {inspected.hostname} renewed and valid.",
+        )
+
+    return ssl_row
+
+
+def get_latest_ssl(db: Session, monitor: Monitor) -> SslCheckRead | None:
+    """Return latest TLS certificate inspection schema for a monitor, if recorded."""
+    row = check_queries.get_latest_ssl_check(db, monitor.id)
+    if row is None:
+        return None
+    return SslCheckRead(
+        id=row.id,
+        monitor_id=row.monitor_id,
+        hostname=row.hostname,
+        checked_at=row.checked_at,
+        is_valid=row.is_valid,
+        validation_error=row.validation_error,
+        issuer=row.issuer,
+        subject=row.subject,
+        san=row.san,
+        serial_number=row.serial_number,
+        not_before=row.not_before,
+        not_after=row.not_after,
+        days_remaining=row.days_remaining,
+    )
 
 
 def rollup_hour(db: Session, target_hour: datetime | None = None) -> int:
@@ -676,13 +929,25 @@ def get_project_summary_live(
     h24, d7, d30 = check_queries.compute_project_uptime_windows(db, monitor_ids=monitor_ids)
     days = check_queries.get_90d_uptime_days(db, monitor_ids=monitor_ids, tz_name=tz)
 
+    open_incident_count = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Incident)
+            .where(
+                Incident.project_id == project.id,
+                Incident.status != IncidentStatus.RESOLVED,
+            )
+        )
+        or 0
+    )
+
     return ProjectSummaryRead(
         status=check_queries.derive_project_status(monitors),
         uptime=ProjectUptimeRead(h24=h24, d7=d7, d30=d30),
         uptime_days=days,  # type: ignore[arg-type]
         monitors=[monitors_service.to_monitor_read(m).model_dump() for m in monitors],
         latest_deployment=None,
-        open_incident_count=0,
+        open_incident_count=open_incident_count,
     )
 
 
@@ -726,17 +991,41 @@ def get_organization_overview_live(db: Session, org: Organization) -> Organizati
             )
         )
 
+    open_incident_rows = [
+        inc
+        for inc in incident_queries.list_incidents(db, organization_id=org.id, limit=50)
+        if inc.status != IncidentStatus.RESOLVED
+    ]
+    open_incidents_serialized = [
+        item.model_dump()
+        for item in incidents_service.serialize_incidents(db, open_incident_rows[:10])
+    ]
+    expiring_ssl_rows = check_queries.list_expiring_ssl_for_org(db, org.id)
+    ssl_expiring_list = [
+        {
+            "monitor_id": str(ssl_row.monitor_id),
+            "monitor_name": mon_name,
+            "project_id": str(proj_id),
+            "hostname": ssl_row.hostname,
+            "is_valid": ssl_row.is_valid,
+            "days_remaining": ssl_row.days_remaining,
+            "not_after": format_iso_utc(ssl_row.not_after) if ssl_row.not_after else None,
+            "validation_error": ssl_row.validation_error,
+        }
+        for ssl_row, mon_name, proj_id in expiring_ssl_rows[:10]
+    ]
+
     avg_resp = int(sum(avg_samples) / len(avg_samples)) if avg_samples else None
     return OrganizationOverviewRead(
         projects=project_rows,
-        open_incidents=[],
+        open_incidents=open_incidents_serialized,
         recent_deployments=[],
-        ssl_expiring=[],
+        ssl_expiring=ssl_expiring_list,
         kpis=OverviewKpisRead(
             projects_total=len(project_rows),
             projects_operational=operational,
-            open_incidents=0,
+            open_incidents=len(open_incident_rows),
             avg_response_ms_24h=avg_resp,
-            ssl_expiring_count=0,
+            ssl_expiring_count=len(expiring_ssl_rows),
         ),
     )

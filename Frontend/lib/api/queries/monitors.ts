@@ -9,11 +9,13 @@ export type MonitorAssertion = components["schemas"]["MonitorAssertion"];
 export type MonitorHeaderInput = components["schemas"]["MonitorHeaderInput"];
 export type CheckResultRead = components["schemas"]["CheckResultRead"];
 export type MonitorMetricsRead = components["schemas"]["MonitorMetricsRead"];
+export type SslCheckRead = components["schemas"]["SslCheckRead"];
 export type MetricsRange = "24h" | "7d" | "30d" | "90d";
 
 export const monitorKeys = {
   list: (projectId: string) => ["project", projectId, "monitors"] as const,
   detail: (monitorId: string) => ["monitor", monitorId] as const,
+  ssl: (monitorId: string) => ["monitor", monitorId, "ssl"] as const,
   metrics: (monitorId: string, range: MetricsRange) =>
     ["monitor", monitorId, "metrics", range] as const,
   checks: (monitorId: string, filterKey: string) =>
@@ -33,6 +35,14 @@ export const monitorDetailQueryOptions = (monitorId: string) =>
     queryKey: monitorKeys.detail(monitorId),
     queryFn: () => apiFetch<{ data: MonitorRead }>(`/monitors/${monitorId}`).then((r) => r.data),
     refetchInterval: 30_000,
+  });
+
+export const monitorSslQueryOptions = (monitorId: string) =>
+  queryOptions({
+    queryKey: monitorKeys.ssl(monitorId),
+    queryFn: () =>
+      apiFetch<{ data: SslCheckRead | null }>(`/monitors/${monitorId}/ssl`).then((r) => r.data),
+    refetchInterval: 60_000,
   });
 
 export const monitorMetricsQueryOptions = (monitorId: string, range: MetricsRange) =>

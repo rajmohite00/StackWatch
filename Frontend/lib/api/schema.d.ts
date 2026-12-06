@@ -796,6 +796,238 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/monitors/{monitor_id}/ssl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Monitor Ssl
+         * @description Return latest TLS certificate inspection result for an HTTPS monitor.
+         */
+        get: operations["get_monitor_ssl_api_v1_monitors__monitor_id__ssl_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Organization Incidents
+         * @description List incidents across an organization with optional filters and cursor pagination.
+         */
+        get: operations["list_organization_incidents_api_v1_organizations__org_id__incidents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Incidents
+         * @description List incidents belonging to a project.
+         */
+        get: operations["list_project_incidents_api_v1_projects__project_id__incidents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Incident
+         * @description Return full details for an incident.
+         */
+        get: operations["get_incident_api_v1_incidents__incident_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Incident
+         * @description Acknowledge or manually resolve an incident.
+         */
+        patch: operations["update_incident_api_v1_incidents__incident_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Incident Events
+         * @description List timeline events for an incident.
+         */
+        get: operations["list_incident_events_api_v1_incidents__incident_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Incident Note
+         * @description Append a human note to an incident timeline.
+         */
+        post: operations["create_incident_note_api_v1_incidents__incident_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/notification-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notification Channels
+         * @description List notification channels for an organization with masked previews.
+         */
+        get: operations["list_notification_channels_api_v1_organizations__org_id__notification_channels_get"];
+        put?: never;
+        /**
+         * Create Notification Channel
+         * @description Create a notification channel for an organization.
+         */
+        post: operations["create_notification_channel_api_v1_organizations__org_id__notification_channels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/{channel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Notification Channel
+         * @description Delete a notification channel.
+         */
+        delete: operations["delete_notification_channel_api_v1_notification_channels__channel_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Notification Channel
+         * @description Update an existing notification channel.
+         */
+        patch: operations["update_notification_channel_api_v1_notification_channels__channel_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/notification-channels/{channel_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Notification Channel
+         * @description Send a test notification through the specified channel.
+         */
+        post: operations["test_notification_channel_api_v1_notification_channels__channel_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-recipients/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Notification Recipient
+         * @description Confirm a non-member email recipient opt-in token.
+         */
+        post: operations["confirm_notification_recipient_api_v1_notification_recipients_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/notification-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notification Deliveries
+         * @description List recent notification deliveries for an organization.
+         */
+        get: operations["list_notification_deliveries_api_v1_organizations__org_id__notification_deliveries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -816,6 +1048,91 @@ export interface components {
             user: components["schemas"]["UserRead"];
             /** Organizations */
             organizations: components["schemas"]["OrgWithRoleRead"][];
+        };
+        /**
+         * ChannelCreate
+         * @description Payload to create an email or Discord notification channel.
+         */
+        ChannelCreate: {
+            type: components["schemas"]["ChannelType"];
+            /** Name */
+            name: string;
+            /** Events */
+            events: string[];
+            /** Project Ids */
+            project_ids?: string[] | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Recipients */
+            recipients?: string[] | null;
+            /** Webhook Url */
+            webhook_url?: string | null;
+        };
+        /**
+         * ChannelRead
+         * @description Public representation of a notification channel (encrypted secrets omitted).
+         */
+        ChannelRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            type: components["schemas"]["ChannelType"];
+            /** Name */
+            name: string;
+            /** Config Preview */
+            config_preview: string;
+            /** Events */
+            events: string[];
+            /** Project Ids */
+            project_ids: string[] | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Created By User Id */
+            created_by_user_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ChannelType
+         * @description Supported notification channels.
+         * @enum {string}
+         */
+        ChannelType: "email" | "discord";
+        /**
+         * ChannelUpdate
+         * @description Payload to update an existing notification channel.
+         */
+        ChannelUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Events */
+            events?: string[] | null;
+            /** Project Ids */
+            project_ids?: string[] | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Recipients */
+            recipients?: string[] | null;
+            /** Webhook Url */
+            webhook_url?: string | null;
         };
         /**
          * CheckErrorKind
@@ -870,6 +1187,74 @@ export interface components {
             /** Ttfb Ms */
             ttfb_ms?: number | null;
         };
+        /**
+         * ConfirmRecipientRequest
+         * @description Token payload for confirming a non-member email notification recipient.
+         */
+        ConfirmRecipientRequest: {
+            /** Token */
+            token: string;
+        };
+        /**
+         * ConfirmRecipientResponse
+         * @description Confirmation result for an email notification recipient.
+         */
+        ConfirmRecipientResponse: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Email */
+            email: string;
+            /**
+             * Channel Id
+             * Format: uuid
+             */
+            channel_id: string;
+        };
+        /**
+         * DeliveryRead
+         * @description Notification delivery history record.
+         */
+        DeliveryRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Channel Id
+             * Format: uuid
+             */
+            channel_id: string;
+            /** Event Type */
+            event_type: string;
+            /** Incident Id */
+            incident_id: string | null;
+            /** Dedup Key */
+            dedup_key: string;
+            status: components["schemas"]["DeliveryStatus"];
+            /** Attempts */
+            attempts: number;
+            /** Last Error */
+            last_error: string | null;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * DeliveryStatus
+         * @description Notification delivery status.
+         * @enum {string}
+         */
+        DeliveryStatus: "queued" | "sent" | "failed" | "throttled";
         /**
          * DeployTokenCreate
          * @description Payload to create a project deploy token.
@@ -993,6 +1378,139 @@ export interface components {
          * @enum {string}
          */
         HttpMethod: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "OPTIONS";
+        /**
+         * IncidentEventRead
+         * @description Timeline event belonging to an incident.
+         */
+        IncidentEventRead: {
+            /** Id */
+            id: number;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Kind */
+            kind: string;
+            /** Actor User Id */
+            actor_user_id?: string | null;
+            /** Actor Name */
+            actor_name?: string | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * IncidentNoteCreate
+         * @description Payload to append a human note to an incident timeline.
+         */
+        IncidentNoteCreate: {
+            /** Note */
+            note: string;
+        };
+        /**
+         * IncidentRead
+         * @description Incident detail and list summary.
+         */
+        IncidentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Monitor Id */
+            monitor_id?: string | null;
+            /** Monitor Name */
+            monitor_name?: string | null;
+            type: components["schemas"]["IncidentType"];
+            severity: components["schemas"]["IncidentSeverity"];
+            status: components["schemas"]["IncidentStatus"];
+            /** Title */
+            title: string;
+            /** Summary */
+            summary?: string | null;
+            /** Dedup Key */
+            dedup_key: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Acknowledged At */
+            acknowledged_at?: string | null;
+            /** Acknowledged By User Id */
+            acknowledged_by_user_id?: string | null;
+            /** Acknowledged By Name */
+            acknowledged_by_name?: string | null;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /** Resolved By User Id */
+            resolved_by_user_id?: string | null;
+            /** Resolved By Name */
+            resolved_by_name?: string | null;
+            resolution?: components["schemas"]["IncidentResolution"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * IncidentResolution
+         * @description How an incident was resolved.
+         * @enum {string}
+         */
+        IncidentResolution: "auto" | "manual";
+        /**
+         * IncidentSeverity
+         * @description Incident severity levels.
+         * @enum {string}
+         */
+        IncidentSeverity: "critical" | "major" | "minor";
+        /**
+         * IncidentStatus
+         * @description Incident lifecycle states.
+         * @enum {string}
+         */
+        IncidentStatus: "open" | "acknowledged" | "resolved";
+        /**
+         * IncidentType
+         * @description Kinds of tracked incidents.
+         * @enum {string}
+         */
+        IncidentType: "monitor_down" | "performance_regression" | "ssl_expiring" | "ssl_invalid" | "deployment_failed";
+        /**
+         * IncidentUpdate
+         * @description Payload to transition incident status (acknowledge or resolve).
+         */
+        IncidentUpdate: {
+            status: components["schemas"]["IncidentStatus"];
+            /** Note */
+            note?: string | null;
+        };
         /**
          * InvitationAcceptRequest
          * @description Token payload to accept an organization invitation.
@@ -1477,6 +1995,20 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[DeliveryRead] */
+        Page_DeliveryRead_: {
+            /** Data */
+            data: components["schemas"]["DeliveryRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[IncidentRead] */
+        Page_IncidentRead_: {
+            /** Data */
+            data: components["schemas"]["IncidentRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[ProjectRead] */
         Page_ProjectRead_: {
             /** Data */
@@ -1700,13 +2232,29 @@ export interface components {
         SingleResponse_AuthMeRead_: {
             data: components["schemas"]["AuthMeRead"];
         };
+        /** SingleResponse[ChannelRead] */
+        SingleResponse_ChannelRead_: {
+            data: components["schemas"]["ChannelRead"];
+        };
         /** SingleResponse[CheckResultRead] */
         SingleResponse_CheckResultRead_: {
             data: components["schemas"]["CheckResultRead"];
         };
+        /** SingleResponse[ConfirmRecipientResponse] */
+        SingleResponse_ConfirmRecipientResponse_: {
+            data: components["schemas"]["ConfirmRecipientResponse"];
+        };
         /** SingleResponse[DeployTokenCreatedRead] */
         SingleResponse_DeployTokenCreatedRead_: {
             data: components["schemas"]["DeployTokenCreatedRead"];
+        };
+        /** SingleResponse[IncidentEventRead] */
+        SingleResponse_IncidentEventRead_: {
+            data: components["schemas"]["IncidentEventRead"];
+        };
+        /** SingleResponse[IncidentRead] */
+        SingleResponse_IncidentRead_: {
+            data: components["schemas"]["IncidentRead"];
         };
         /** SingleResponse[InvitationRead] */
         SingleResponse_InvitationRead_: {
@@ -1744,14 +2292,32 @@ export interface components {
         SingleResponse_ProjectSummaryRead_: {
             data: components["schemas"]["ProjectSummaryRead"];
         };
+        /** SingleResponse[TestNotificationResponse] */
+        SingleResponse_TestNotificationResponse_: {
+            data: components["schemas"]["TestNotificationResponse"];
+        };
+        /** SingleResponse[Union[SslCheckRead, NoneType]] */
+        SingleResponse_Union_SslCheckRead__NoneType__: {
+            data: components["schemas"]["SslCheckRead"] | null;
+        };
         /** SingleResponse[UserRead] */
         SingleResponse_UserRead_: {
             data: components["schemas"]["UserRead"];
+        };
+        /** SingleResponse[list[ChannelRead]] */
+        SingleResponse_list_ChannelRead__: {
+            /** Data */
+            data: components["schemas"]["ChannelRead"][];
         };
         /** SingleResponse[list[DeployTokenRead]] */
         SingleResponse_list_DeployTokenRead__: {
             /** Data */
             data: components["schemas"]["DeployTokenRead"][];
+        };
+        /** SingleResponse[list[IncidentEventRead]] */
+        SingleResponse_list_IncidentEventRead__: {
+            /** Data */
+            data: components["schemas"]["IncidentEventRead"][];
         };
         /** SingleResponse[list[InvitationRead]] */
         SingleResponse_list_InvitationRead__: {
@@ -1777,6 +2343,59 @@ export interface components {
         SingleResponse_list_SessionRead__: {
             /** Data */
             data: components["schemas"]["SessionRead"][];
+        };
+        /**
+         * SslCheckRead
+         * @description Latest TLS certificate inspection result for an HTTPS monitor.
+         */
+        SslCheckRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Monitor Id
+             * Format: uuid
+             */
+            monitor_id: string;
+            /** Hostname */
+            hostname: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Is Valid */
+            is_valid: boolean;
+            /** Validation Error */
+            validation_error?: string | null;
+            /** Issuer */
+            issuer?: string | null;
+            /** Subject */
+            subject?: string | null;
+            /** San */
+            san?: string[] | null;
+            /** Serial Number */
+            serial_number?: string | null;
+            /** Not Before */
+            not_before?: string | null;
+            /** Not After */
+            not_after?: string | null;
+            /** Days Remaining */
+            days_remaining?: number | null;
+        };
+        /**
+         * TestNotificationResponse
+         * @description Result of triggering a channel test notification.
+         */
+        TestNotificationResponse: {
+            /**
+             * Delivery Id
+             * Format: uuid
+             */
+            delivery_id: string;
+            status: components["schemas"]["DeliveryStatus"];
         };
         /**
          * TransferOwnershipRequest
@@ -3357,6 +3976,476 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_MonitorMetricsRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_monitor_ssl_api_v1_monitors__monitor_id__ssl_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_Union_SslCheckRead__NoneType__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_organization_incidents_api_v1_organizations__org_id__incidents_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["IncidentStatus"] | null;
+                severity?: components["schemas"]["IncidentSeverity"] | null;
+                type?: components["schemas"]["IncidentType"] | null;
+                project_id?: string | null;
+                monitor_id?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_IncidentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_incidents_api_v1_projects__project_id__incidents_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["IncidentStatus"] | null;
+                severity?: components["schemas"]["IncidentSeverity"] | null;
+                type?: components["schemas"]["IncidentType"] | null;
+                monitor_id?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_IncidentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_incident_api_v1_incidents__incident_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_IncidentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_incident_api_v1_incidents__incident_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_IncidentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_incident_events_api_v1_incidents__incident_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_IncidentEventRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_incident_note_api_v1_incidents__incident_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_IncidentEventRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notification_channels_api_v1_organizations__org_id__notification_channels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_ChannelRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_notification_channel_api_v1_organizations__org_id__notification_channels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ChannelRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_notification_channel_api_v1_notification_channels__channel_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_notification_channel_api_v1_notification_channels__channel_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ChannelRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_notification_channel_api_v1_notification_channels__channel_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_TestNotificationResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_notification_recipient_api_v1_notification_recipients_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRecipientRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ConfirmRecipientResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notification_deliveries_api_v1_organizations__org_id__notification_deliveries_get: {
+        parameters: {
+            query?: {
+                channel_id?: string | null;
+                status?: components["schemas"]["DeliveryStatus"] | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DeliveryRead_"];
                 };
             };
             /** @description Validation Error */
