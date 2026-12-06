@@ -22,7 +22,10 @@ import {
   connectProjectRepository,
   disconnectProjectRepository,
   githubInstallationsQueryOptions,
+  grantProjectCodeAccess,
   installationRepositoriesQueryOptions,
+  revokeProjectCodeAccess,
+  type CodeAccessScope,
 } from "@/lib/api/queries/github";
 import {
   createDeployToken,
@@ -75,6 +78,10 @@ export default function ProjectSettingsPage() {
   const [deploymentBranch, setDeploymentBranch] = useState("");
   const [deploymentWorkflow, setDeploymentWorkflow] = useState("");
   const [savingRepo, setSavingRepo] = useState(false);
+
+  const [codeScope, setCodeScope] = useState<CodeAccessScope>("read");
+  const [codeAck, setCodeAck] = useState(false);
+  const [savingCodeAccess, setSavingCodeAccess] = useState(false);
 
   const [tokenName, setTokenName] = useState("");
   const [creatingToken, setCreatingToken] = useState(false);
@@ -162,6 +169,38 @@ export default function ProjectSettingsPage() {
       toast.error(err instanceof ApiError ? err.message : "Failed to disconnect repository.");
     } finally {
       setSavingRepo(false);
+    }
+  }
+
+  async function handleGrantCodeAccess(e: React.FormEvent) {
+    e.preventDefault();
+    if (!codeAck) return;
+    setSavingCodeAccess(true);
+    try {
+      await grantProjectCodeAccess(params.projectId, {
+        scope: codeScope,
+        acknowledge: true,
+      });
+      setCodeAck(false);
+      await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
+      toast.success("Source code access granted.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to grant code access.");
+    } finally {
+      setSavingCodeAccess(false);
+    }
+  }
+
+  async function handleRevokeCodeAccess() {
+    setSavingCodeAccess(true);
+    try {
+      await revokeProjectCodeAccess(params.projectId);
+      await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
+      toast.success("Source code access revoked and cached tokens purged.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to revoke code access.");
+    } finally {
+      setSavingCodeAccess(false);
     }
   }
 
@@ -396,6 +435,134 @@ export default function ProjectSettingsPage() {
 
                 <Button type="submit" disabled={savingRepo || !selectedRepoId}>
                   {savingRepo ? "Saving…" : "Save repository settings"}
+                </Button>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {isAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Source code access</CardTitle>
+            <CardDescription>
+              Optionally allow StackWatch to inspect selected repository diffs and propose code
+              changes on this project.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {project.code_access ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-up/40 bg-diff-add-bg p-3 text-sm">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-text">Active grant</span>
+                    <Badge variant="success">
+                      {String(project.code_access.scope) === "read_write"
+                        ? "Read & write"
+                        : "Read only"}
+                    </Badge>
+                  </div>
+                  {typeof project.code_access.granted_at === "string" && (
+                    <p className="text-xs text-muted">
+                      Granted <RelativeTime value={project.code_access.granted_at} />
+                    </p>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={savingCodeAccess}
+                  onClick={() => void handleRevokeCodeAccess()}
+                >
+                  {savingCodeAccess ? "Revoking…" : "Revoke access"}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-xs text-muted">
+                No active code access grant. AI analyses currently run without reading repository
+                source code.
+              </p>
+            )}
+
+            {!project.repository ? (
+              <p className="text-xs text-muted">
+                Connect a repository covered by the StackWatch Code Access App above first.
+              </p>
+            ) : !Array.isArray(project.repository.covered_by) ||
+              !project.repository.covered_by.includes("code_access") ? (
+              <p className="text-xs text-muted">
+                Install the{" "}
+                <Link
+                  href={`/o/${params.orgSlug}/integrations`}
+                  className="text-accent hover:underline"
+                >
+                  StackWatch Code Access App
+                </Link>{" "}
+                on{" "}
+                <span className="font-mono text-text">
+                  {String(project.repository.full_name ?? "this repository")}
+                </span>{" "}
+                before granting access.
+              </p>
+            ) : (
+              <form onSubmit={(e) => void handleGrantCodeAccess(e)} className="space-y-3">
+                <div className="rounded-lg border border-border bg-background p-3 text-xs leading-relaxed text-muted">
+                  <p className="font-medium text-text">Disclosure before granting source access</p>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                    <li>
+                      Only selected non-sensitive file excerpts and deployment diffs (never{" "}
+                      <code>.env*</code>, keys, lockfiles, or <code>.github/workflows</code>) are
+                      sent to the configured LLM provider.
+                    </li>
+                    <li>
+                      Revoking access immediately purges cached read tokens and scrubs stored source
+                      excerpts.
+                    </li>
+                    <li>
+                      <code>read_write</code> scope only permits creating draft pull requests on a
+                      new branch after explicit admin approval.
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="ps-code-scope">Authorization scope</Label>
+                  <select
+                    id="ps-code-scope"
+                    value={codeScope}
+                    onChange={(e) => setCodeScope(e.target.value as CodeAccessScope)}
+                    className="h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text"
+                  >
+                    <option value="read">
+                      Read only (source-aware AI analysis &amp; code suggestions)
+                    </option>
+                    <option value="read_write">
+                      Read &amp; write (includes draft PR creation after admin approval)
+                    </option>
+                  </select>
+                </div>
+
+                <label className="flex items-start gap-2 text-xs text-text">
+                  <input
+                    type="checkbox"
+                    checked={codeAck}
+                    onChange={(e) => setCodeAck(e.target.checked)}
+                    className="mt-0.5 rounded border-border-strong"
+                  />
+                  <span>
+                    I understand that selected source excerpts will be shared with the configured AI
+                    provider for incident analysis and fix suggestions.
+                  </span>
+                </label>
+
+                <Button type="submit" disabled={savingCodeAccess || !codeAck} size="sm">
+                  {savingCodeAccess
+                    ? "Granting…"
+                    : project.code_access
+                      ? "Update code access scope"
+                      : "Grant source code access"}
                 </Button>
               </form>
             )}

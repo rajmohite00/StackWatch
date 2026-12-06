@@ -13,7 +13,7 @@ from uuid import UUID
 import structlog
 from redis import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import select
+from sqlalchemy import column, select, table, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -37,9 +37,16 @@ from app.modules.audit.enums import ActorType
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.github import queries as github_queries
 from app.modules.github.client import GitHubClient
-from app.modules.github.enums import GithubAppKind, WebhookDeliveryStatus
-from app.modules.github.models import GithubInstallation, GithubWebhookDelivery, Repository
+from app.modules.github.enums import CodeAccessScope, GithubAppKind, WebhookDeliveryStatus
+from app.modules.github.models import (
+    CodeAccessGrant,
+    GithubInstallation,
+    GithubWebhookDelivery,
+    Repository,
+)
 from app.modules.github.schemas import (
+    CodeAccessGrantRead,
+    CodeAccessGrantRequest,
     ConnectRepositoryRequest,
     GithubInstallationRead,
     RepositoryRead,
@@ -516,8 +523,17 @@ def disconnect_project_repository(
     actor: User,
     request_ctx: AuditRequestContext | None = None,
 ) -> None:
-    """Detach repository and reset deployment source back to api_only."""
+    """Detach repository, revoke any active code access grant, and reset deployment source."""
     prev_repo_id = str(project.repository_id) if project.repository_id else None
+    active_grant = github_queries.get_active_grant_for_project(db, project.id)
+    if active_grant is not None:
+        revoke_project_code_access(
+            db,
+            project=project,
+            actor=actor,
+            actor_type=ActorType.USER,
+            request_ctx=request_ctx,
+        )
     project.repository_id = None
     project.deployment_source = DeploymentSourceMode.API_ONLY
     project.deployment_branch = None
@@ -535,6 +551,237 @@ def disconnect_project_repository(
         metadata={"previous_repository_id": prev_repo_id},
         request_ctx=request_ctx,
     )
+
+
+def to_code_access_grant_read(grant: CodeAccessGrant) -> CodeAccessGrantRead:
+    """Serialize a CodeAccessGrant ORM row."""
+    return CodeAccessGrantRead(
+        id=grant.id,
+        organization_id=grant.organization_id,
+        project_id=grant.project_id,
+        repository_id=grant.repository_id,
+        scope=grant.scope,
+        granted_by_user_id=grant.granted_by_user_id,
+        granted_at=grant.granted_at,
+        revoked_at=grant.revoked_at,
+    )
+
+
+def get_active_code_access_context(
+    db: Session,
+    *,
+    project_id: UUID,
+    min_scope: CodeAccessScope = CodeAccessScope.READ,
+) -> tuple[CodeAccessGrant, Repository, GithubInstallation] | None:
+    """Return active (grant, repository, code_installation) when valid and un-suspended."""
+    grant = github_queries.get_active_grant_for_project(db, project_id)
+    if grant is None:
+        return None
+    if min_scope == CodeAccessScope.READ_WRITE and grant.scope != CodeAccessScope.READ_WRITE:
+        return None
+    repo = db.get(Repository, grant.repository_id)
+    if repo is None or repo.removed_at is not None or repo.code_installation_id is None:
+        return None
+    inst = db.get(GithubInstallation, repo.code_installation_id)
+    if inst is None or inst.removed_at is not None or inst.suspended_at is not None:
+        return None
+    return grant, repo, inst
+
+
+def grant_project_code_access(
+    db: Session,
+    *,
+    project: Project,
+    actor: User,
+    data: CodeAccessGrantRequest,
+    redis_client: Redis | None = None,
+    request_ctx: AuditRequestContext | None = None,
+) -> CodeAccessGrant:
+    """Authorize read or read_write code access after explicit disclosure acknowledgement."""
+    if not data.acknowledge:
+        raise ValidationFailedError(
+            message="You must acknowledge the source code disclosure before granting access.",
+            details={
+                "fields": [
+                    {
+                        "field": "acknowledge",
+                        "message": "Explicit acknowledgement is required.",
+                    }
+                ]
+            },
+        )
+    if project.repository_id is None:
+        raise ForbiddenError(
+            code="code_access_required",
+            message="Connect a repository to this project before granting code access.",
+        )
+    repo = db.get(Repository, project.repository_id)
+    if repo is None or repo.removed_at is not None or repo.code_installation_id is None:
+        raise ForbiddenError(
+            code="code_access_required",
+            message="StackWatch Code Access App must cover the connected repository.",
+        )
+    inst = db.get(GithubInstallation, repo.code_installation_id)
+    if inst is None or inst.removed_at is not None or inst.suspended_at is not None:
+        raise ForbiddenError(
+            code="code_access_required",
+            message="StackWatch Code Access installation is inactive or suspended.",
+        )
+
+    now = utcnow()
+    existing = github_queries.get_active_grant_for_project(db, project.id)
+    if existing is not None:
+        if existing.repository_id == repo.id and existing.scope == data.scope:
+            return existing
+        existing.revoked_at = now
+        existing.revoked_by_user_id = actor.id
+        db.flush()
+        GitHubClient(GithubAppKind.CODE_ACCESS).purge_cached_read_tokens(
+            redis_client, inst.github_installation_id, repo.full_name
+        )
+
+    grant = CodeAccessGrant(
+        organization_id=project.organization_id,
+        project_id=project.id,
+        repository_id=repo.id,
+        scope=data.scope,
+        granted_by_user_id=actor.id,
+        granted_at=now,
+    )
+    db.add(grant)
+    db.flush()
+
+    audit_service.record(
+        db,
+        organization_id=project.organization_id,
+        actor_type=ActorType.USER,
+        actor_user_id=actor.id,
+        action="code_access.granted",
+        target_type="code_access_grant",
+        target_id=str(grant.id),
+        metadata={
+            "project_id": str(project.id),
+            "repository_id": str(repo.id),
+            "scope": data.scope.value,
+        },
+        request_ctx=request_ctx,
+    )
+    return grant
+
+
+def _revoke_grant_row(
+    db: Session,
+    *,
+    grant: CodeAccessGrant,
+    actor_id: UUID | None,
+    actor_type: ActorType,
+    redis_client: Redis | None = None,
+    request_ctx: AuditRequestContext | None = None,
+    now: Any = None,
+) -> None:
+    ts = now or utcnow()
+    grant.revoked_at = ts
+    grant.revoked_by_user_id = actor_id
+
+    repo = db.get(Repository, grant.repository_id)
+    if repo is not None and repo.code_installation_id is not None:
+        inst = db.get(GithubInstallation, repo.code_installation_id)
+        if inst is not None:
+            GitHubClient(GithubAppKind.CODE_ACCESS).purge_cached_read_tokens(
+                redis_client, inst.github_installation_id, repo.full_name
+            )
+
+    audit_service.record(
+        db,
+        organization_id=grant.organization_id,
+        actor_type=actor_type,
+        actor_user_id=actor_id,
+        action="code_access.revoked",
+        target_type="code_access_grant",
+        target_id=str(grant.id),
+        metadata={
+            "project_id": str(grant.project_id),
+            "repository_id": str(grant.repository_id),
+            "scope": grant.scope.value,
+        },
+        request_ctx=request_ctx,
+    )
+
+    proj_id_str = str(grant.project_id)
+    after_commit(
+        db,
+        lambda: celery_app.send_task(
+            "github.purge_revoked_excerpts",
+            args=[proj_id_str],
+            queue="default",
+        ),
+    )
+
+
+def revoke_project_code_access(
+    db: Session,
+    *,
+    project: Project,
+    actor: User | None,
+    actor_type: ActorType = ActorType.USER,
+    redis_client: Redis | None = None,
+    request_ctx: AuditRequestContext | None = None,
+) -> None:
+    """Revoke active project code access grant, purge cached tokens, and scrub excerpts."""
+    grant = github_queries.get_active_grant_for_project(db, project.id)
+    if grant is None:
+        return
+    _revoke_grant_row(
+        db,
+        grant=grant,
+        actor_id=actor.id if actor else None,
+        actor_type=actor_type,
+        redis_client=redis_client,
+        request_ctx=request_ctx,
+    )
+    db.flush()
+
+
+def purge_revoked_source_excerpts(db: Session, *, project_id: UUID) -> int:
+    """Scrub source_file evidence items inside ai_analyses for a project after revocation."""
+    ai_tbl = table(
+        "ai_analyses",
+        column("id"),
+        column("incident_id"),
+        column("evidence"),
+        column("used_source_code"),
+    )
+    inc_tbl = table("incidents", column("id"), column("project_id"))
+    rows = db.execute(
+        select(ai_tbl.c.id, ai_tbl.c.evidence)
+        .join(inc_tbl, inc_tbl.c.id == ai_tbl.c.incident_id)
+        .where(inc_tbl.c.project_id == project_id, ai_tbl.c.used_source_code.is_(True))
+    ).all()
+
+    updated = 0
+    for aid, evidence in rows:
+        if not isinstance(evidence, list):
+            continue
+        changed = False
+        cleaned_items: list[dict[str, Any]] = []
+        for item in evidence:
+            if not isinstance(item, dict):
+                continue
+            if item.get("kind") == "source_file":
+                cleaned_items.append(
+                    {
+                        **item,
+                        "data": {"expired": True, "reason": "[expired]"},
+                    }
+                )
+                changed = True
+            else:
+                cleaned_items.append(item)
+        if changed:
+            db.execute(update(ai_tbl).where(ai_tbl.c.id == aid).values(evidence=cleaned_items))
+            updated += 1
+    db.flush()
+    return updated
 
 
 def accept_webhook(
@@ -637,7 +884,12 @@ def accept_webhook(
     return WebhookAcceptedRead(accepted=True, duplicate=False)
 
 
-def process_webhook_delivery(db: Session, delivery_id: str) -> str:
+def process_webhook_delivery(
+    db: Session,
+    delivery_id: str,
+    *,
+    redis_client: Redis | None = None,
+) -> str:
     """Process a persisted GitHub webhook delivery by event type."""
     delivery = github_queries.get_webhook_delivery_by_id(db, delivery_id)
     if delivery is None:
@@ -707,6 +959,19 @@ def process_webhook_delivery(db: Session, delivery_id: str) -> str:
                     repo.code_installation_id = None
                 if repo.core_installation_id is None and repo.code_installation_id is None:
                     repo.removed_at = now
+            if inst.app_kind == GithubAppKind.CODE_ACCESS and repos:
+                active_grants = github_queries.list_active_grants_for_repositories(
+                    db, [r.id for r in repos]
+                )
+                for grant in active_grants:
+                    _revoke_grant_row(
+                        db,
+                        grant=grant,
+                        actor_id=None,
+                        actor_type=ActorType.GITHUB,
+                        redis_client=redis_client,
+                        now=now,
+                    )
             audit_service.record(
                 db,
                 organization_id=inst.organization_id,
@@ -718,6 +983,19 @@ def process_webhook_delivery(db: Session, delivery_id: str) -> str:
             )
         elif action == "suspend":
             inst.suspended_at = now
+            if inst.app_kind == GithubAppKind.CODE_ACCESS:
+                repos = list(
+                    db.scalars(
+                        select(Repository).where(
+                            Repository.organization_id == inst.organization_id,
+                            Repository.code_installation_id == inst.id,
+                        )
+                    ).all()
+                )
+                for repo in repos:
+                    GitHubClient(GithubAppKind.CODE_ACCESS).purge_cached_read_tokens(
+                        redis_client, inst.github_installation_id, repo.full_name
+                    )
         elif action == "unsuspend":
             inst.suspended_at = None
         elif action == "new_permissions_accepted":
@@ -755,6 +1033,18 @@ def process_webhook_delivery(db: Session, delivery_id: str) -> str:
                         repo.code_installation_id = None
                     if repo.core_installation_id is None and repo.code_installation_id is None:
                         repo.removed_at = now
+                if inst.app_kind == GithubAppKind.CODE_ACCESS:
+                    for grant in github_queries.list_active_grants_for_repositories(
+                        db, [r.id for r in to_update]
+                    ):
+                        _revoke_grant_row(
+                            db,
+                            grant=grant,
+                            actor_id=None,
+                            actor_type=ActorType.GITHUB,
+                            redis_client=redis_client,
+                            now=now,
+                        )
         delivery.status = WebhookDeliveryStatus.PROCESSED
         delivery.processed_at = now
         return delivery.status.value

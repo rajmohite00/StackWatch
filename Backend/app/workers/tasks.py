@@ -10,4 +10,5 @@ from app.modules.deployments import tasks as deployments_tasks  # noqa: F401
 from app.modules.github import tasks as github_tasks  # noqa: F401
 from app.modules.notifications import tasks as notifications_tasks  # noqa: F401
 from app.modules.organizations import tasks as org_tasks  # noqa: F401
+from app.modules.suggestions import tasks as suggestions_tasks  # noqa: F401
 from app.workers import maintenance  # noqa: F401

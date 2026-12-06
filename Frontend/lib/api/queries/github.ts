@@ -3,6 +3,9 @@ import { apiFetch } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 export type GithubAppKind = components["schemas"]["GithubAppKind"];
+export type CodeAccessScope = components["schemas"]["CodeAccessScope"];
+export type CodeAccessGrantRead = components["schemas"]["CodeAccessGrantRead"];
+export type CodeAccessGrantRequest = components["schemas"]["CodeAccessGrantRequest"];
 export type GithubInstallationRead = components["schemas"]["GithubInstallationRead"];
 export type RepositoryRead = components["schemas"]["RepositoryRead"];
 export type ConnectRepositoryInput = components["schemas"]["ConnectRepositoryRequest"];
@@ -61,6 +64,26 @@ export async function connectProjectRepository(
 
 export async function disconnectProjectRepository(projectId: string): Promise<void> {
   await apiFetch<void>(`/projects/${projectId}/repository`, {
+    method: "DELETE",
+  });
+}
+
+export async function grantProjectCodeAccess(
+  projectId: string,
+  input: CodeAccessGrantRequest
+): Promise<CodeAccessGrantRead> {
+  const res = await apiFetch<{ data: CodeAccessGrantRead }>(
+    `/projects/${projectId}/code-access`,
+    {
+      method: "PUT",
+      body: input,
+    }
+  );
+  return res.data;
+}
+
+export async function revokeProjectCodeAccess(projectId: string): Promise<void> {
+  await apiFetch<void>(`/projects/${projectId}/code-access`, {
     method: "DELETE",
   });
 }

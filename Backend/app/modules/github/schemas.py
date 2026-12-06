@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.modules.github.enums import GithubAppKind
+from app.modules.github.enums import CodeAccessScope, GithubAppKind
 from app.modules.projects.enums import DeploymentSourceMode
 
 
@@ -66,3 +66,23 @@ class WebhookAcceptedRead(BaseModel):
 
     accepted: bool = True
     duplicate: bool = False
+
+
+class CodeAccessGrantRequest(BaseModel):
+    """Payload for PUT /projects/{project_id}/code-access."""
+
+    scope: CodeAccessScope
+    acknowledge: bool
+
+
+class CodeAccessGrantRead(BaseModel):
+    """Active or updated project code access authorization."""
+
+    id: UUID
+    organization_id: UUID
+    project_id: UUID
+    repository_id: UUID
+    scope: CodeAccessScope
+    granted_by_user_id: UUID | None = None
+    granted_at: datetime
+    revoked_at: datetime | None = None

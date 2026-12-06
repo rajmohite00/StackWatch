@@ -11,7 +11,9 @@ from pydantic import BaseModel
 from app.modules.ai.enums import Confidence
 from app.modules.ai.providers.base import LLMResult, Message
 from app.modules.ai.schemas import (
+    CodeSuggestionOutput,
     DeploymentCorrelation,
+    FileChange,
     Hypothesis,
     RecommendedAction,
     RootCauseAnalysis,
@@ -20,6 +22,7 @@ from app.modules.ai.schemas import (
 T = TypeVar("T", bound=BaseModel)
 
 _EVIDENCE_HEADER_RE = re.compile(r'<evidence\s+id="(ev_\d+)"\s+kind="([^"]+)"')
+_FILE_BLOCK_RE = re.compile(r'<file\s+path="([^"]+)">\n([\s\S]*?)\n</file>')
 
 
 def _extract_evidence_map(prompt_text: str) -> dict[str, str]:
@@ -28,6 +31,43 @@ def _extract_evidence_map(prompt_text: str) -> dict[str, str]:
     for ev_id, kind in _EVIDENCE_HEADER_RE.findall(prompt_text):
         by_kind.setdefault(kind, ev_id)
     return by_kind
+
+
+def _generate_fake_code_suggestion(prompt_text: str) -> CodeSuggestionOutput:
+    match = _FILE_BLOCK_RE.search(prompt_text)
+    if match is None:
+        raise ValueError(
+            "FakeLLMProvider requires at least one <file> block for CodeSuggestionOutput."
+        )
+    file_path = match.group(1)
+    raw_numbered_lines = match.group(2).splitlines()
+    raw_lines = [line.split(": ", 1)[1] if ": " in line else line for line in raw_numbered_lines]
+    target_line = next((ln for ln in raw_lines if ln.strip()), raw_lines[0] if raw_lines else "")
+    suggested_line = (
+        target_line.replace("200", "2000")
+        if "200" in target_line
+        else (f"{target_line}  # guarded" if target_line else "# suggested fix")
+    )
+    return CodeSuggestionOutput(
+        summary=f"Adjust timeout or guard in {file_path}",
+        rationale=(
+            f"Candidate file {file_path} aligns with the selected incident hypothesis. "
+            "Adjusting the failing threshold may mitigate the observed errors."
+        ),
+        changes=[
+            FileChange(
+                path=file_path,
+                original_snippet=target_line or "# placeholder",
+                suggested_snippet=suggested_line,
+                explanation="Targeted update based on incident telemetry and source snippet.",
+            )
+        ],
+        risk="low",
+        confidence=Confidence.MEDIUM,
+        test_suggestions=[
+            f"Add regression test covering {file_path} behavior under high latency.",
+        ],
+    )
 
 
 class FakeLLMProvider:
@@ -49,6 +89,17 @@ class FakeLLMProvider:
     ) -> LLMResult[T]:
         _ = (system, max_output_tokens, timeout_s)
         combined = "\n".join(m.content for m in messages)
+        if schema.__name__ == "CodeSuggestionOutput":
+            suggestion_out = _generate_fake_code_suggestion(combined)
+            raw_text = suggestion_out.model_dump_json()
+            parsed = schema.model_validate(json.loads(raw_text))
+            return LLMResult(
+                parsed=parsed,
+                raw_text=raw_text,
+                input_tokens=max(120, int(len(combined) / 3.5)),
+                output_tokens=max(80, int(len(raw_text) / 3.5)),
+            )
+
         by_kind = _extract_evidence_map(combined)
 
         incident_ev = by_kind.get("incident", "ev_1")

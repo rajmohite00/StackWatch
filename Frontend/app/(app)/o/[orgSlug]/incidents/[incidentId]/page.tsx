@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, GitCommitHorizontal, Rocket } from "lucide-react";
+import { ArrowLeft, Code2, GitCommitHorizontal, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
 import { RelativeTime } from "@/components/feedback/relative-time";
@@ -26,6 +26,7 @@ import {
   updateIncidentStatus,
   type IncidentStatus,
 } from "@/lib/api/queries/incidents";
+import { incidentSuggestionsQueryOptions } from "@/lib/api/queries/suggestions";
 import { can } from "@/lib/permissions";
 
 export default function IncidentDetailPage() {
@@ -39,6 +40,7 @@ export default function IncidentDetailPage() {
 
   const incidentQuery = useQuery(incidentDetailQueryOptions(params.incidentId));
   const eventsQuery = useQuery(incidentEventsQueryOptions(params.incidentId));
+  const suggestionsQuery = useQuery(incidentSuggestionsQueryOptions(params.incidentId));
 
   if (incidentQuery.isLoading) {
     return <Skeleton className="h-72 w-full" />;
@@ -57,6 +59,7 @@ export default function IncidentDetailPage() {
 
   const canManage = can(org?.role, "manage_incidents");
   const canRunAi = can(org?.role, "run_ai");
+  const canGenerateSuggestions = can(org?.role, "generate_suggestions");
 
   async function handleTransition(targetStatus: IncidentStatus, note?: string) {
     if (!incident) return;
@@ -229,13 +232,65 @@ export default function IncidentDetailPage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-5">
+        <div className="space-y-6 lg:col-span-5">
           <AnalysisPanel
             orgSlug={params.orgSlug}
             projectId={incident.project_id}
             incidentId={incident.id}
             canRunAi={canRunAi}
+            canGenerateSuggestions={canGenerateSuggestions}
           />
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Code2 className="h-4 w-4 text-accent" />
+                <span>Code suggestions</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {suggestionsQuery.isLoading ? (
+                <Skeleton className="h-20 w-full" />
+              ) : (suggestionsQuery.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted">
+                  No code suggestions generated for this incident yet.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {(suggestionsQuery.data ?? []).map((sug) => (
+                    <li
+                      key={sug.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-xs"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant={
+                              sug.status === "ready" || sug.status === "pr_created"
+                                ? "success"
+                                : sug.status === "failed"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {sug.status}
+                          </Badge>
+                          {sug.risk && <Badge variant="secondary">Risk: {sug.risk}</Badge>}
+                        </div>
+                        <p className="text-muted">
+                          Hypothesis #{sug.hypothesis_index + 1} ·{" "}
+                          <RelativeTime value={sug.created_at} />
+                        </p>
+                      </div>
+                      <Button asChild variant="outline" size="sm">
+                        <Link href={`/o/${params.orgSlug}/suggestions/${sug.id}`}>Review diff</Link>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

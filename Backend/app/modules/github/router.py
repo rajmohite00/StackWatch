@@ -29,6 +29,8 @@ from app.modules.github import queries as github_queries
 from app.modules.github import service as github_service
 from app.modules.github.enums import GithubAppKind
 from app.modules.github.schemas import (
+    CodeAccessGrantRead,
+    CodeAccessGrantRequest,
     ConnectRepositoryRequest,
     GithubInstallationRead,
     GithubInstallUrlRead,
@@ -178,6 +180,50 @@ def disconnect_project_repository(
         db,
         project=ctx.project,
         actor=ctx.user,
+        request_ctx=request_ctx,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    "/projects/{project_id}/code-access", response_model=SingleResponse[CodeAccessGrantRead]
+)
+def grant_project_code_access(
+    payload: CodeAccessGrantRequest,
+    ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.ADMIN)),
+    db: Session = Depends(get_db),
+    redis_client: Redis = Depends(get_redis),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> SingleResponse[CodeAccessGrantRead]:
+    """Grant explicit read or read_write code access to a project's linked repository."""
+    grant = github_service.grant_project_code_access(
+        db,
+        project=ctx.project,
+        actor=ctx.user,
+        data=payload,
+        redis_client=redis_client,
+        request_ctx=request_ctx,
+    )
+    return SingleResponse(data=github_service.to_code_access_grant_read(grant))
+
+
+@router.delete(
+    "/projects/{project_id}/code-access",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
+def revoke_project_code_access(
+    ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.ADMIN)),
+    db: Session = Depends(get_db),
+    redis_client: Redis = Depends(get_redis),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> Response:
+    """Revoke project code access, purge cached tokens, and schedule excerpt cleanup."""
+    github_service.revoke_project_code_access(
+        db,
+        project=ctx.project,
+        actor=ctx.user,
+        redis_client=redis_client,
         request_ctx=request_ctx,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -61,5 +61,6 @@ ignore_imports =
     app.modules.github.router -> app.core.deps
     app.modules.incidents.router -> app.core.deps
     app.modules.ai.router -> app.core.deps
+    app.modules.suggestions.router -> app.core.deps
     app.modules.notifications.router -> app.core.deps
     app.modules.auth.router -> app.core.deps

@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Code2,
   MessageSquare,
   Rocket,
   Sparkles,
@@ -65,6 +66,20 @@ function renderEventMeta(ev: IncidentEventRead) {
         icon: Clock,
         color: "border-status-degraded/40 bg-status-degraded/10 text-status-degraded",
         title: "Auto AI analysis skipped (daily org limit reached)",
+      };
+    case "suggestion_generated":
+      return {
+        icon: Code2,
+        color: "border-accent/40 bg-accent/10 text-accent",
+        title: "Code suggestion generated",
+      };
+    case "suggestion_rejected":
+      return {
+        icon: Code2,
+        color: "border-border bg-background text-muted",
+        title: ev.actor_name
+          ? `Code suggestion rejected by ${ev.actor_name}`
+          : "Code suggestion rejected",
       };
     default:
       return {

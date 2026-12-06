@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import jwt
@@ -18,6 +20,7 @@ from app.core.config import get_settings
 from app.core.crypto import decrypt_str, encrypt_str
 from app.core.errors import ExternalServiceError
 from app.core.http_client import external_client
+from app.core.redaction import is_forbidden_repo_path, normalize_repo_path
 from app.modules.github.enums import GithubAppKind
 
 logger = structlog.get_logger(__name__)
@@ -266,3 +269,176 @@ class GitHubClient:
                 if len(batch) < 100:
                     break
         return repos
+
+    def purge_cached_read_tokens(
+        self,
+        redis_client: Redis | None,
+        github_installation_id: int,
+        repo_full_name: str,
+    ) -> int:
+        """Delete cached narrowed read tokens for a repository immediately on revocation."""
+        if redis_client is None:
+            return 0
+        repo_short = repo_full_name.split("/")[-1]
+        candidate_repos = {repo_short, repo_full_name, "*"}
+        candidate_perms = (
+            {"contents": "read"},
+            {"metadata": "read", "contents": "read"},
+            {"metadata": "read"},
+        )
+        keys_to_delete: list[str] = []
+        for r_key in candidate_repos:
+            for perm in candidate_perms:
+                perm_key = json.dumps(perm, sort_keys=True)
+                keys_to_delete.append(
+                    f"gh:inst_tok:{self.app_kind.value}:{github_installation_id}:{r_key}:{perm_key}"
+                )
+        removed = 0
+        try:
+            if hasattr(redis_client, "scan_iter"):
+                pattern = f"gh:inst_tok:{self.app_kind.value}:{github_installation_id}:*"
+                for matched_key in redis_client.scan_iter(match=pattern):
+                    if isinstance(matched_key, str) and (
+                        f":{repo_short}:" in matched_key or f":{repo_full_name}:" in matched_key
+                    ):
+                        keys_to_delete.append(matched_key)
+            if keys_to_delete:
+                removed = int(redis_client.delete(*set(keys_to_delete)))
+        except RedisError:
+            return 0
+        return removed
+
+    def _read_token_for_repo(
+        self,
+        github_installation_id: int,
+        full_name: str,
+        *,
+        redis_client: Redis | None = None,
+    ) -> str:
+        repo_short = full_name.split("/")[-1]
+        return self.create_installation_token(
+            github_installation_id,
+            repositories=[repo_short],
+            permissions={"contents": "read"},
+            redis_client=redis_client,
+            cache_read_token=True,
+        )
+
+    def compare_commits(
+        self,
+        github_installation_id: int,
+        full_name: str,
+        base_sha: str,
+        head_sha: str,
+        *,
+        redis_client: Redis | None = None,
+    ) -> dict[str, Any]:
+        """Compare two commits via GET /repos/{full_name}/compare/{base}...{head}."""
+        token = self._read_token_for_repo(
+            github_installation_id, full_name, redis_client=redis_client
+        )
+        base_q = quote(base_sha, safe="")
+        head_q = quote(head_sha, safe="")
+        with external_client(
+            base_url=self.api_base,
+            headers=self._headers(token),
+            timeout_s=20.0,
+        ) as client:
+            resp = _request_with_retry(
+                client,
+                "GET",
+                f"/repos/{full_name}/compare/{base_q}...{head_q}",
+            )
+        if resp.status_code == 404:
+            return {"files": [], "commits": []}
+        if not resp.is_success:
+            raise ExternalServiceError("Failed to compare repository commits.")
+        data = resp.json()
+        return data if isinstance(data, dict) else {"files": [], "commits": []}
+
+    def get_file_content(
+        self,
+        github_installation_id: int,
+        full_name: str,
+        path: str,
+        ref: str,
+        *,
+        redis_client: Redis | None = None,
+        max_bytes: int = 102_400,
+    ) -> tuple[str, str] | None:
+        """Fetch UTF-8 file text and blob SHA at ref, skipping forbidden or oversized files."""
+        norm_path = normalize_repo_path(path)
+        if norm_path is None or is_forbidden_repo_path(norm_path):
+            return None
+
+        token = self._read_token_for_repo(
+            github_installation_id, full_name, redis_client=redis_client
+        )
+        encoded_path = quote(norm_path, safe="/")
+        encoded_ref = quote(ref, safe="")
+        with external_client(
+            base_url=self.api_base,
+            headers=self._headers(token),
+            timeout_s=20.0,
+        ) as client:
+            resp = _request_with_retry(
+                client,
+                "GET",
+                f"/repos/{full_name}/contents/{encoded_path}?ref={encoded_ref}",
+            )
+        if resp.status_code == 404:
+            return None
+        if not resp.is_success:
+            raise ExternalServiceError(f"Failed to fetch file content for '{norm_path}'.")
+
+        data = resp.json()
+        if not isinstance(data, dict) or data.get("type") != "file":
+            return None
+        raw_size = int(data.get("size") or 0)
+        if raw_size > max_bytes:
+            return None
+        encoded_content = data.get("content")
+        if not isinstance(encoded_content, str):
+            return None
+        try:
+            raw_bytes = base64.b64decode(encoded_content.encode("ascii"), validate=False)
+        except (ValueError, UnicodeEncodeError):
+            return None
+        if len(raw_bytes) > max_bytes:
+            return None
+        try:
+            text_content = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+        return text_content, str(data.get("sha") or "")
+
+    def get_branch_head_sha(
+        self,
+        github_installation_id: int,
+        full_name: str,
+        branch: str,
+        *,
+        redis_client: Redis | None = None,
+    ) -> str:
+        """Fetch the current HEAD commit SHA of a branch."""
+        token = self._read_token_for_repo(
+            github_installation_id, full_name, redis_client=redis_client
+        )
+        with external_client(
+            base_url=self.api_base,
+            headers=self._headers(token),
+            timeout_s=20.0,
+        ) as client:
+            resp = _request_with_retry(
+                client,
+                "GET",
+                f"/repos/{full_name}/branches/{quote(branch, safe='')}",
+            )
+        if not resp.is_success:
+            raise ExternalServiceError(f"Failed to fetch branch '{branch}' head SHA.")
+        data = resp.json()
+        commit = data.get("commit") if isinstance(data, dict) else None
+        sha = commit.get("sha") if isinstance(commit, dict) else None
+        if not isinstance(sha, str) or len(sha) < 7:
+            raise ExternalServiceError(f"Branch '{branch}' payload missing commit SHA.")
+        return sha

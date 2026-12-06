@@ -1004,6 +1004,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analyses/{analysis_id}/code-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Code Suggestion
+         * @description Queue AI code suggestion generation for a code-related hypothesis.
+         */
+        post: operations["trigger_code_suggestion_api_v1_analyses__analysis_id__code_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/code-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Incident Code Suggestions
+         * @description List code suggestions belonging to an incident.
+         */
+        get: operations["list_incident_code_suggestions_api_v1_incidents__incident_id__code_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/code-suggestions/{suggestion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Code Suggestion Detail
+         * @description Fetch a code suggestion with structured diff hunks and metadata.
+         */
+        get: operations["get_code_suggestion_detail_api_v1_code_suggestions__suggestion_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/code-suggestions/{suggestion_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Code Suggestion
+         * @description Reject a generated code suggestion with an optional reason.
+         */
+        post: operations["reject_code_suggestion_api_v1_code_suggestions__suggestion_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}/notification-channels": {
         parameters: {
             query?: never;
@@ -1231,6 +1311,30 @@ export interface paths {
          * @description Disconnect repository and revert project deployment source to api_only.
          */
         delete: operations["disconnect_project_repository_api_v1_projects__project_id__repository_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/code-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Grant Project Code Access
+         * @description Grant explicit read or read_write code access to a project's linked repository.
+         */
+        put: operations["grant_project_code_access_api_v1_projects__project_id__code_access_put"];
+        post?: never;
+        /**
+         * Revoke Project Code Access
+         * @description Revoke project code access, purge cached tokens, and schedule excerpt cleanup.
+         */
+        delete: operations["revoke_project_code_access_api_v1_projects__project_id__code_access_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1624,6 +1728,152 @@ export interface components {
             tls_ms?: number | null;
             /** Ttfb Ms */
             ttfb_ms?: number | null;
+        };
+        /**
+         * CodeAccessGrantRead
+         * @description Active or updated project code access authorization.
+         */
+        CodeAccessGrantRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            scope: components["schemas"]["CodeAccessScope"];
+            /** Granted By User Id */
+            granted_by_user_id?: string | null;
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
+            /** Revoked At */
+            revoked_at?: string | null;
+        };
+        /**
+         * CodeAccessGrantRequest
+         * @description Payload for PUT /projects/{project_id}/code-access.
+         */
+        CodeAccessGrantRequest: {
+            scope: components["schemas"]["CodeAccessScope"];
+            /** Acknowledge */
+            acknowledge: boolean;
+        };
+        /**
+         * CodeAccessScope
+         * @description Explicit repository source-code authorization scope granted per project.
+         * @enum {string}
+         */
+        CodeAccessScope: "read" | "read_write";
+        /**
+         * CodeSuggestionCreateRequest
+         * @description Request body for POST /analyses/{analysis_id}/code-suggestions.
+         */
+        CodeSuggestionCreateRequest: {
+            /** Hypothesis Index */
+            hypothesis_index: number;
+        };
+        /**
+         * CodeSuggestionRead
+         * @description Full code suggestion payload with structured hunks and unified diff.
+         */
+        CodeSuggestionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+            repository: components["schemas"]["SuggestionRepositoryRef"];
+            /** Hypothesis Index */
+            hypothesis_index: number;
+            status: components["schemas"]["SuggestionStatus"];
+            /** Base Sha */
+            base_sha: string;
+            /** Files */
+            files?: components["schemas"]["SuggestionFileDiff"][];
+            /** Unified Diff */
+            unified_diff?: string | null;
+            /** Diff Sha256 */
+            diff_sha256?: string | null;
+            /** Rationale */
+            rationale?: string | null;
+            risk?: components["schemas"]["RiskLevel"] | null;
+            confidence?: components["schemas"]["Confidence"] | null;
+            /** Test Suggestions */
+            test_suggestions?: string[];
+            /** Failure Reason */
+            failure_reason?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * CodeSuggestionRejectRequest
+         * @description Request body for POST /code-suggestions/{suggestion_id}/reject.
+         */
+        CodeSuggestionRejectRequest: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * CodeSuggestionSummaryRead
+         * @description Compact code suggestion summary listed on an incident detail view.
+         */
+        CodeSuggestionSummaryRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+            /** Hypothesis Index */
+            hypothesis_index: number;
+            status: components["schemas"]["SuggestionStatus"];
+            risk?: components["schemas"]["RiskLevel"] | null;
+            confidence?: components["schemas"]["Confidence"] | null;
+            /** Failure Reason */
+            failure_reason?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * ComparisonMonitorRef
@@ -2041,6 +2291,39 @@ export interface components {
          * @enum {string}
          */
         DeploymentStatus: "pending" | "in_progress" | "success" | "failure" | "error" | "inactive";
+        /**
+         * DiffHunk
+         * @description Parsed unified diff hunk with 1-based line ranges.
+         */
+        DiffHunk: {
+            /** Old Start */
+            old_start: number;
+            /** Old Lines */
+            old_lines: number;
+            /** New Start */
+            new_start: number;
+            /** New Lines */
+            new_lines: number;
+            /** Lines */
+            lines: components["schemas"]["DiffLine"][];
+        };
+        /**
+         * DiffLine
+         * @description Single line inside a unified diff hunk.
+         */
+        DiffLine: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "context" | "add" | "del";
+            /** Old No */
+            old_no?: number | null;
+            /** New No */
+            new_no?: number | null;
+            /** Text */
+            text: string;
+        };
         /**
          * EvidenceItem
          * @description Single piece of redacted incident evidence passed to the LLM.
@@ -3115,6 +3398,12 @@ export interface components {
             new_password: string;
         };
         /**
+         * RiskLevel
+         * @description Estimated change risk assigned by the suggestion model.
+         * @enum {string}
+         */
+        RiskLevel: "low" | "medium" | "high";
+        /**
          * RootCauseAnalysis
          * @description Strict structured output returned by the LLM for root cause analysis.
          */
@@ -3190,6 +3479,14 @@ export interface components {
         /** SingleResponse[CheckResultRead] */
         SingleResponse_CheckResultRead_: {
             data: components["schemas"]["CheckResultRead"];
+        };
+        /** SingleResponse[CodeAccessGrantRead] */
+        SingleResponse_CodeAccessGrantRead_: {
+            data: components["schemas"]["CodeAccessGrantRead"];
+        };
+        /** SingleResponse[CodeSuggestionRead] */
+        SingleResponse_CodeSuggestionRead_: {
+            data: components["schemas"]["CodeSuggestionRead"];
         };
         /** SingleResponse[ConfirmRecipientResponse] */
         SingleResponse_ConfirmRecipientResponse_: {
@@ -3285,6 +3582,11 @@ export interface components {
             /** Data */
             data: components["schemas"]["ChannelRead"][];
         };
+        /** SingleResponse[list[CodeSuggestionSummaryRead]] */
+        SingleResponse_list_CodeSuggestionSummaryRead__: {
+            /** Data */
+            data: components["schemas"]["CodeSuggestionSummaryRead"][];
+        };
         /** SingleResponse[list[DeployTokenRead]] */
         SingleResponse_list_DeployTokenRead__: {
             /** Data */
@@ -3376,6 +3678,45 @@ export interface components {
             /** Days Remaining */
             days_remaining?: number | null;
         };
+        /**
+         * SuggestionFileDiff
+         * @description Per-file diff metadata, blob SHA, line counts, and parsed hunks.
+         */
+        SuggestionFileDiff: {
+            /** Path */
+            path: string;
+            /** Original Content Sha */
+            original_content_sha: string;
+            /** Additions */
+            additions: number;
+            /** Deletions */
+            deletions: number;
+            /** Hunks */
+            hunks: components["schemas"]["DiffHunk"][];
+        };
+        /**
+         * SuggestionRepositoryRef
+         * @description Summary of the repository targeted by a code suggestion.
+         */
+        SuggestionRepositoryRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Default Branch */
+            default_branch: string;
+            /** Html Url */
+            html_url: string;
+        };
+        /**
+         * SuggestionStatus
+         * @description Lifecycle states for a generated code suggestion.
+         * @enum {string}
+         */
+        SuggestionStatus: "generating" | "ready" | "rejected" | "pr_created" | "failed" | "stale";
         /**
          * TestNotificationResponse
          * @description Result of triggering a channel test notification.
@@ -5399,6 +5740,138 @@ export interface operations {
             };
         };
     };
+    trigger_code_suggestion_api_v1_analyses__analysis_id__code_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                analysis_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeSuggestionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_CodeSuggestionRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_incident_code_suggestions_api_v1_incidents__incident_id__code_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_CodeSuggestionSummaryRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_code_suggestion_detail_api_v1_code_suggestions__suggestion_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_CodeSuggestionRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_code_suggestion_api_v1_code_suggestions__suggestion_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CodeSuggestionRejectRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_CodeSuggestionRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_notification_channels_api_v1_organizations__org_id__notification_channels_get: {
         parameters: {
             query?: never;
@@ -5824,6 +6297,70 @@ export interface operations {
         };
     };
     disconnect_project_repository_api_v1_projects__project_id__repository_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grant_project_code_access_api_v1_projects__project_id__code_access_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeAccessGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_CodeAccessGrantRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_project_code_access_api_v1_projects__project_id__code_access_delete: {
         parameters: {
             query?: never;
             header?: never;

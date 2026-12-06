@@ -8,7 +8,12 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.github.enums import GithubAppKind
-from app.modules.github.models import GithubInstallation, GithubWebhookDelivery, Repository
+from app.modules.github.models import (
+    CodeAccessGrant,
+    GithubInstallation,
+    GithubWebhookDelivery,
+    Repository,
+)
 from app.modules.organizations.models import Membership, Organization
 
 
@@ -93,3 +98,25 @@ def get_webhook_delivery_by_id(db: Session, delivery_id: str) -> GithubWebhookDe
     """Fetch a stored GitHub webhook delivery by its X-GitHub-Delivery header."""
     stmt = select(GithubWebhookDelivery).where(GithubWebhookDelivery.delivery_id == delivery_id)
     return db.scalar(stmt)
+
+
+def get_active_grant_for_project(db: Session, project_id: UUID) -> CodeAccessGrant | None:
+    """Return active non-revoked code access grant for a project, if any."""
+    stmt = select(CodeAccessGrant).where(
+        CodeAccessGrant.project_id == project_id,
+        CodeAccessGrant.revoked_at.is_(None),
+    )
+    return db.scalar(stmt)
+
+
+def list_active_grants_for_repositories(
+    db: Session, repository_ids: list[UUID]
+) -> list[CodeAccessGrant]:
+    """Return all active code access grants referencing the given repositories."""
+    if not repository_ids:
+        return []
+    stmt = select(CodeAccessGrant).where(
+        CodeAccessGrant.repository_id.in_(repository_ids),
+        CodeAccessGrant.revoked_at.is_(None),
+    )
+    return list(db.scalars(stmt).all())

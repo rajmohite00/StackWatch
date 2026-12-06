@@ -19,3 +19,10 @@ class WebhookDeliveryStatus(StrEnum):
     PROCESSED = "processed"
     IGNORED = "ignored"
     FAILED = "failed"
+
+
+class CodeAccessScope(StrEnum):
+    """Explicit repository source-code authorization scope granted per project."""
+
+    READ = "read"
+    READ_WRITE = "read_write"

@@ -69,6 +69,26 @@ class RootCauseAnalysis(BaseModel):
     needs_source_code: bool = False
 
 
+class FileChange(BaseModel):
+    """Exact snippet-based replacement proposed by the AI code suggestion engine."""
+
+    path: str
+    original_snippet: str = Field(min_length=1, max_length=8000)
+    suggested_snippet: str = Field(max_length=8000)
+    explanation: str = Field(min_length=1, max_length=600)
+
+
+class CodeSuggestionOutput(BaseModel):
+    """Strict structured output returned by the LLM for fix-1.0 code suggestions."""
+
+    summary: str = Field(min_length=1, max_length=200)
+    rationale: str = Field(min_length=1, max_length=2000)
+    changes: list[FileChange] = Field(min_length=1, max_length=5)
+    risk: Literal["low", "medium", "high"]
+    confidence: Confidence
+    test_suggestions: list[str] = Field(default_factory=list, max_length=6)
+
+
 class AnalysisCreateRequest(BaseModel):
     """Request body for triggering a manual AI analysis."""
 

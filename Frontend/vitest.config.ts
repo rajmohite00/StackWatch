@@ -14,6 +14,7 @@ export default defineConfig({
       "tests/components/verdict-badge.test.tsx",
       "tests/components/safe-markdown.test.tsx",
       "tests/components/phase7-components.test.tsx",
+      "tests/components/diff-viewer.test.tsx",
     ],
   },
   resolve: {

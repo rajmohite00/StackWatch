@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, TimestampMixin, UUIDPrimaryKeyMixin
-from app.modules.github.enums import GithubAppKind, WebhookDeliveryStatus
+from app.modules.github.enums import CodeAccessScope, GithubAppKind, WebhookDeliveryStatus
 
 
 class GithubInstallation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -131,3 +131,44 @@ class GithubWebhookDelivery(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CodeAccessGrant(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Explicit project-level authorization to read or propose changes on repository code."""
+
+    __tablename__ = "code_access_grants"
+
+    organization_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    repository_id: Mapped[UUID] = mapped_column(
+        ForeignKey("repositories.id", ondelete="CASCADE"), nullable=False
+    )
+    scope: Mapped[CodeAccessScope] = mapped_column(
+        Enum(
+            CodeAccessScope,
+            name="code_access_scope",
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        nullable=False,
+    )
+    granted_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "ux_code_access_grants_active",
+            "project_id",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
+    )

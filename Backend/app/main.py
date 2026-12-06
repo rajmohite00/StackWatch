@@ -31,6 +31,7 @@ from app.modules.monitors.router import router as monitors_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.projects.router import router as projects_router
+from app.modules.suggestions.router import router as suggestions_router
 from app.modules.users.router import router as users_router
 
 logger = structlog.get_logger(__name__)
@@ -83,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(checks_router, prefix="/api/v1")
     app.include_router(incidents_router, prefix="/api/v1")
     app.include_router(ai_router, prefix="/api/v1")
+    app.include_router(suggestions_router, prefix="/api/v1")
     app.include_router(notifications_router, prefix="/api/v1")
     app.include_router(github_router, prefix="/api/v1")
     app.include_router(deployments_router, prefix="/api/v1")

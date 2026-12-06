@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CheckCircle2,
+  Code2,
   GitCommitHorizontal,
   Loader2,
   RefreshCw,
@@ -36,6 +38,7 @@ import {
 } from "@/lib/api/queries/ai";
 import { incidentKeys } from "@/lib/api/queries/incidents";
 import { projectDetailQueryOptions } from "@/lib/api/queries/projects";
+import { generateCodeSuggestion, suggestionKeys } from "@/lib/api/queries/suggestions";
 import { cn } from "@/lib/utils";
 
 const CORRELATION_LABELS: Record<
@@ -63,6 +66,7 @@ export type AnalysisPanelProps = {
   projectId: string;
   incidentId: string;
   canRunAi: boolean;
+  canGenerateSuggestions?: boolean;
 };
 
 export function AnalysisPanel({
@@ -70,7 +74,9 @@ export function AnalysisPanel({
   projectId,
   incidentId,
   canRunAi,
+  canGenerateSuggestions = false,
 }: AnalysisPanelProps) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const metaQuery = useQuery(metaQueryOptions());
   const projectQuery = useQuery(projectDetailQueryOptions(projectId));
@@ -79,6 +85,7 @@ export function AnalysisPanel({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [highlightedEvidence, setHighlightedEvidence] = useState<string | null>(null);
   const [triggering, setTriggering] = useState(false);
+  const [generatingHypothesisIdx, setGeneratingHypothesisIdx] = useState<number | null>(null);
   const [limitErrorMessage, setLimitErrorMessage] = useState<string | null>(null);
 
   const [feedbackComment, setFeedbackComment] = useState("");
@@ -86,21 +93,26 @@ export function AnalysisPanel({
 
   const meta = metaQuery.data;
   const project = projectQuery.data;
+  const hasCodeAccess = Boolean(project?.code_access);
   const analyses = analysesQuery.data ?? [];
   const activeAnalysis: AnalysisRead | undefined =
     analyses.find((a) => a.id === selectedId) ?? analyses[0];
 
-  async function handleRunAnalysis() {
+  async function handleRunAnalysis(useSourceCode = false) {
     setTriggering(true);
     setLimitErrorMessage(null);
     try {
-      const created = await triggerIncidentAnalysis(incidentId, { use_source_code: false });
+      const created = await triggerIncidentAnalysis(incidentId, {
+        use_source_code: useSourceCode,
+      });
       setSelectedId(created.id);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: aiKeys.incidentAnalyses(incidentId) }),
         queryClient.invalidateQueries({ queryKey: incidentKeys.detail(incidentId) }),
       ]);
-      toast.success("AI analysis queued.");
+      toast.success(
+        useSourceCode ? "Source-aware AI analysis queued." : "AI analysis queued."
+      );
     } catch (err) {
       if (err instanceof ApiError && err.code === "daily_limit_reached") {
         setLimitErrorMessage(err.message);
@@ -110,6 +122,23 @@ export function AnalysisPanel({
       }
     } finally {
       setTriggering(false);
+    }
+  }
+
+  async function handleGenerateSuggestion(hypothesisIndex: number) {
+    if (!activeAnalysis) return;
+    setGeneratingHypothesisIdx(hypothesisIndex);
+    try {
+      const created = await generateCodeSuggestion(activeAnalysis.id, hypothesisIndex);
+      await queryClient.invalidateQueries({
+        queryKey: suggestionKeys.incidentList(incidentId),
+      });
+      toast.success("Code suggestion queued.");
+      router.push(`/o/${orgSlug}/suggestions/${created.id}`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to generate code suggestion.");
+    } finally {
+      setGeneratingHypothesisIdx(null);
     }
   }
 
@@ -246,20 +275,34 @@ export function AnalysisPanel({
           )}
 
           {canRunAi && projectAiEnabled && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={triggering || isRunning}
-              onClick={() => void handleRunAnalysis()}
-            >
-              {triggering ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5" />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={triggering || isRunning}
+                onClick={() => void handleRunAnalysis(false)}
+              >
+                {triggering ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                <span>{activeAnalysis ? "Re-run analysis" : "Run analysis"}</span>
+              </Button>
+
+              {hasCodeAccess && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={triggering || isRunning}
+                  onClick={() => void handleRunAnalysis(true)}
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  <span>Re-run with source code</span>
+                </Button>
               )}
-              <span>{activeAnalysis ? "Re-run analysis" : "Run analysis"}</span>
-            </Button>
+            </div>
           )}
         </div>
       </CardHeader>
@@ -393,6 +436,32 @@ export function AnalysisPanel({
                         </ul>
                       </div>
                     )}
+
+                    {canGenerateSuggestions &&
+                      hasCodeAccess &&
+                      meta?.features.code_suggestions !== false &&
+                      (hyp.relates_to_code ||
+                        hyp.evidence_ids.some((eid) => {
+                          const ev = (activeAnalysis.evidence ?? []).find((e) => e.id === eid);
+                          return ev?.kind === "diff_patch" || ev?.kind === "source_file";
+                        })) && (
+                        <div className="border-t border-border pt-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={generatingHypothesisIdx !== null}
+                            onClick={() => void handleGenerateSuggestion(index)}
+                          >
+                            {generatingHypothesisIdx === index ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Code2 className="h-3.5 w-3.5" />
+                            )}
+                            <span>Generate code suggestion</span>
+                          </Button>
+                        </div>
+                      )}
                   </div>
                 ))}
               </div>

@@ -8,10 +8,16 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
+from redis import Redis
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.redaction import redact_mapping, redact_text, strip_url_secrets
+from app.core.redaction import (
+    is_forbidden_repo_path,
+    redact_mapping,
+    redact_text,
+    strip_url_secrets,
+)
 from app.core.time import format_iso_utc, utcnow
 from app.modules.ai.schemas import EvidenceBundle, EvidenceItem
 from app.modules.checks.enums import CheckErrorKind
@@ -19,6 +25,9 @@ from app.modules.checks.models import CheckResult, SslCheck
 from app.modules.comparisons import service as comparisons_service
 from app.modules.comparisons.models import DeploymentComparison
 from app.modules.deployments.models import Deployment
+from app.modules.github import service as github_service
+from app.modules.github.client import GitHubClient
+from app.modules.github.enums import CodeAccessScope, GithubAppKind
 from app.modules.incidents.enums import IncidentType
 from app.modules.incidents.models import Incident
 from app.modules.monitors.models import Monitor
@@ -26,6 +35,12 @@ from app.modules.projects.models import Project
 
 MAX_BUNDLE_TOKENS = 24_000
 _MAX_SNIPPET_BYTES = 1024
+_MAX_DIFF_PATCH_FILES = 8
+_MAX_DIFF_PATCH_BYTES = 4096
+_MAX_SOURCE_FILES = 5
+_MAX_SOURCE_FILE_BYTES = 102_400
+_MAX_TOTAL_SOURCE_BYTES = 307_200
+_HUNK_HEADER_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 _CLOSE_EVIDENCE_RE = re.compile(r"</evidence", re.IGNORECASE)
 
 
@@ -58,15 +73,64 @@ def _sanitize_data(value: Any) -> Any:
     return value
 
 
+def _extract_relevance_tokens(monitor: Monitor | None, checks: list[CheckResult]) -> set[str]:
+    tokens: set[str] = set()
+    if monitor is not None:
+        cleaned_url = strip_url_secrets(monitor.url).lower()
+        tokens.update(tok for tok in re.split(r"[^a-z0-9_]+", cleaned_url) if len(tok) >= 3)
+    for chk in checks:
+        if not chk.success:
+            msg = f"{chk.error_message or ''} {chk.response_snippet or ''}".lower()
+            tokens.update(tok for tok in re.split(r"[^a-z0-9_]+", msg) if len(tok) >= 3)
+    return tokens
+
+
+def _score_changed_file(file_entry: dict[str, Any], tokens: set[str]) -> tuple[int, int]:
+    filename = str(file_entry.get("filename") or "").lower()
+    path_tokens = {tok for tok in re.split(r"[^a-z0-9_]+", filename) if len(tok) >= 3}
+    overlap = len(tokens & path_tokens)
+    churn = int(file_entry.get("additions") or 0) + int(file_entry.get("deletions") or 0)
+    return (overlap, churn)
+
+
+def _slice_around_patch(content: str, patch: str | None, context_lines: int = 80) -> str:
+    lines = content.splitlines()
+    if not lines:
+        return content
+    if not patch:
+        return "\n".join(lines[: context_lines * 2])
+    hunk_ranges: list[tuple[int, int]] = []
+    for match in _HUNK_HEADER_RE.finditer(patch):
+        start_line = max(1, int(match.group(1)))
+        span = max(1, int(match.group(2) or 1))
+        lo = max(0, start_line - 1 - context_lines)
+        hi = min(len(lines), start_line - 1 + span + context_lines)
+        hunk_ranges.append((lo, hi))
+    if not hunk_ranges:
+        return "\n".join(lines[: context_lines * 2])
+
+    merged: list[tuple[int, int]] = []
+    for lo, hi in sorted(hunk_ranges):
+        if merged and lo <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+        else:
+            merged.append((lo, hi))
+
+    chunks: list[str] = []
+    for lo, hi in merged:
+        numbered = [f"{idx + 1}: {lines[idx]}" for idx in range(lo, hi)]
+        chunks.append("\n".join(numbered))
+    return "\n...\n".join(chunks)
+
+
 def build_evidence_bundle(
     db: Session,
     *,
     incident_id: UUID,
     use_source_code: bool = False,
+    redis_client: Redis | None = None,
 ) -> EvidenceBundle:
     """Collect, redact, and budget evidence items for an incident in priority order."""
-    _ = use_source_code  # Source code excerpts arrive in Phase 8 with code_access_grants.
-
     incident = db.get(Incident, incident_id)
     if incident is None:
         return EvidenceBundle(
@@ -400,6 +464,144 @@ def build_evidence_bundle(
             f"project:{incident.project_id}:monitors",
         )
     )
+
+    # 11-13: Source code evidence (ONLY when use_source_code=True AND active grant exists)
+    if use_source_code:
+        grant_ctx = github_service.get_active_code_access_context(
+            db,
+            project_id=incident.project_id,
+            min_scope=CodeAccessScope.READ,
+        )
+        target_dep = suspected_dep
+        if target_dep is None and recent_deps:
+            target_dep = recent_deps[0]
+
+        if grant_ctx is not None and target_dep is not None and target_dep.commit_sha:
+            _grant, repo, inst = grant_ctx
+            prev_dep = db.scalar(
+                select(Deployment)
+                .where(
+                    Deployment.project_id == incident.project_id,
+                    Deployment.id != target_dep.id,
+                    Deployment.commit_sha.is_not(None),
+                    Deployment.started_at < target_dep.started_at,
+                )
+                .order_by(Deployment.started_at.desc())
+                .limit(1)
+            )
+            gh_client = GitHubClient(GithubAppKind.CODE_ACCESS)
+            changed_files: list[dict[str, Any]] = []
+            if (
+                prev_dep is not None
+                and prev_dep.commit_sha
+                and prev_dep.commit_sha != target_dep.commit_sha
+            ):
+                compare_data = gh_client.compare_commits(
+                    inst.github_installation_id,
+                    repo.full_name,
+                    prev_dep.commit_sha,
+                    target_dep.commit_sha,
+                    redis_client=redis_client,
+                )
+                raw_files = compare_data.get("files") or []
+                if isinstance(raw_files, list):
+                    changed_files = [f for f in raw_files if isinstance(f, dict)][:300]
+
+            # 11. diff_summary
+            if changed_files:
+                raw_candidates.append(
+                    (
+                        "diff_summary",
+                        "Changed files between previous and suspected deployment",
+                        {
+                            "base_sha": prev_dep.commit_sha if prev_dep else None,
+                            "head_sha": target_dep.commit_sha,
+                            "files": [
+                                {
+                                    "path": str(f.get("filename") or ""),
+                                    "status": str(f.get("status") or "modified"),
+                                    "additions": int(f.get("additions") or 0),
+                                    "deletions": int(f.get("deletions") or 0),
+                                }
+                                for f in changed_files
+                            ],
+                        },
+                        f"repo:{repo.id}:compare",
+                    )
+                )
+
+                # Rank non-forbidden files by URL/error token overlap then churn.
+                tokens = _extract_relevance_tokens(monitor, recent_checks)
+                safe_files = [
+                    f
+                    for f in changed_files
+                    if not is_forbidden_repo_path(str(f.get("filename") or ""))
+                ]
+                ranked_files = sorted(
+                    safe_files,
+                    key=lambda f: _score_changed_file(f, tokens),
+                    reverse=True,
+                )
+
+                # 12. diff_patch (up to 8 files, <= 4 KB per patch)
+                patch_items: list[dict[str, Any]] = []
+                patch_by_path: dict[str, str] = {}
+                for f in ranked_files[:_MAX_DIFF_PATCH_FILES]:
+                    fpath = str(f.get("filename") or "")
+                    raw_patch = str(f.get("patch") or "")
+                    if not raw_patch:
+                        continue
+                    safe_patch = _truncate_utf8(
+                        redact_text(raw_patch, redact_high_entropy=True),
+                        _MAX_DIFF_PATCH_BYTES,
+                    )
+                    patch_by_path[fpath] = raw_patch
+                    patch_items.append({"path": fpath, "patch": safe_patch})
+
+                if patch_items:
+                    raw_candidates.append(
+                        (
+                            "diff_patch",
+                            "Ranked deployment diff patches",
+                            {"patches": patch_items},
+                            f"repo:{repo.id}:patches",
+                        )
+                    )
+
+                # 13. source_file (up to 5 files, <= 100 KB each, <= 300 KB total)
+                total_source_bytes = 0
+                for f in ranked_files[:_MAX_SOURCE_FILES]:
+                    fpath = str(f.get("filename") or "")
+                    fetched = gh_client.get_file_content(
+                        inst.github_installation_id,
+                        repo.full_name,
+                        fpath,
+                        target_dep.commit_sha,
+                        redis_client=redis_client,
+                        max_bytes=_MAX_SOURCE_FILE_BYTES,
+                    )
+                    if fetched is None:
+                        continue
+                    text_body, blob_sha = fetched
+                    sliced = _slice_around_patch(text_body, patch_by_path.get(fpath))
+                    redacted_excerpt = redact_text(sliced, redact_high_entropy=True)
+                    excerpt_bytes = len(redacted_excerpt.encode("utf-8", errors="ignore"))
+                    if total_source_bytes + excerpt_bytes > _MAX_TOTAL_SOURCE_BYTES:
+                        break
+                    total_source_bytes += excerpt_bytes
+                    raw_candidates.append(
+                        (
+                            "source_file",
+                            f"Source excerpt: {fpath}",
+                            {
+                                "path": fpath,
+                                "ref": target_dep.commit_sha,
+                                "blob_sha": blob_sha,
+                                "excerpt": redacted_excerpt,
+                            },
+                            f"repo:{repo.id}:{fpath}",
+                        )
+                    )
 
     items: list[EvidenceItem] = []
     missing_hints: list[str] = []

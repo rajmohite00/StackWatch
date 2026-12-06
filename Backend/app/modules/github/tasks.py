@@ -61,8 +61,16 @@ def sync_installation_task(installation_id: str) -> int:
 def process_webhook_task(delivery_id: str) -> str:
     """Asynchronously dispatch a persisted GitHub webhook delivery."""
     logger.info("task.started", task_name="github.process_webhook", delivery_id=delivery_id)
-    with session_scope() as db:
-        outcome = github_service.process_webhook_delivery(db, delivery_id)
+    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    try:
+        with session_scope() as db:
+            outcome = github_service.process_webhook_delivery(
+                db,
+                delivery_id,
+                redis_client=redis_client,
+            )
+    finally:
+        redis_client.close()
     logger.info(
         "task.finished",
         task_name="github.process_webhook",
@@ -70,3 +78,18 @@ def process_webhook_task(delivery_id: str) -> str:
         outcome=outcome,
     )
     return outcome
+
+
+@celery_app.task(name="github.purge_revoked_excerpts", queue="default", soft_time_limit=120)
+def purge_revoked_excerpts_task(project_id: str) -> int:
+    """Scrub source-file excerpts from ai_analyses.evidence after code access revocation."""
+    logger.info("task.started", task_name="github.purge_revoked_excerpts", project_id=project_id)
+    with session_scope() as db:
+        count = github_service.purge_revoked_source_excerpts(db, project_id=UUID(project_id))
+    logger.info(
+        "task.finished",
+        task_name="github.purge_revoked_excerpts",
+        project_id=project_id,
+        updated=count,
+    )
+    return count

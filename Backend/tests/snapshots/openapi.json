@@ -2926,6 +2926,209 @@
         }
       }
     },
+    "/api/v1/analyses/{analysis_id}/code-suggestions": {
+      "post": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "Trigger Code Suggestion",
+        "description": "Queue AI code suggestion generation for a code-related hypothesis.",
+        "operationId": "trigger_code_suggestion_api_v1_analyses__analysis_id__code_suggestions_post",
+        "parameters": [
+          {
+            "name": "analysis_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Analysis Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeSuggestionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_CodeSuggestionRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{incident_id}/code-suggestions": {
+      "get": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "List Incident Code Suggestions",
+        "description": "List code suggestions belonging to an incident.",
+        "operationId": "list_incident_code_suggestions_api_v1_incidents__incident_id__code_suggestions_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_list_CodeSuggestionSummaryRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/code-suggestions/{suggestion_id}": {
+      "get": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "Get Code Suggestion Detail",
+        "description": "Fetch a code suggestion with structured diff hunks and metadata.",
+        "operationId": "get_code_suggestion_detail_api_v1_code_suggestions__suggestion_id__get",
+        "parameters": [
+          {
+            "name": "suggestion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Suggestion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_CodeSuggestionRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/code-suggestions/{suggestion_id}/reject": {
+      "post": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "Reject Code Suggestion",
+        "description": "Reject a generated code suggestion with an optional reason.",
+        "operationId": "reject_code_suggestion_api_v1_code_suggestions__suggestion_id__reject_post",
+        "parameters": [
+          {
+            "name": "suggestion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Suggestion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeSuggestionRejectRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_CodeSuggestionRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{org_id}/notification-channels": {
       "get": {
         "tags": [
@@ -3643,6 +3846,95 @@
         "summary": "Disconnect Project Repository",
         "description": "Disconnect repository and revert project deployment source to api_only.",
         "operationId": "disconnect_project_repository_api_v1_projects__project_id__repository_delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/code-access": {
+      "put": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Grant Project Code Access",
+        "description": "Grant explicit read or read_write code access to a project's linked repository.",
+        "operationId": "grant_project_code_access_api_v1_projects__project_id__code_access_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeAccessGrantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_CodeAccessGrantRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "github"
+        ],
+        "summary": "Revoke Project Code Access",
+        "description": "Revoke project code access, purge cached tokens, and schedule excerpt cleanup.",
+        "operationId": "revoke_project_code_access_api_v1_projects__project_id__code_access_delete",
         "parameters": [
           {
             "name": "project_id",
@@ -4881,6 +5173,337 @@
         "title": "CheckTimingsRead",
         "description": "Timing phase breakdown in milliseconds."
       },
+      "CodeAccessGrantRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "repository_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Repository Id"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CodeAccessScope"
+          },
+          "granted_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted By User Id"
+          },
+          "granted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Granted At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization_id",
+          "project_id",
+          "repository_id",
+          "scope",
+          "granted_at"
+        ],
+        "title": "CodeAccessGrantRead",
+        "description": "Active or updated project code access authorization."
+      },
+      "CodeAccessGrantRequest": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/CodeAccessScope"
+          },
+          "acknowledge": {
+            "type": "boolean",
+            "title": "Acknowledge"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "acknowledge"
+        ],
+        "title": "CodeAccessGrantRequest",
+        "description": "Payload for PUT /projects/{project_id}/code-access."
+      },
+      "CodeAccessScope": {
+        "type": "string",
+        "enum": [
+          "read",
+          "read_write"
+        ],
+        "title": "CodeAccessScope",
+        "description": "Explicit repository source-code authorization scope granted per project."
+      },
+      "CodeSuggestionCreateRequest": {
+        "properties": {
+          "hypothesis_index": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Hypothesis Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hypothesis_index"
+        ],
+        "title": "CodeSuggestionCreateRequest",
+        "description": "Request body for POST /analyses/{analysis_id}/code-suggestions."
+      },
+      "CodeSuggestionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "analysis_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Analysis Id"
+          },
+          "repository": {
+            "$ref": "#/components/schemas/SuggestionRepositoryRef"
+          },
+          "hypothesis_index": {
+            "type": "integer",
+            "title": "Hypothesis Index"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SuggestionStatus"
+          },
+          "base_sha": {
+            "type": "string",
+            "title": "Base Sha"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionFileDiff"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "unified_diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unified Diff"
+          },
+          "diff_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Sha256"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "test_suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Test Suggestions"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "incident_id",
+          "analysis_id",
+          "repository",
+          "hypothesis_index",
+          "status",
+          "base_sha",
+          "created_at"
+        ],
+        "title": "CodeSuggestionRead",
+        "description": "Full code suggestion payload with structured hunks and unified diff."
+      },
+      "CodeSuggestionRejectRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "CodeSuggestionRejectRequest",
+        "description": "Request body for POST /code-suggestions/{suggestion_id}/reject."
+      },
+      "CodeSuggestionSummaryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "analysis_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Analysis Id"
+          },
+          "hypothesis_index": {
+            "type": "integer",
+            "title": "Hypothesis Index"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SuggestionStatus"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "incident_id",
+          "analysis_id",
+          "hypothesis_index",
+          "status",
+          "created_at"
+        ],
+        "title": "CodeSuggestionSummaryRead",
+        "description": "Compact code suggestion summary listed on an incident detail view."
+      },
       "ComparisonMonitorRef": {
         "properties": {
           "id": {
@@ -5871,6 +6494,89 @@
         ],
         "title": "DeploymentStatus",
         "description": "Execution lifecycle state of a deployment."
+      },
+      "DiffHunk": {
+        "properties": {
+          "old_start": {
+            "type": "integer",
+            "title": "Old Start"
+          },
+          "old_lines": {
+            "type": "integer",
+            "title": "Old Lines"
+          },
+          "new_start": {
+            "type": "integer",
+            "title": "New Start"
+          },
+          "new_lines": {
+            "type": "integer",
+            "title": "New Lines"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DiffLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "old_start",
+          "old_lines",
+          "new_start",
+          "new_lines",
+          "lines"
+        ],
+        "title": "DiffHunk",
+        "description": "Parsed unified diff hunk with 1-based line ranges."
+      },
+      "DiffLine": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "context",
+              "add",
+              "del"
+            ],
+            "title": "Type"
+          },
+          "old_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old No"
+          },
+          "new_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New No"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "text"
+        ],
+        "title": "DiffLine",
+        "description": "Single line inside a unified diff hunk."
       },
       "EvidenceItem": {
         "properties": {
@@ -8570,6 +9276,16 @@
         "title": "ResetPasswordRequest",
         "description": "Token and new password payload for resetting password."
       },
+      "RiskLevel": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "RiskLevel",
+        "description": "Estimated change risk assigned by the suggestion model."
+      },
       "RootCauseAnalysis": {
         "properties": {
           "summary": {
@@ -8761,6 +9477,30 @@
           "data"
         ],
         "title": "SingleResponse[CheckResultRead]"
+      },
+      "SingleResponse_CodeAccessGrantRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CodeAccessGrantRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[CodeAccessGrantRead]"
+      },
+      "SingleResponse_CodeSuggestionRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CodeSuggestionRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[CodeSuggestionRead]"
       },
       "SingleResponse_ConfirmRecipientResponse_": {
         "properties": {
@@ -9053,6 +9793,22 @@
         ],
         "title": "SingleResponse[list[ChannelRead]]"
       },
+      "SingleResponse_list_CodeSuggestionSummaryRead__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CodeSuggestionSummaryRead"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[list[CodeSuggestionSummaryRead]]"
+      },
       "SingleResponse_list_DeployTokenRead__": {
         "properties": {
           "data": {
@@ -9342,6 +10098,86 @@
         ],
         "title": "SslCheckRead",
         "description": "Latest TLS certificate inspection result for an HTTPS monitor."
+      },
+      "SuggestionFileDiff": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "original_content_sha": {
+            "type": "string",
+            "title": "Original Content Sha"
+          },
+          "additions": {
+            "type": "integer",
+            "title": "Additions"
+          },
+          "deletions": {
+            "type": "integer",
+            "title": "Deletions"
+          },
+          "hunks": {
+            "items": {
+              "$ref": "#/components/schemas/DiffHunk"
+            },
+            "type": "array",
+            "title": "Hunks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "original_content_sha",
+          "additions",
+          "deletions",
+          "hunks"
+        ],
+        "title": "SuggestionFileDiff",
+        "description": "Per-file diff metadata, blob SHA, line counts, and parsed hunks."
+      },
+      "SuggestionRepositoryRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "default_branch": {
+            "type": "string",
+            "title": "Default Branch"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "default_branch",
+          "html_url"
+        ],
+        "title": "SuggestionRepositoryRef",
+        "description": "Summary of the repository targeted by a code suggestion."
+      },
+      "SuggestionStatus": {
+        "type": "string",
+        "enum": [
+          "generating",
+          "ready",
+          "rejected",
+          "pr_created",
+          "failed",
+          "stale"
+        ],
+        "title": "SuggestionStatus",
+        "description": "Lifecycle states for a generated code suggestion."
       },
       "TestNotificationResponse": {
         "properties": {

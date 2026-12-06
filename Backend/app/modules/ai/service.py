@@ -7,6 +7,7 @@ from typing import Literal
 from uuid import UUID
 
 import structlog
+from redis import Redis
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -41,6 +42,8 @@ from app.modules.audit import service as audit_service
 from app.modules.audit.enums import ActorType
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.comparisons import service as comparisons_service
+from app.modules.github import service as github_service
+from app.modules.github.enums import CodeAccessScope
 from app.modules.incidents import queries as incident_queries
 from app.modules.incidents import service as incidents_service
 from app.modules.incidents.models import Incident, IncidentEvent
@@ -157,11 +160,19 @@ def request_analysis(
         return None
 
     if use_source_code:
-        # Code Access grants are introduced in Phase 8.
-        raise ForbiddenError(
-            code="code_access_required",
-            message="An active source code access grant is required to include repository files.",
+        grant_ctx = github_service.get_active_code_access_context(
+            db,
+            project_id=incident.project_id,
+            min_scope=CodeAccessScope.READ,
         )
+        if grant_ctx is None:
+            raise ForbiddenError(
+                code="code_access_required",
+                message=(
+                    "An active source code access grant on a Code Access App repository "
+                    "is required to include source files."
+                ),
+            )
 
     now = utcnow()
     day_start, retry_after = _utc_day_bounds(now)
@@ -248,6 +259,7 @@ def run_analysis(
     *,
     analysis_id: UUID,
     provider_override: LLMProvider | None = None,
+    redis_client: Redis | None = None,
 ) -> AiAnalysis:
     """Execute evidence collection, LLM structured generation (+1 repair), and validation."""
     analysis = db.get(AiAnalysis, analysis_id)
@@ -278,6 +290,7 @@ def run_analysis(
         db,
         incident_id=incident.id,
         use_source_code=analysis.used_source_code,
+        redis_client=redis_client,
     )
     analysis.evidence = [item.model_dump(mode="json") for item in bundle.items]
     db.flush()

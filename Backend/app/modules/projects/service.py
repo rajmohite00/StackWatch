@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.core.errors import ConflictError, ForbiddenError, LimitReachedError, NotFoundError
 from app.core.netguard import validate_url
 from app.core.security import generate_token, hash_token
-from app.core.time import utcnow
+from app.core.time import format_iso_utc, utcnow
 from app.modules.audit import service as audit_service
 from app.modules.audit.enums import ActorType
 from app.modules.audit.schemas import AuditRequestContext
@@ -36,6 +36,39 @@ from app.modules.projects.schemas import (
 from app.modules.users.models import User
 
 _DEPLOY_TOKEN_PREFIX_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789"  # noqa: S105
+
+
+def _load_active_code_access(db: Session | None, project_id: UUID) -> dict[str, Any] | None:
+    if db is None:
+        return None
+    grants_tbl = table(
+        "code_access_grants",
+        column("id"),
+        column("project_id"),
+        column("repository_id"),
+        column("scope"),
+        column("granted_at"),
+        column("revoked_at"),
+    )
+    row = db.execute(
+        select(
+            grants_tbl.c.id,
+            grants_tbl.c.repository_id,
+            grants_tbl.c.scope,
+            grants_tbl.c.granted_at,
+        ).where(
+            grants_tbl.c.project_id == project_id,
+            grants_tbl.c.revoked_at.is_(None),
+        )
+    ).first()
+    if row is None:
+        return None
+    return {
+        "id": str(row.id),
+        "repository_id": str(row.repository_id),
+        "scope": str(row.scope),
+        "granted_at": format_iso_utc(row.granted_at),
+    }
 
 
 def _build_unique_project_slug(db: Session, org_id: UUID, name: str) -> str:
@@ -118,6 +151,7 @@ def to_project_read(project: Project, *, db: Session | None = None) -> ProjectRe
         deployment_branch=project.deployment_branch,
         deployment_workflow_name=project.deployment_workflow_name,
         ai_enabled=project.ai_enabled,
+        code_access=_load_active_code_access(db, project.id),
         created_at=project.created_at,
     )
 

@@ -102,6 +102,35 @@ def run_retention_cleanup(db: Session) -> None:
         text("DELETE FROM github_webhook_deliveries WHERE received_at < :cutoff"),
         {"cutoff": now - timedelta(days=SOFT_DELETE_RETENTION_DAYS)},
     )
+    # Purge source_file excerpts inside ai_analyses.evidence older than 90 days.
+    expired_cutoff = now - timedelta(days=SSL_AND_DELIVERY_RETENTION_DAYS)
+    expired_rows = db.execute(
+        text(
+            "SELECT id, evidence FROM ai_analyses "
+            "WHERE used_source_code = true AND created_at < :cutoff"
+        ),
+        {"cutoff": expired_cutoff},
+    ).all()
+    for row_id, raw_ev in expired_rows:
+        if not isinstance(raw_ev, list):
+            continue
+        changed = False
+        cleaned = []
+        for item in raw_ev:
+            if isinstance(item, dict) and item.get("kind") == "source_file":
+                data_obj = item.get("data")
+                if not (isinstance(data_obj, dict) and data_obj.get("expired") is True):
+                    cleaned.append({**item, "data": {"expired": True, "reason": "[expired]"}})
+                    changed = True
+                    continue
+            cleaned.append(item)
+        if changed:
+            import json
+
+            db.execute(
+                text("UPDATE ai_analyses SET evidence = CAST(:ev AS jsonb) WHERE id = :id"),
+                {"id": row_id, "ev": json.dumps(cleaned)},
+            )
 
 
 @celery_app.task(name="maintenance.manage_partitions", queue="default", soft_time_limit=300)

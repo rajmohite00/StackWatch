@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import math
 import re
 from collections import Counter
@@ -46,6 +47,59 @@ _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _URL_CREDENTIALS_RE = re.compile(r"(https?://)([^/@\s]+)@", re.IGNORECASE)
 
 _HIGH_ENTROPY_TOKEN_RE = re.compile(r"\b[A-Za-z0-9+/=_-]{32,}\b")
+
+_LOCKFILE_BASENAMES = frozenset(
+    {
+        "package-lock.json",
+        "pnpm-lock.yaml",
+        "yarn.lock",
+        "poetry.lock",
+        "uv.lock",
+        "pipfile.lock",
+        "gemfile.lock",
+        "go.sum",
+        "cargo.lock",
+    }
+)
+
+
+def normalize_repo_path(path: str) -> str | None:
+    """Normalize a repository-relative POSIX path or return None if unsafe."""
+    if not path or "\x00" in path:
+        return None
+    cleaned = path.strip().replace("\\", "/")
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if not cleaned or cleaned.startswith("/"):
+        return None
+    parts = [p for p in cleaned.split("/") if p]
+    if not parts or any(p in (".", "..") for p in parts):
+        return None
+    return "/".join(parts)
+
+
+def is_forbidden_repo_path(path: str) -> bool:
+    """Return True if path matches workflows, lockfiles, or sensitive secret patterns."""
+    normalized = normalize_repo_path(path)
+    if normalized is None:
+        return True
+    lowered = normalized.lower()
+    parts = lowered.split("/")
+    basename = parts[-1]
+
+    if lowered.startswith(".github/workflows/") or lowered.startswith(".github/actions/"):
+        return True
+    if basename in _LOCKFILE_BASENAMES:
+        return True
+    if basename == ".env" or basename.startswith(".env."):
+        return True
+    if fnmatch.fnmatch(basename, "*.pem") or fnmatch.fnmatch(basename, "*.key"):
+        return True
+    if fnmatch.fnmatch(basename, "*.p12") or basename.startswith("id_rsa"):
+        return True
+    if parts[0] == "secrets" or "secrets" in parts[:-1]:
+        return True
+    return "credentials" in basename or "credentials" in parts
 
 
 def _shannon_entropy(value: str) -> float:
