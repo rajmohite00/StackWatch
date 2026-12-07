@@ -167,7 +167,9 @@ def get_90d_uptime_days(
             prev_total, prev_ok = buckets.get(day_key, (0, 0))
             buckets[day_key] = (prev_total + row.total_count, prev_ok + row.success_count)
 
-        raw_since = latest_rollup + timedelta(hours=1) if latest_rollup else utcnow() - timedelta(days=30)
+        raw_since = (
+            latest_rollup + timedelta(hours=1) if latest_rollup else utcnow() - timedelta(days=30)
+        )
         raw_checks = db.execute(
             select(CheckResult.checked_at, CheckResult.success).where(
                 CheckResult.monitor_id.in_(monitor_ids),

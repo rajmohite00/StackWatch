@@ -8,8 +8,10 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.core.time import utcnow
+from app.modules.checks import queries as check_queries
 from app.modules.checks import service as checks_service
 from app.modules.checks.enums import CheckErrorKind
+from app.modules.checks.models import CheckResult
 from app.modules.checks.service import ExecutedCheck
 from app.modules.comparisons.enums import ComparisonPhase, ComparisonVerdict
 from app.modules.comparisons.models import DeploymentComparison
@@ -137,3 +139,36 @@ def test_resolve_deployment_verdicts_handles_postgres_enum(db_session: Session) 
 
     verdicts = resolve_deployment_verdicts(db_session, [dep])
     assert verdicts[dep.id] == "regressed"
+
+
+@pytest.mark.db
+def test_uptime_windows_and_90d_include_unrolled_checks(db_session: Session) -> None:
+    owner = make_user(db_session, email="uptime@example.com")
+    org = make_org(db_session, owner=owner)
+    proj = make_project(db_session, org=org)
+    mon = make_monitor(db_session, project=proj, name="Live Uptime")
+    now = utcnow()
+
+    db_session.add(
+        CheckResult(
+            checked_at=now,
+            monitor_id=mon.id,
+            organization_id=org.id,
+            scheduled_at=now,
+            region="us-east",
+            attempt=1,
+            in_maintenance=False,
+            success=True,
+            status_code=200,
+            response_time_ms=80,
+        )
+    )
+    db_session.flush()
+
+    h24, d7, d30 = check_queries.compute_project_uptime_windows(db_session, monitor_ids=[mon.id])
+    assert h24 == 100.0
+    assert d7 == 100.0
+    assert d30 == 100.0
+
+    days = check_queries.get_90d_uptime_days(db_session, monitor_ids=[mon.id], tz_name="UTC")
+    assert days[-1]["uptime_pct"] == 100.0

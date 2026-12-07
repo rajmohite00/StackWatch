@@ -59,3 +59,10 @@ def test_render_pdf_bytes_single_and_multipage_valid_pdf14() -> None:
     assert b"/Count 1 >>" not in multi_pdf
     assert b"Page 1 of " in multi_pdf
     assert b"Payments \\(Prod\\)" in multi_pdf
+
+
+def test_reports_generate_task_is_registered_in_celery_app() -> None:
+    import app.workers.tasks  # noqa: F401
+    from app.workers.celery_app import celery_app
+
+    assert "reports.generate" in celery_app.tasks
