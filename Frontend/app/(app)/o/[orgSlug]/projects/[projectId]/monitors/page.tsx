@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Pause, Play, Plus } from "lucide-react";
+import { Activity, Globe, Pause, Play, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/feedback/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { RelativeTime } from "@/components/feedback/relative-time";
+import { BulkMonitorDialog } from "@/components/forms/bulk-monitor-dialog";
 import { StatusBadge } from "@/components/status/status-badge";
 import type { MonitorStatusValue } from "@/components/status/status-dot";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +24,7 @@ import {
   resumeMonitor,
   type MonitorRead,
 } from "@/lib/api/queries/monitors";
+import { projectDetailQueryOptions } from "@/lib/api/queries/projects";
 import { formatDurationSeconds } from "@/lib/format/duration";
 import { can } from "@/lib/permissions";
 
@@ -29,7 +32,9 @@ export default function MonitorsListPage() {
   const params = useParams<{ orgSlug: string; projectId: string }>();
   const queryClient = useQueryClient();
   const { org } = useActiveOrg();
+  const [bulkOpen, setBulkOpen] = useState(false);
   const monitorsQuery = useQuery(monitorsListQueryOptions(params.projectId));
+  const projectQuery = useQuery(projectDetailQueryOptions(params.projectId));
 
   const canManage = can(org?.role, "manage_monitors");
 
@@ -54,15 +59,21 @@ export default function MonitorsListPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted">Scheduled HTTP and API checks for this project.</p>
         {canManage && (
-          <Button asChild size="sm">
-            <Link href={`/o/${params.orgSlug}/projects/${params.projectId}/monitors/new`}>
-              <Plus className="h-4 w-4" />
-              <span>Add monitor</span>
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+              <Globe className="h-4 w-4" />
+              <span>Scan &amp; add multiple</span>
+            </Button>
+            <Button asChild size="sm">
+              <Link href={`/o/${params.orgSlug}/projects/${params.projectId}/monitors/new`}>
+                <Plus className="h-4 w-4" />
+                <span>Add monitor</span>
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
 
@@ -158,15 +169,27 @@ export default function MonitorsListPage() {
             description="Create an HTTP or API monitor to start checking this project automatically."
             action={
               canManage ? (
-                <Button asChild size="sm">
-                  <Link href={`/o/${params.orgSlug}/projects/${params.projectId}/monitors/new`}>
-                    Add monitor
-                  </Link>
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+                    Scan &amp; add multiple
+                  </Button>
+                  <Button asChild size="sm">
+                    <Link href={`/o/${params.orgSlug}/projects/${params.projectId}/monitors/new`}>
+                      Add monitor
+                    </Link>
+                  </Button>
+                </div>
               ) : undefined
             }
           />
         }
+      />
+
+      <BulkMonitorDialog
+        projectId={params.projectId}
+        defaultUrl={projectQuery.data?.production_url}
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
       />
     </div>
   );

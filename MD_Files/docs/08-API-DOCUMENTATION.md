@@ -177,6 +177,8 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 |---|---|---|---|
 | `GET /projects/{project_id}/monitors` | viewer | — | `200 {data: [Monitor]}` |
 | `POST /projects/{project_id}/monitors` | member (verified email) | `MonitorCreate` | `201 {data: Monitor}` · `422 blocked_target` · `409 limit_reached` |
+| `POST /projects/{project_id}/monitors/discover` | member (verified email) | `{url, max_pages?}` | `200 {data: {base_url, source_summary, candidates}}` · `422 blocked_target` |
+| `POST /projects/{project_id}/monitors/bulk` | member (verified email) | `{items: [{name, url}], interval_seconds?, expected_status_codes?, ...}` | `201 {data: {created: [Monitor], skipped_urls}}` · `422 blocked_target` · `409 limit_reached` |
 | `POST /projects/{project_id}/monitors/test` | member | `MonitorCreate` | `200 {data: CheckResult}` (not stored) · `429` |
 | `GET /monitors/{monitor_id}` | viewer | — | `200 {data: Monitor}` |
 | `PATCH /monitors/{monitor_id}` | member | partial `MonitorCreate` | `200` |

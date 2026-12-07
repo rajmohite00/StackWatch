@@ -17,7 +17,15 @@ from app.core.deps import (
 from app.core.pagination import SingleResponse
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.monitors import service as monitors_service
-from app.modules.monitors.schemas import MonitorCreate, MonitorRead, MonitorUpdate
+from app.modules.monitors.schemas import (
+    MonitorBulkCreateRead,
+    MonitorBulkCreateRequest,
+    MonitorCreate,
+    MonitorDiscoverRead,
+    MonitorDiscoverRequest,
+    MonitorRead,
+    MonitorUpdate,
+)
 from app.modules.organizations.enums import MembershipRole
 from app.modules.users.models import User
 
@@ -51,6 +59,45 @@ def create_monitor(
         db, ctx.project, verified_user, payload, request_ctx=request_ctx
     )
     return SingleResponse(data=monitors_service.to_monitor_read(monitor))
+
+
+@router.post(
+    "/projects/{project_id}/monitors/discover",
+    response_model=SingleResponse[MonitorDiscoverRead],
+)
+def discover_monitors(
+    payload: MonitorDiscoverRequest,
+    ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.MEMBER)),
+    _verified_user: User = Depends(get_current_verified_user),
+    db: Session = Depends(get_db),
+) -> SingleResponse[MonitorDiscoverRead]:
+    """Scan a target website URL for subpages to suggest as monitors."""
+    discovered = monitors_service.discover_monitors_for_project(db, ctx.project, payload)
+    return SingleResponse(data=discovered)
+
+
+@router.post(
+    "/projects/{project_id}/monitors/bulk",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SingleResponse[MonitorBulkCreateRead],
+)
+def bulk_create_monitors(
+    payload: MonitorBulkCreateRequest,
+    ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.MEMBER)),
+    verified_user: User = Depends(get_current_verified_user),
+    db: Session = Depends(get_db),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> SingleResponse[MonitorBulkCreateRead]:
+    """Create multiple monitors in a single batch (requires verified email)."""
+    created, skipped_urls = monitors_service.bulk_create_monitors(
+        db, ctx.project, verified_user, payload, request_ctx=request_ctx
+    )
+    return SingleResponse(
+        data=MonitorBulkCreateRead(
+            created=[monitors_service.to_monitor_read(m) for m in created],
+            skipped_urls=skipped_urls,
+        )
+    )
 
 
 @router.get("/monitors/{monitor_id}", response_model=SingleResponse[MonitorRead])

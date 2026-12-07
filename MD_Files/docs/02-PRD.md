@@ -43,6 +43,7 @@ Every feature has an ID (`F-xx`). Requirements use the IDs `FR-xx.y` (functional
 | F-30 | Server-side PDF reports | 11 | Post-v1.0 |
 | F-31 | Dark theme | 11 | Post-v1.0 |
 | F-32 | Billing and plans | 11 | Post-v1.0 |
+| F-33 | Website route discovery & bulk monitor creation | 11 | Post-v1.0 |
 
 ## 2. Roles and permissions
 
@@ -311,6 +312,11 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-32.1 Every organization belongs to a plan tier (`free`, `pro`, or `team`) with defined monthly pricing and resource quotas (`members_per_organization`, `projects_per_organization`, `monitors_per_organization`, `min_check_interval_seconds`, `notification_channels_per_organization`, `ai_analyses_per_day`, `code_suggestions_per_day`, `reports_per_day`), enforced uniformly across service quota checks.
 - FR-32.2 Organization members can inspect current plan, billing status, live quota usage, and plan catalog via `GET /organizations/{org_id}/billing`, and organization owners can switch tiers and set billing email via `PUT /organizations/{org_id}/billing/plan` (audited as `organization.plan_updated`), with signed Stripe webhook lifecycle handling (`POST /billing/stripe/webhook`).
 - AC-32.1 Given an organization on the `free` plan (or constrained `org.limits`), `GET /organizations/{org_id}/billing` returns current usage/limits and plan catalog, non-owners receive `403 forbidden` on `PUT /organizations/{org_id}/billing/plan`, owners can upgrade to `pro` updating `plan_tier` and `limits` (lifting quota limits cleanly), and invalid Stripe webhook signatures return `401 invalid_signature`.
+
+### F-33 Website route discovery and bulk monitor setup (Phase 11.12)
+- FR-33.1 Project members with verified emails can scan a public root website URL (`POST /projects/{project_id}/monitors/discover`) using SSRF-guarded outbound fetches (`resolve_and_check` + pinned-IP transport with redirect revalidation and capped response size) to extract same-origin HTML anchor links and `/sitemap.xml` routes, flagging URLs already monitored in the project.
+- FR-33.2 Project members with verified emails can create multiple monitors in one request (`POST /projects/{project_id}/monitors/bulk`) sharing interval, expected status, threshold, and region defaults, validating every target URL against SSRF rules (`422 blocked_target`), skipping duplicate project URLs when `skip_duplicates=true`, and enforcing organization `monitors_per_organization` limits (`409 limit_reached`).
+- AC-33.1 Given a website scan request (`POST /projects/{project_id}/monitors/discover`) and bulk creation batch (`POST /projects/{project_id}/monitors/bulk`), private/loopback URLs return `422 blocked_target`, valid same-origin pages from HTML/sitemap are discovered with `already_monitored` markers, and `POST /projects/{project_id}/monitors/bulk` creates new monitors while skipping duplicates and rejecting batches exceeding `monitors_per_organization` with `409 limit_reached`.
 
 ## 5. Non-functional requirements
 

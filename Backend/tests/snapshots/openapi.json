@@ -2102,6 +2102,114 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/monitors/discover": {
+      "post": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Discover Monitors",
+        "description": "Scan a target website URL for subpages to suggest as monitors.",
+        "operationId": "discover_monitors_api_v1_projects__project_id__monitors_discover_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorDiscoverRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorDiscoverRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/monitors/bulk": {
+      "post": {
+        "tags": [
+          "monitors"
+        ],
+        "summary": "Bulk Create Monitors",
+        "description": "Create multiple monitors in a single batch (requires verified email).",
+        "operationId": "bulk_create_monitors_api_v1_projects__project_id__monitors_bulk_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorBulkCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MonitorBulkCreateRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/monitors/{monitor_id}": {
       "get": {
         "tags": [
@@ -8067,6 +8175,40 @@
         "title": "DiffLine",
         "description": "Single line inside a unified diff hunk."
       },
+      "DiscoveredMonitorCandidate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "already_monitored": {
+            "type": "boolean",
+            "title": "Already Monitored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "path",
+          "source",
+          "already_monitored"
+        ],
+        "title": "DiscoveredMonitorCandidate",
+        "description": "Single candidate page returned by website route discovery."
+      },
       "ErrorEventIngestRequest": {
         "properties": {
           "exception_type": {
@@ -9717,6 +9859,156 @@
         "title": "MonitorBaselineRead",
         "description": "7-day rolling baseline metrics for a monitor."
       },
+      "MonitorBulkCreateItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 8,
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "MonitorBulkCreateItem",
+        "description": "Name and URL for one monitor in a bulk creation batch."
+      },
+      "MonitorBulkCreateRead": {
+        "properties": {
+          "created": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorRead"
+            },
+            "type": "array",
+            "title": "Created"
+          },
+          "skipped_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped Urls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created",
+          "skipped_urls"
+        ],
+        "title": "MonitorBulkCreateRead",
+        "description": "Result summary after bulk monitor creation."
+      },
+      "MonitorBulkCreateRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorBulkCreateItem"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "type": {
+            "$ref": "#/components/schemas/MonitorType",
+            "default": "http"
+          },
+          "method": {
+            "$ref": "#/components/schemas/HttpMethod",
+            "default": "GET"
+          },
+          "expected_status_codes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Status Codes"
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "title": "Interval Seconds",
+            "default": 60
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "maximum": 30000.0,
+            "minimum": 1000.0,
+            "title": "Timeout Ms",
+            "default": 10000
+          },
+          "failure_threshold": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Failure Threshold",
+            "default": 2
+          },
+          "recovery_threshold": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Recovery Threshold",
+            "default": 2
+          },
+          "latency_threshold_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Threshold Ms"
+          },
+          "follow_redirects": {
+            "type": "boolean",
+            "title": "Follow Redirects",
+            "default": true
+          },
+          "ssl_check_enabled": {
+            "type": "boolean",
+            "title": "Ssl Check Enabled",
+            "default": true
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Regions"
+          },
+          "skip_duplicates": {
+            "type": "boolean",
+            "title": "Skip Duplicates",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "MonitorBulkCreateRequest",
+        "description": "Batch request to create multiple monitors sharing check defaults."
+      },
       "MonitorCreate": {
         "properties": {
           "name": {
@@ -9845,6 +10137,56 @@
         ],
         "title": "MonitorCreate",
         "description": "Payload to create or test a synthetic monitor."
+      },
+      "MonitorDiscoverRead": {
+        "properties": {
+          "base_url": {
+            "type": "string",
+            "title": "Base Url"
+          },
+          "source_summary": {
+            "type": "string",
+            "title": "Source Summary"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredMonitorCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_url",
+          "source_summary",
+          "candidates"
+        ],
+        "title": "MonitorDiscoverRead",
+        "description": "Response from scanning a website for monitorable pages."
+      },
+      "MonitorDiscoverRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 8,
+            "title": "Url"
+          },
+          "max_pages": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Pages",
+            "default": 25
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "MonitorDiscoverRequest",
+        "description": "Payload to scan a website URL for discoverable subpages."
       },
       "MonitorHeaderInput": {
         "properties": {
@@ -12873,6 +13215,30 @@
           "data"
         ],
         "title": "SingleResponse[MonitorBaselineRead]"
+      },
+      "SingleResponse_MonitorBulkCreateRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MonitorBulkCreateRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[MonitorBulkCreateRead]"
+      },
+      "SingleResponse_MonitorDiscoverRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MonitorDiscoverRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[MonitorDiscoverRead]"
       },
       "SingleResponse_MonitorMetricsRead_": {
         "properties": {

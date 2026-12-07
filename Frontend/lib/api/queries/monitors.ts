@@ -7,6 +7,10 @@ export type MonitorCreateInput = components["schemas"]["MonitorCreate"];
 export type MonitorUpdateInput = components["schemas"]["MonitorUpdate"];
 export type MonitorAssertion = components["schemas"]["MonitorAssertion"];
 export type MonitorHeaderInput = components["schemas"]["MonitorHeaderInput"];
+export type MonitorDiscoverRead = components["schemas"]["MonitorDiscoverRead"];
+export type DiscoveredMonitorCandidate = components["schemas"]["DiscoveredMonitorCandidate"];
+export type MonitorBulkCreateInput = components["schemas"]["MonitorBulkCreateRequest"];
+export type MonitorBulkCreateRead = components["schemas"]["MonitorBulkCreateRead"];
 export type CheckResultRead = components["schemas"]["CheckResultRead"];
 export type MonitorMetricsRead = components["schemas"]["MonitorMetricsRead"];
 export type MonitorRegionSummaryRead = components["schemas"]["MonitorRegionSummaryRead"];
@@ -148,5 +152,33 @@ export async function testMonitorConfig(
     method: "POST",
     body: input,
   });
+  return res.data;
+}
+
+export async function discoverMonitorPages(
+  projectId: string,
+  input: { url: string; max_pages?: number }
+): Promise<MonitorDiscoverRead> {
+  const res = await apiFetch<{ data: MonitorDiscoverRead }>(
+    `/projects/${projectId}/monitors/discover`,
+    {
+      method: "POST",
+      body: input,
+    }
+  );
+  return res.data;
+}
+
+export async function bulkCreateMonitors(
+  projectId: string,
+  input: MonitorBulkCreateInput
+): Promise<MonitorBulkCreateRead> {
+  const res = await apiFetch<{ data: MonitorBulkCreateRead }>(
+    `/projects/${projectId}/monitors/bulk`,
+    {
+      method: "POST",
+      body: input,
+    }
+  );
   return res.data;
 }

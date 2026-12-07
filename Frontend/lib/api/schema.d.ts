@@ -836,6 +836,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/monitors/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discover Monitors
+         * @description Scan a target website URL for subpages to suggest as monitors.
+         */
+        post: operations["discover_monitors_api_v1_projects__project_id__monitors_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/monitors/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Create Monitors
+         * @description Create multiple monitors in a single batch (requires verified email).
+         */
+        post: operations["bulk_create_monitors_api_v1_projects__project_id__monitors_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/monitors/{monitor_id}": {
         parameters: {
             query?: never;
@@ -2841,6 +2881,22 @@ export interface components {
             text: string;
         };
         /**
+         * DiscoveredMonitorCandidate
+         * @description Single candidate page returned by website route discovery.
+         */
+        DiscoveredMonitorCandidate: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** Path */
+            path: string;
+            /** Source */
+            source: string;
+            /** Already Monitored */
+            already_monitored: boolean;
+        };
+        /**
          * ErrorEventIngestRequest
          * @description Deploy-token authenticated error-event payload ingested from customer apps.
          */
@@ -3528,6 +3584,79 @@ export interface components {
             computed_at: string;
         };
         /**
+         * MonitorBulkCreateItem
+         * @description Name and URL for one monitor in a bulk creation batch.
+         */
+        MonitorBulkCreateItem: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * MonitorBulkCreateRead
+         * @description Result summary after bulk monitor creation.
+         */
+        MonitorBulkCreateRead: {
+            /** Created */
+            created: components["schemas"]["MonitorRead"][];
+            /** Skipped Urls */
+            skipped_urls: string[];
+        };
+        /**
+         * MonitorBulkCreateRequest
+         * @description Batch request to create multiple monitors sharing check defaults.
+         */
+        MonitorBulkCreateRequest: {
+            /** Items */
+            items: components["schemas"]["MonitorBulkCreateItem"][];
+            /** @default http */
+            type: components["schemas"]["MonitorType"];
+            /** @default GET */
+            method: components["schemas"]["HttpMethod"];
+            /** Expected Status Codes */
+            expected_status_codes?: string | null;
+            /**
+             * Interval Seconds
+             * @default 60
+             */
+            interval_seconds: number;
+            /**
+             * Timeout Ms
+             * @default 10000
+             */
+            timeout_ms: number;
+            /**
+             * Failure Threshold
+             * @default 2
+             */
+            failure_threshold: number;
+            /**
+             * Recovery Threshold
+             * @default 2
+             */
+            recovery_threshold: number;
+            /** Latency Threshold Ms */
+            latency_threshold_ms?: number | null;
+            /**
+             * Follow Redirects
+             * @default true
+             */
+            follow_redirects: boolean;
+            /**
+             * Ssl Check Enabled
+             * @default true
+             */
+            ssl_check_enabled: boolean;
+            /** Regions */
+            regions?: string[];
+            /**
+             * Skip Duplicates
+             * @default true
+             */
+            skip_duplicates: boolean;
+        };
+        /**
          * MonitorCreate
          * @description Payload to create or test a synthetic monitor.
          */
@@ -3582,6 +3711,31 @@ export interface components {
             ssl_check_enabled: boolean;
             /** Regions */
             regions?: string[];
+        };
+        /**
+         * MonitorDiscoverRead
+         * @description Response from scanning a website for monitorable pages.
+         */
+        MonitorDiscoverRead: {
+            /** Base Url */
+            base_url: string;
+            /** Source Summary */
+            source_summary: string;
+            /** Candidates */
+            candidates: components["schemas"]["DiscoveredMonitorCandidate"][];
+        };
+        /**
+         * MonitorDiscoverRequest
+         * @description Payload to scan a website URL for discoverable subpages.
+         */
+        MonitorDiscoverRequest: {
+            /** Url */
+            url: string;
+            /**
+             * Max Pages
+             * @default 25
+             */
+            max_pages: number;
         };
         /**
          * MonitorHeaderInput
@@ -4738,6 +4892,14 @@ export interface components {
         /** SingleResponse[MonitorBaselineRead] */
         SingleResponse_MonitorBaselineRead_: {
             data: components["schemas"]["MonitorBaselineRead"];
+        };
+        /** SingleResponse[MonitorBulkCreateRead] */
+        SingleResponse_MonitorBulkCreateRead_: {
+            data: components["schemas"]["MonitorBulkCreateRead"];
+        };
+        /** SingleResponse[MonitorDiscoverRead] */
+        SingleResponse_MonitorDiscoverRead_: {
+            data: components["schemas"]["MonitorDiscoverRead"];
         };
         /** SingleResponse[MonitorMetricsRead] */
         SingleResponse_MonitorMetricsRead_: {
@@ -6743,6 +6905,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_MonitorRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_monitors_api_v1_projects__project_id__monitors_discover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorDiscoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorDiscoverRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_create_monitors_api_v1_projects__project_id__monitors_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorBulkCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MonitorBulkCreateRead_"];
                 };
             };
             /** @description Validation Error */

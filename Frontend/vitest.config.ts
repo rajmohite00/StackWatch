@@ -19,6 +19,7 @@ export default defineConfig({
       "tests/components/two-factor-card.test.tsx",
       "tests/components/theme-toggle.test.tsx",
       "tests/components/overview-empty-state.test.tsx",
+      "tests/components/bulk-monitor-dialog.test.tsx",
     ],
   },
   resolve: {

@@ -17,11 +17,16 @@ from app.core.time import utcnow
 from app.modules.audit import service as audit_service
 from app.modules.audit.enums import ActorType
 from app.modules.audit.schemas import AuditRequestContext
+from app.modules.monitors import discovery as monitor_discovery
 from app.modules.monitors.enums import HttpMethod, MonitorStatus, MonitorType
 from app.modules.monitors.models import Monitor
 from app.modules.monitors.schemas import (
+    DiscoveredMonitorCandidate,
     MonitorAssertion,
+    MonitorBulkCreateRequest,
     MonitorCreate,
+    MonitorDiscoverRead,
+    MonitorDiscoverRequest,
     MonitorHeaderInput,
     MonitorHeaderMasked,
     MonitorRead,
@@ -114,6 +119,85 @@ def _encrypt_headers(
     return encrypt_json(normalized)
 
 
+def _resolve_org_monitor_limit(db: Session, organization_id: UUID) -> int:
+    settings = get_settings()
+    org = db.scalar(select(Organization).where(Organization.id == organization_id))
+    return (
+        int(org.limits.get("monitors_per_organization", settings.limit_monitors_per_org))
+        if org
+        else settings.limit_monitors_per_org
+    )
+
+
+def _persist_monitor_row(
+    db: Session,
+    *,
+    project: Project,
+    user: User,
+    name: str,
+    url: str,
+    monitor_type: MonitorType,
+    method: HttpMethod,
+    headers: list[MonitorHeaderInput],
+    body: str | None,
+    expected_status_codes: str,
+    assertions: list[MonitorAssertion],
+    interval_seconds: int,
+    timeout_ms: int,
+    failure_threshold: int,
+    recovery_threshold: int,
+    latency_threshold_ms: int | None,
+    follow_redirects: bool,
+    ssl_check_enabled: bool,
+    regions: list[str],
+    bulk: bool = False,
+    request_ctx: AuditRequestContext | None = None,
+) -> Monitor:
+    now = utcnow()
+    jitter_s = secrets.randbelow(min(interval_seconds, 60) + 1)
+
+    monitor = Monitor(
+        organization_id=project.organization_id,
+        project_id=project.id,
+        name=name.strip(),
+        type=monitor_type,
+        url=url.strip(),
+        method=method,
+        request_headers_encrypted=_encrypt_headers(headers),
+        request_body_encrypted=encrypt_str(body) if body is not None else None,
+        expected_status_codes=expected_status_codes,
+        assertions=[a.model_dump(exclude_none=True) for a in assertions],
+        interval_seconds=interval_seconds,
+        timeout_ms=timeout_ms,
+        failure_threshold=failure_threshold,
+        recovery_threshold=recovery_threshold,
+        latency_threshold_ms=latency_threshold_ms,
+        follow_redirects=follow_redirects,
+        ssl_check_enabled=ssl_check_enabled,
+        regions=list(regions),
+        next_check_at=now + timedelta(seconds=jitter_s),
+        next_ssl_check_at=now if url.strip().lower().startswith("https://") else None,
+    )
+    db.add(monitor)
+    db.flush()
+
+    metadata: dict[str, str | bool] = {"project_id": str(project.id), "type": monitor.type.value}
+    if bulk:
+        metadata["bulk"] = True
+    audit_service.record(
+        db,
+        organization_id=project.organization_id,
+        actor_type=ActorType.USER,
+        actor_user_id=user.id,
+        action="monitor.created",
+        target_type="monitor",
+        target_id=str(monitor.id),
+        metadata=metadata,
+        request_ctx=request_ctx,
+    )
+    return monitor
+
+
 def create_monitor(
     db: Session,
     project: Project,
@@ -124,31 +208,24 @@ def create_monitor(
 ) -> Monitor:
     """Create a monitor after limit and SSRF URL checks. Caller verified role >= member."""
     settings = get_settings()
-    org = db.scalar(select(Organization).where(Organization.id == project.organization_id))
-    max_monitors = (
-        int(org.limits.get("monitors_per_organization", settings.limit_monitors_per_org))
-        if org
-        else settings.limit_monitors_per_org
-    )
+    max_monitors = _resolve_org_monitor_limit(db, project.organization_id)
     if count_org_monitors(db, project.organization_id) >= max_monitors:
         raise LimitReachedError("Organization monitor limit reached.")
 
-    validate_url(data.url.strip(), allow_private=settings.check_allow_private_targets)
-
-    now = utcnow()
-    jitter_s = secrets.randbelow(min(data.interval_seconds, 60) + 1)
-
-    monitor = Monitor(
-        organization_id=project.organization_id,
-        project_id=project.id,
-        name=data.name.strip(),
-        type=data.type,
-        url=data.url.strip(),
+    cleaned_url = data.url.strip()
+    validate_url(cleaned_url, allow_private=settings.check_allow_private_targets)
+    return _persist_monitor_row(
+        db,
+        project=project,
+        user=user,
+        name=data.name,
+        url=cleaned_url,
+        monitor_type=data.type,
         method=data.method,
-        request_headers_encrypted=_encrypt_headers(data.headers),
-        request_body_encrypted=encrypt_str(data.body) if data.body is not None else None,
+        headers=data.headers,
+        body=data.body,
         expected_status_codes=data.expected_status_codes or "200-399",
-        assertions=[a.model_dump(exclude_none=True) for a in data.assertions],
+        assertions=data.assertions,
         interval_seconds=data.interval_seconds,
         timeout_ms=data.timeout_ms,
         failure_threshold=data.failure_threshold,
@@ -156,25 +233,108 @@ def create_monitor(
         latency_threshold_ms=data.latency_threshold_ms,
         follow_redirects=data.follow_redirects,
         ssl_check_enabled=data.ssl_check_enabled,
-        regions=list(data.regions),
-        next_check_at=now + timedelta(seconds=jitter_s),
-        next_ssl_check_at=now if data.url.lower().startswith("https://") else None,
-    )
-    db.add(monitor)
-    db.flush()
-
-    audit_service.record(
-        db,
-        organization_id=project.organization_id,
-        actor_type=ActorType.USER,
-        actor_user_id=user.id,
-        action="monitor.created",
-        target_type="monitor",
-        target_id=str(monitor.id),
-        metadata={"project_id": str(project.id), "type": monitor.type.value},
+        regions=data.regions,
         request_ctx=request_ctx,
     )
-    return monitor
+
+
+def discover_monitors_for_project(
+    db: Session,
+    project: Project,
+    data: MonitorDiscoverRequest,
+) -> MonitorDiscoverRead:
+    """Discover same-origin pages on a website for one-click bulk monitor creation."""
+    settings = get_settings()
+    existing_monitors = list_monitors_for_project(db, project.id)
+    existing_urls = {m.url for m in existing_monitors}
+    base_url, summary, raw_candidates = monitor_discovery.discover_monitor_candidates(
+        data.url,
+        existing_urls=existing_urls,
+        max_pages=data.max_pages,
+        allow_private=settings.check_allow_private_targets,
+        user_agent=settings.check_user_agent,
+    )
+    return MonitorDiscoverRead(
+        base_url=base_url,
+        source_summary=summary,
+        candidates=[
+            DiscoveredMonitorCandidate(
+                name=c.name,
+                url=c.url,
+                path=c.path,
+                source=c.source,
+                already_monitored=c.already_monitored,
+            )
+            for c in raw_candidates
+        ],
+    )
+
+
+def bulk_create_monitors(
+    db: Session,
+    project: Project,
+    user: User,
+    data: MonitorBulkCreateRequest,
+    *,
+    request_ctx: AuditRequestContext | None = None,
+) -> tuple[list[Monitor], list[str]]:
+    """Create multiple monitors in one request after SSRF, duplicate, and quota checks."""
+    settings = get_settings()
+    existing_monitors = list_monitors_for_project(db, project.id)
+    seen_canonical = {monitor_discovery.canonicalize_url(m.url) for m in existing_monitors}
+
+    to_create: list[tuple[str, str]] = []
+    skipped_urls: list[str] = []
+    for item in data.items:
+        cleaned_url = item.url.strip()
+        canonical = monitor_discovery.canonicalize_url(cleaned_url)
+        if data.skip_duplicates and canonical in seen_canonical:
+            skipped_urls.append(cleaned_url)
+            continue
+        validate_url(cleaned_url, allow_private=settings.check_allow_private_targets)
+        seen_canonical.add(canonical)
+        to_create.append((item.name.strip(), cleaned_url))
+
+    if not to_create:
+        return [], skipped_urls
+
+    max_monitors = _resolve_org_monitor_limit(db, project.organization_id)
+    current_count = count_org_monitors(db, project.organization_id)
+    if current_count + len(to_create) > max_monitors:
+        remaining = max(0, max_monitors - current_count)
+        raise LimitReachedError(
+            f"Organization monitor limit reached ({remaining} slot(s) remaining "
+            f"for {len(to_create)} requested)."
+        )
+
+    created: list[Monitor] = []
+    for item_name, item_url in to_create:
+        created.append(
+            _persist_monitor_row(
+                db,
+                project=project,
+                user=user,
+                name=item_name,
+                url=item_url,
+                monitor_type=data.type,
+                method=data.method,
+                headers=[],
+                body=None,
+                expected_status_codes=data.expected_status_codes or "200-399",
+                assertions=[],
+                interval_seconds=data.interval_seconds,
+                timeout_ms=data.timeout_ms,
+                failure_threshold=data.failure_threshold,
+                recovery_threshold=data.recovery_threshold,
+                latency_threshold_ms=data.latency_threshold_ms,
+                follow_redirects=data.follow_redirects,
+                ssl_check_enabled=data.ssl_check_enabled,
+                regions=data.regions,
+                bulk=True,
+                request_ctx=request_ctx,
+            )
+        )
+    return created, skipped_urls
 
 
 def update_monitor(

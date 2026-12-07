@@ -48,6 +48,8 @@ COVERED_TENANT_ROUTES: set[tuple[str, str]] = {
     ("DELETE", "/api/v1/projects/{project_id}/deploy-tokens/{token_id}"),
     ("GET", "/api/v1/projects/{project_id}/monitors"),
     ("POST", "/api/v1/projects/{project_id}/monitors"),
+    ("POST", "/api/v1/projects/{project_id}/monitors/discover"),
+    ("POST", "/api/v1/projects/{project_id}/monitors/bulk"),
     ("POST", "/api/v1/projects/{project_id}/monitors/test"),
     ("GET", "/api/v1/monitors/{monitor_id}"),
     ("PATCH", "/api/v1/monitors/{monitor_id}"),
@@ -246,6 +248,22 @@ def test_ac_24_1_foreign_org_resources_return_404(
         pg_client.post(
             f"/api/v1/projects/{proj_a.id}/monitors/test",
             json={"name": "Foreign", "url": "https://example.com"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.post(
+            f"/api/v1/projects/{proj_a.id}/monitors/discover",
+            json={"url": "https://example.com"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        pg_client.post(
+            f"/api/v1/projects/{proj_a.id}/monitors/bulk",
+            json={"items": [{"name": "Foreign", "url": "https://example.com"}]},
             headers=headers,
         ).status_code
         == 404
