@@ -8,11 +8,13 @@ test.describe("E2E-09 Members, Notifications, and Billing", () => {
     const orgSlug = await loginAsDemoUser(page);
 
     await page.goto(`/o/${orgSlug}/settings/members`);
-    await expect(page.getByRole("heading", { name: /Members/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Members", exact: true })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
     await page.goto(`/o/${orgSlug}/settings/notifications`);
-    await expect(page.getByRole("heading", { name: /Notifications/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Notification channels", exact: true })
+    ).toBeVisible();
 
     await page.goto(`/o/${orgSlug}/settings/billing`);
     await expect(page.getByRole("heading", { name: /Billing/i })).toBeVisible();

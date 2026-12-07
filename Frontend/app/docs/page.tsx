@@ -76,7 +76,10 @@ export default function DocsPage() {
           <code>POST /api/v1/ingest/error-events</code> from application middleware to feed redacted
           stack traces into AI incident analysis):
         </p>
-        <pre className="overflow-x-auto rounded-xl border border-border bg-surface p-4 font-mono text-xs text-text">
+        <pre
+          tabIndex={0}
+          className="overflow-x-auto rounded-xl border border-border bg-surface p-4 font-mono text-xs text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
           <code>{CI_SNIPPET}</code>
         </pre>
       </section>

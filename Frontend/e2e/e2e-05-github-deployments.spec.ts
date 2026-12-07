@@ -12,7 +12,7 @@ test.describe("E2E-05 GitHub integrations and deployments", () => {
     const projectHref = await projectLink.getAttribute("href");
     if (projectHref) {
       await page.goto(`${projectHref}/deployments`);
-      await expect(page.getByRole("heading", { name: /Deployments/i })).toBeVisible();
+      await expect(page.getByLabel("Filter deployments by status")).toBeVisible();
     }
   });
 });

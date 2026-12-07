@@ -10,11 +10,11 @@
   --primary: #18181b;
   --primary-foreground: #ffffff;
   --accent: #2563eb;
-  --status-up: #16a34a;
-  --status-degraded: #d97706;
-  --status-down: #dc2626;
-  --status-paused: #a1a1aa;
-  --severity-minor: #ca8a04;
+  --status-up: #166534;
+  --status-degraded: #92400e;
+  --status-down: #991b1b;
+  --status-paused: #52525b;
+  --severity-minor: #854d0e;
   --diff-add-bg: #ecfdf5;
   --diff-del-bg: #fef2f2;
   color-scheme: light;

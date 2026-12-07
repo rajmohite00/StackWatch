@@ -14,9 +14,9 @@ test.describe("E2E-06 Project Settings: Status, Maintenance, and Regression Thre
     }
 
     await page.goto(`${projectHref}/settings`);
-    await expect(page.getByText("Public status page")).toBeVisible();
-    await expect(page.getByText("Maintenance windows")).toBeVisible();
-    await expect(page.getByText("Regression thresholds")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Public status page" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Maintenance windows" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Regression thresholds" })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
   });
 });

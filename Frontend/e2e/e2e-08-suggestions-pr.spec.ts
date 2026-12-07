@@ -14,7 +14,7 @@ test.describe("E2E-08 Code Access and Suggestions", () => {
     }
 
     await page.goto(`${projectHref}/settings`);
-    await expect(page.getByText("Repository connection")).toBeVisible();
+    await expect(page.getByText(/GitHub repository & deployment source/i)).toBeVisible();
     await expect(page.getByText("Source code access")).toBeVisible();
   });
 });

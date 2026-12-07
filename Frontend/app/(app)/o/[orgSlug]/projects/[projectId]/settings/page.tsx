@@ -535,7 +535,7 @@ export default function ProjectSettingsPage() {
                 No GitHub repositories available yet.{" "}
                 <Link
                   href={`/o/${params.orgSlug}/integrations`}
-                  className="text-accent hover:underline"
+                  className="font-medium text-accent underline underline-offset-2"
                 >
                   Configure GitHub integrations
                 </Link>{" "}

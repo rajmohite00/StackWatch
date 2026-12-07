@@ -12,13 +12,15 @@ test.describe("E2E-03 Monitors and SSRF validation", () => {
       throw new Error("Expected at least one seeded project link.");
     }
 
-    await page.goto(`${projectHref}/monitors/new`);
+    await page.goto(`${projectHref}/monitors/new`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /Create monitor/i })).toBeVisible();
-    await page.getByLabel("Name").fill("SSRF Guard Probe");
-    await page.getByLabel("URL").fill("http://169.254.169.254/latest/meta-data/");
-    await page.getByRole("button", { name: /Create monitor/i }).click();
-    await expect(page.getByText(/private|blocked|internal|valid/i).first()).toBeVisible({
-      timeout: 10_000,
-    });
+    await page.getByLabel("Monitor name").fill("SSRF Guard Probe");
+    const urlInput = page.getByLabel("URL");
+    await urlInput.fill("http://169.254.169.254/latest/meta-data/");
+    await urlInput.press("Enter");
+    await expect(page.locator('form p[role="alert"]')).toContainText(
+      /private|blocked|internal|valid/i,
+      { timeout: 15_000 }
+    );
   });
 });
