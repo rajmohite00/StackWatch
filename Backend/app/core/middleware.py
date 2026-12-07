@@ -22,6 +22,7 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 CSRF_EXEMPT_PREFIXES = (
     "/api/v1/webhooks/",
     "/api/v1/ingest/",
+    "/api/v1/billing/stripe/",
 )
 
 CSRF_EXEMPT_EXACT = frozenset(
