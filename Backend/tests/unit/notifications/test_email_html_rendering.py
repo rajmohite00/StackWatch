@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from app.core.email_layout import render_email_html
 from app.modules.auth.tasks import render_email_html_body
 from app.modules.notifications.email import (
@@ -59,7 +61,7 @@ def test_incident_html_emails_distinguish_critical_and_resolved() -> None:
     assert "CRITICAL" in opened_html
     assert "View Incident Details" in opened_html
 
-    resolved = base.model_copy(update={"event_type": "incident.resolved", "status": "resolved"})
+    resolved = replace(base, event_type="incident.resolved", status="resolved")
     assert "[RESOLVED]" in build_incident_email_subject(resolved)
     resolved_html = build_incident_email_html(resolved)
     assert "RESOLVED" in resolved_html

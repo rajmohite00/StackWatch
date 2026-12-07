@@ -65,7 +65,7 @@ def render_email_html(
     if summary_text and summary_text.strip():
         summary_html = (
             '<div style="margin:16px 0;padding:12px 14px;background-color:#f8fafc;'
-            'border-left:3px solid #cbd5e1;border-radius:6px;color:#334155;'
+            "border-left:3px solid #cbd5e1;border-radius:6px;color:#334155;"
             'font-size:13px;line-height:1.55;">'
             f"{html.escape(summary_text.strip())}"
             "</div>"
@@ -84,13 +84,12 @@ def render_email_html(
             "</div>"
             '<p style="margin:0;color:#64748b;font-size:12px;line-height:1.5;'
             'word-break:break-all;">'
-            f"Or open this link: <a href=\"{safe_url}\" style=\"color:#4f46e5;\">{safe_url}</a>"
+            f'Or open this link: <a href="{safe_url}" style="color:#4f46e5;">{safe_url}</a>'
             "</p>"
         )
 
     footer_html = html.escape(
-        footer_note
-        or "Sent by StackWatch — Deployment intelligence & synthetic monitoring."
+        footer_note or "Sent by StackWatch — Deployment intelligence & synthetic monitoring."
     )
 
     return (
@@ -99,7 +98,8 @@ def render_email_html(
         '<head><meta charset="utf-8"><meta name="viewport" '
         'content="width=device-width,initial-scale=1.0"></head>'
         '<body style="margin:0;padding:0;background-color:#f1f5f9;'
-        'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
+        "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,"
+        'Helvetica,Arial,sans-serif;">'
         '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
         'style="background-color:#f1f5f9;padding:28px 12px;">'
         '<tr><td align="center">'
