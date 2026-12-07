@@ -154,7 +154,8 @@ def _persist_monitor_row(
     request_ctx: AuditRequestContext | None = None,
 ) -> Monitor:
     now = utcnow()
-    jitter_s = secrets.randbelow(min(interval_seconds, 60) + 1)
+    max_jitter = min(interval_seconds, 300 if bulk else 60)
+    jitter_s = secrets.randbelow(max_jitter + 1)
 
     monitor = Monitor(
         organization_id=project.organization_id,

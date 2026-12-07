@@ -8,9 +8,21 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.modules.audit.models import AuditLog
+from app.modules.incidents import service as incidents_service
+from app.modules.incidents.enums import IncidentSeverity, IncidentType
 from app.modules.monitors import discovery as monitor_discovery
 from app.modules.monitors.models import Monitor
-from tests.factories import make_monitor, make_org, make_project, make_user
+from app.modules.notifications import service as notifications_service
+from app.modules.notifications.enums import ChannelType
+from app.modules.notifications.models import NotificationChannel, NotificationDelivery
+from app.modules.notifications.schemas import NotificationPayload
+from tests.factories import (
+    make_monitor,
+    make_notification_channel,
+    make_org,
+    make_project,
+    make_user,
+)
 
 
 def _login_headers(client: TestClient, email: str) -> dict[str, str]:
@@ -141,3 +153,103 @@ def test_ac_33_1_discover_and_bulk_create_monitors(
         assert audit_bulk >= 2
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.db
+def test_project_burst_cooldown_groups_simultaneous_incident_alerts(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.modules.incidents.service.celery_app.send_task",
+        lambda *args, **kwargs: None,
+    )
+    monkeypatch.setattr(
+        "app.modules.notifications.service.celery_app.send_task",
+        lambda *args, **kwargs: None,
+    )
+
+    owner = make_user(db_session, email="burst@example.com")
+    org = make_org(db_session, owner=owner)
+    proj = make_project(db_session, org=org, name="Cafe Site")
+    mon1 = make_monitor(db_session, project=proj, name="Home", url="https://cafe.example.com/")
+    mon2 = make_monitor(db_session, project=proj, name="Menu", url="https://cafe.example.com/menu")
+    channel: NotificationChannel = make_notification_channel(
+        db_session,
+        organization=org,
+        channel_type=ChannelType.EMAIL,
+        events=["incident.opened", "incident.resolved"],
+    )
+    db_session.flush()
+
+    inc1 = incidents_service.open_or_update(
+        db_session,
+        organization_id=org.id,
+        project_id=proj.id,
+        monitor_id=mon1.id,
+        deployment_id=None,
+        incident_type=IncidentType.MONITOR_DOWN,
+        severity=IncidentSeverity.CRITICAL,
+        title="Home is down",
+        summary="Timeout",
+        dedup_key=f"monitor_down:{mon1.id}",
+        monitor_name=mon1.name,
+    )
+    inc2 = incidents_service.open_or_update(
+        db_session,
+        organization_id=org.id,
+        project_id=proj.id,
+        monitor_id=mon2.id,
+        deployment_id=None,
+        incident_type=IncidentType.MONITOR_DOWN,
+        severity=IncidentSeverity.CRITICAL,
+        title="Menu is down",
+        summary="Timeout",
+        dedup_key=f"monitor_down:{mon2.id}",
+        monitor_name=mon2.name,
+    )
+    db_session.flush()
+
+    def _payload(inc_id: object, mon_name: str, title: str) -> NotificationPayload:
+        return NotificationPayload(
+            event_type="incident.opened",
+            organization_name=org.name,
+            organization_slug=org.slug,
+            project_name=proj.name,
+            monitor_name=mon_name,
+            incident_id=str(inc_id),
+            title=title,
+            severity="critical",
+            status="open",
+            summary="Timeout",
+            occurred_at="2026-12-07T19:00:00Z",
+            incident_url=f"http://localhost:3000/o/{org.slug}/incidents/{inc_id}",
+        )
+
+    first_count = notifications_service.enqueue_for_event(
+        db_session,
+        organization_id=org.id,
+        event_type="incident.opened",
+        incident_id=inc1.id,
+        project_id=proj.id,
+        dedup_key=f"incident.opened:{inc1.id}",
+        payload=_payload(inc1.id, mon1.name, inc1.title),
+    )
+    second_count = notifications_service.enqueue_for_event(
+        db_session,
+        organization_id=org.id,
+        event_type="incident.opened",
+        incident_id=inc2.id,
+        project_id=proj.id,
+        dedup_key=f"incident.opened:{inc2.id}",
+        payload=_payload(inc2.id, mon2.name, inc2.title),
+    )
+    assert first_count == 1
+    assert second_count == 0
+
+    rows = (
+        db_session.query(NotificationDelivery)
+        .filter(NotificationDelivery.channel_id == channel.id)
+        .all()
+    )
+    statuses = sorted(r.status.value for r in rows)
+    assert statuses == ["queued", "throttled"]

@@ -61,9 +61,12 @@ def render_notification_template(template_name: str, context: dict[str, str]) ->
 
 def build_incident_email_subject(payload: NotificationPayload) -> str:
     """Format an alert email subject without exposing target secrets."""
-    return (
-        f"[StackWatch][{payload.severity.upper()}] {payload.organization_name} - {payload.title}"
-    )[:200]
+    tag = (
+        "RESOLVED"
+        if payload.event_type == "incident.resolved" or payload.status == "resolved"
+        else payload.severity.upper()
+    )
+    return f"[StackWatch][{tag}] {payload.organization_name} - {payload.title}"[:200]
 
 
 def build_incident_email_body(payload: NotificationPayload) -> str:

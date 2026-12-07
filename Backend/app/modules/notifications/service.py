@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import structlog
-from sqlalchemy import func, select
+from sqlalchemy import column, func, select, table
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -686,6 +686,27 @@ def enqueue_for_event(
             recent_sent_at=recent_sent_at,
             now=now,
         )
+        if (
+            not throttled
+            and project_id is not None
+            and event_type in ("incident.opened", "incident.resolved")
+        ):
+            inc_tbl = table("incidents", column("id"), column("project_id"))
+            burst_cutoff = now - timedelta(minutes=5)
+            recent_project_alert = db.scalar(
+                select(NotificationDelivery.id)
+                .join(inc_tbl, inc_tbl.c.id == NotificationDelivery.incident_id)
+                .where(
+                    NotificationDelivery.channel_id == channel.id,
+                    NotificationDelivery.event_type == event_type,
+                    NotificationDelivery.status.in_((DeliveryStatus.SENT, DeliveryStatus.QUEUED)),
+                    NotificationDelivery.created_at >= burst_cutoff,
+                    inc_tbl.c.project_id == project_id,
+                )
+                .limit(1)
+            )
+            if recent_project_alert is not None:
+                throttled = True
         initial_status = DeliveryStatus.THROTTLED if throttled else DeliveryStatus.QUEUED
 
         delivery_id = uuid4()

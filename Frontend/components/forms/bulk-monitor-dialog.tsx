@@ -89,9 +89,9 @@ export function BulkMonitorDialog({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [rows, setRows] = useState<BulkCandidateRow[]>([]);
 
-  const [intervalSeconds, setIntervalSeconds] = useState(60);
+  const [intervalSeconds, setIntervalSeconds] = useState(300);
   const [expectedStatusCodes, setExpectedStatusCodes] = useState("200-399");
-  const [failureThreshold, setFailureThreshold] = useState(2);
+  const [failureThreshold, setFailureThreshold] = useState(3);
 
   useEffect(() => {
     if (open && defaultUrl && !scanUrl) {
@@ -181,7 +181,7 @@ export function BulkMonitorDialog({
         method: "GET",
         interval_seconds: intervalSeconds,
         expected_status_codes: expectedStatusCodes.trim() || "200-399",
-        timeout_ms: 10000,
+        timeout_ms: 15000,
         failure_threshold: failureThreshold,
         recovery_threshold: 2,
         follow_redirects: true,
