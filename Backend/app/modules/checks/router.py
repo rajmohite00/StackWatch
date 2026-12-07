@@ -30,7 +30,11 @@ from app.modules.checks.schemas import (
 )
 from app.modules.monitors.schemas import MonitorCreate
 from app.modules.organizations.enums import MembershipRole, has_min_role
-from app.modules.projects.schemas import OrganizationOverviewRead, ProjectSummaryRead
+from app.modules.projects.schemas import (
+    OrganizationOverviewRead,
+    ProjectSummaryRead,
+    PublicProjectStatusRead,
+)
 
 router = APIRouter(tags=["checks"])
 
@@ -60,6 +64,23 @@ def get_project_summary(
 ) -> SingleResponse[ProjectSummaryRead]:
     """Return live project uptime, 90-day bar, and monitor summaries."""
     return SingleResponse(data=checks_service.get_project_summary_live(db, ctx.project, tz=tz))
+
+
+@router.get(
+    "/public/status/{slug}",
+    tags=["public"],
+    response_model=SingleResponse[PublicProjectStatusRead],
+    dependencies=[
+        Depends(rate_limit_dependency(scope="public_status", limit=120, window_seconds=60))
+    ],
+)
+def get_public_status_page(
+    slug: str,
+    tz: str = Query(default="UTC", max_length=64),
+    db: Session = Depends(get_db),
+) -> SingleResponse[PublicProjectStatusRead]:
+    """Return sanitized read-only public status data for an enabled project slug."""
+    return SingleResponse(data=checks_service.get_public_project_status_live(db, slug=slug, tz=tz))
 
 
 @router.post(

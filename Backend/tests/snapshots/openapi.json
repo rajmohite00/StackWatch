@@ -2129,6 +2129,61 @@
         }
       }
     },
+    "/api/v1/public/status/{slug}": {
+      "get": {
+        "tags": [
+          "checks",
+          "public"
+        ],
+        "summary": "Get Public Status Page",
+        "description": "Return sanitized read-only public status data for an enabled project slug.",
+        "operationId": "get_public_status_page_api_v1_public_status__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_PublicProjectStatusRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/monitors/test": {
       "post": {
         "tags": [
@@ -9790,6 +9845,44 @@
             "type": "boolean",
             "title": "Ai Enabled"
           },
+          "public_status_enabled": {
+            "type": "boolean",
+            "title": "Public Status Enabled",
+            "default": false
+          },
+          "public_status_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Status Slug"
+          },
+          "public_status_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Status Title"
+          },
+          "public_status_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Status Description"
+          },
           "code_access": {
             "anyOf": [
               {
@@ -10047,6 +10140,53 @@
               }
             ],
             "title": "Ai Enabled"
+          },
+          "public_status_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Status Enabled"
+          },
+          "public_status_slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Status Slug"
+          },
+          "public_status_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Status Title"
+          },
+          "public_status_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Status Description"
           }
         },
         "type": "object",
@@ -10092,6 +10232,158 @@
         "type": "object",
         "title": "ProjectUptimeRead",
         "description": "Project uptime percentages over standard windows."
+      },
+      "PublicIncidentRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "status",
+          "opened_at"
+        ],
+        "title": "PublicIncidentRead",
+        "description": "Sanitized incident entry exposed on a public status page."
+      },
+      "PublicMonitorStatusRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "current_state": {
+            "type": "string",
+            "title": "Current State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "current_state"
+        ],
+        "title": "PublicMonitorStatusRead",
+        "description": "Sanitized monitor status exposed on a public status page (no target URL/headers)."
+      },
+      "PublicProjectStatusRead": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "unknown"
+          },
+          "uptime": {
+            "$ref": "#/components/schemas/ProjectUptimeRead"
+          },
+          "uptime_days": {
+            "items": {
+              "$ref": "#/components/schemas/UptimeDayRead"
+            },
+            "type": "array",
+            "title": "Uptime Days"
+          },
+          "monitors": {
+            "items": {
+              "$ref": "#/components/schemas/PublicMonitorStatusRead"
+            },
+            "type": "array",
+            "title": "Monitors"
+          },
+          "recent_incidents": {
+            "items": {
+              "$ref": "#/components/schemas/PublicIncidentRead"
+            },
+            "type": "array",
+            "title": "Recent Incidents"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "environment",
+          "uptime",
+          "uptime_days",
+          "monitors",
+          "recent_incidents",
+          "generated_at"
+        ],
+        "title": "PublicProjectStatusRead",
+        "description": "Public read-only status summary for a project."
       },
       "PullRequestCreateRequest": {
         "properties": {
@@ -11081,6 +11373,18 @@
           "data"
         ],
         "title": "SingleResponse[ProjectSummaryRead]"
+      },
+      "SingleResponse_PublicProjectStatusRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicProjectStatusRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[PublicProjectStatusRead]"
       },
       "SingleResponse_PullRequestProposalRead_": {
         "properties": {

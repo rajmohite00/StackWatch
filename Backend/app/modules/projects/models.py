@@ -45,6 +45,12 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     ai_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
+    public_status_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    public_status_slug: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    public_status_title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    public_status_description: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     __table_args__ = (
         Index(
@@ -53,6 +59,12 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
             "slug",
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ux_projects_public_status_slug_active",
+            "public_status_slug",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL AND public_status_slug IS NOT NULL"),
         ),
         Index("ix_projects_organization_id", "organization_id"),
         Index("ix_projects_repository_id", "repository_id"),

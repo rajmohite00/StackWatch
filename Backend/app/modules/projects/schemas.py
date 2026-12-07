@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -10,6 +11,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.modules.organizations.constants import ORG_SLUG_RE
 from app.modules.projects.enums import DeploymentSourceMode
+
+_PUBLIC_STATUS_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 
 
 class ProjectCreate(BaseModel):
@@ -46,6 +49,25 @@ class ProjectUpdate(BaseModel):
     deployment_branch: str | None = Field(default=None, max_length=255)
     deployment_workflow_name: str | None = Field(default=None, max_length=255)
     ai_enabled: bool | None = None
+    public_status_enabled: bool | None = None
+    public_status_slug: str | None = Field(default=None, max_length=64)
+    public_status_title: str | None = Field(default=None, max_length=120)
+    public_status_description: str | None = Field(default=None, max_length=500)
+
+    @field_validator("public_status_slug")
+    @classmethod
+    def validate_public_status_slug(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        normalized = v.strip().lower()
+        if not normalized:
+            return None
+        if not _PUBLIC_STATUS_SLUG_RE.match(normalized):
+            raise ValueError(
+                "Public status slug must be 3-64 lowercase alphanumeric characters or hyphens, "
+                "starting and ending with a letter or digit."
+            )
+        return normalized
 
 
 class ProjectRead(BaseModel):
@@ -63,8 +85,47 @@ class ProjectRead(BaseModel):
     deployment_branch: str | None = None
     deployment_workflow_name: str | None = None
     ai_enabled: bool
+    public_status_enabled: bool = False
+    public_status_slug: str | None = None
+    public_status_title: str | None = None
+    public_status_description: str | None = None
     code_access: dict[str, Any] | None = None
     created_at: datetime
+
+
+class PublicMonitorStatusRead(BaseModel):
+    """Sanitized monitor status exposed on a public status page (no target URL/headers)."""
+
+    id: UUID
+    name: str
+    type: str
+    current_state: str
+
+
+class PublicIncidentRead(BaseModel):
+    """Sanitized incident entry exposed on a public status page."""
+
+    id: UUID
+    title: str
+    severity: str
+    status: str
+    opened_at: datetime
+    resolved_at: datetime | None = None
+
+
+class PublicProjectStatusRead(BaseModel):
+    """Public read-only status summary for a project."""
+
+    slug: str
+    title: str
+    description: str | None = None
+    environment: str
+    status: str = "unknown"
+    uptime: ProjectUptimeRead
+    uptime_days: list[UptimeDayRead]
+    monitors: list[PublicMonitorStatusRead]
+    recent_incidents: list[PublicIncidentRead]
+    generated_at: datetime
 
 
 class ProjectUptimeRead(BaseModel):

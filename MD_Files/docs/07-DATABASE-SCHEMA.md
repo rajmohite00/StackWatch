@@ -214,10 +214,14 @@ Note: one row per repository per organization; the two installation columns reco
 | deployment_branch | varchar(255) | | For `push_to_branch` |
 | deployment_workflow_name | varchar(255) | | For `workflow_runs` |
 | ai_enabled | boolean | NN default true | |
+| public_status_enabled | boolean | NN default false | Phase 11.3 public status page toggle |
+| public_status_slug | varchar(64) | | Globally unique URL slug across active projects |
+| public_status_title | varchar(120) | | Optional public display header |
+| public_status_description | varchar(500) | | Optional public status subtitle/notice |
 | created_at, updated_at | timestamptz | NN | |
 | deleted_at | timestamptz | | |
 
-Index: `ux_projects_org_slug_active (organization_id, slug) WHERE deleted_at IS NULL`, `ix_projects_repository_id (repository_id)`.
+Index: `ux_projects_org_slug_active (organization_id, slug) WHERE deleted_at IS NULL`, `ux_projects_public_status_slug_active (public_status_slug) WHERE deleted_at IS NULL AND public_status_slug IS NOT NULL`, `ix_projects_repository_id (repository_id)`.
 
 #### `project_deploy_tokens`
 | Column | Type | Constraints |

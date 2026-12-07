@@ -136,14 +136,14 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 | `GET /organizations/{org_id}/projects` | viewer | — | `200 {data: [Project], next_cursor}` |
 | `POST /organizations/{org_id}/projects` | member | `{name, slug?, description?, production_url?, environment?}` | `201 {data: Project}` |
 | `GET /projects/{project_id}` | viewer | — | `200 {data: Project}` |
-| `PATCH /projects/{project_id}` | member (deployment/repository/AI fields: admin) | `{name?, description?, production_url?, environment?, deployment_source?, deployment_branch?, deployment_workflow_name?, ai_enabled?}` | `200` |
+| `PATCH /projects/{project_id}` | member (deployment/repository/AI/public status fields: admin) | `{name?, description?, production_url?, environment?, deployment_source?, deployment_branch?, deployment_workflow_name?, ai_enabled?, public_status_enabled?, public_status_slug?, public_status_title?, public_status_description?}` | `200` · `409 public_status_slug_taken` |
 | `DELETE /projects/{project_id}` | admin | — | `204` |
 | `GET /projects/{project_id}/summary` | viewer | `?tz=<IANA zone>` (day boundaries for `uptime_days`; default `UTC`) | `200 {data: {status, uptime: {h24, d7, d30}, uptime_days: [{date, uptime_pct, incident_count}], monitors: [MonitorSummary], latest_deployment, open_incident_count}}` |
 | `GET /projects/{project_id}/deploy-tokens` | admin | — | `200 {data: [{id, name, token_prefix, created_at, last_used_at, revoked_at}]}` |
 | `POST /projects/{project_id}/deploy-tokens` | admin | `{name}` | `201 {data: {id, name, token}}` — **token shown once** |
 | `DELETE /projects/{project_id}/deploy-tokens/{token_id}` | admin | — | `204` |
 
-`Project`: `{id, organization_id, name, slug, description, production_url, environment, repository: RepositoryRef|null, deployment_source, deployment_branch, deployment_workflow_name, ai_enabled, code_access: {scope, granted_at}|null, created_at}`
+`Project`: `{id, organization_id, name, slug, description, production_url, environment, repository: RepositoryRef|null, deployment_source, deployment_branch, deployment_workflow_name, ai_enabled, public_status_enabled, public_status_slug, public_status_title, public_status_description, code_access: {scope, granted_at}|null, created_at}`
 
 ### 5.6 GitHub integration
 
@@ -306,6 +306,12 @@ CSV rules: UTF-8 with header row; values beginning with `=`, `+`, `-`, `@` are p
 | Method & path | Role | Request | Response |
 |---|---|---|---|
 | `GET /organizations/{org_id}/audit-logs` | admin | `?action&actor_user_id&from&to&limit&cursor` | `200 {data: [{id, action, actor: {type, user}, target_type, target_id, ip_address, metadata, created_at}], next_cursor}` |
+
+### 5.15 Public status pages
+
+| Method & path | Auth | Request | Response |
+|---|---|---|---|
+| `GET /public/status/{slug}` | anonymous (rate limited) | `?tz=<IANA zone>` (default `UTC`) | `200 {data: {slug, title, description, environment, status, uptime, uptime_days, monitors: [{id, name, type, current_state}], recent_incidents: [{id, title, severity, status, opened_at, resolved_at}], generated_at}}` · `404 not_found` |
 
 ## 6. Example: create monitor
 

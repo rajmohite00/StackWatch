@@ -72,6 +72,12 @@ export default function ProjectSettingsPage() {
   const [aiEnabled, setAiEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const [publicStatusEnabled, setPublicStatusEnabled] = useState(false);
+  const [publicStatusSlug, setPublicStatusSlug] = useState("");
+  const [publicStatusTitle, setPublicStatusTitle] = useState("");
+  const [publicStatusDescription, setPublicStatusDescription] = useState("");
+  const [savingPublicStatus, setSavingPublicStatus] = useState(false);
+
   const [selectedRepoId, setSelectedRepoId] = useState("");
   const [deploymentSource, setDeploymentSource] =
     useState<DeploymentSourceMode>("github_deployments");
@@ -99,6 +105,10 @@ export default function ProjectSettingsPage() {
       setEnvironment(project.environment);
       setDescription(project.description ?? "");
       setAiEnabled(project.ai_enabled);
+      setPublicStatusEnabled(project.public_status_enabled);
+      setPublicStatusSlug(project.public_status_slug ?? project.slug);
+      setPublicStatusTitle(project.public_status_title ?? "");
+      setPublicStatusDescription(project.public_status_description ?? "");
       const linkedRepoId =
         project.repository && typeof project.repository.id === "string"
           ? project.repository.id
@@ -132,6 +142,27 @@ export default function ProjectSettingsPage() {
       toast.error(err instanceof ApiError ? err.message : "Failed to update project.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSavePublicStatus(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPublicStatus(true);
+    try {
+      await updateProject(params.projectId, {
+        public_status_enabled: publicStatusEnabled,
+        public_status_slug: publicStatusSlug.trim() || null,
+        public_status_title: publicStatusTitle.trim() || null,
+        public_status_description: publicStatusDescription.trim() || null,
+      });
+      await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
+      toast.success("Public status page settings saved.");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Failed to save public status page settings."
+      );
+    } finally {
+      setSavingPublicStatus(false);
     }
   }
 
@@ -566,6 +597,88 @@ export default function ProjectSettingsPage() {
                 </Button>
               </form>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {isAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Public status page</CardTitle>
+            <CardDescription>
+              Publish a read-only external status page showing monitor health and 90-day uptime
+              without exposing URLs, headers, or AI analyses.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <form onSubmit={(e) => void handleSavePublicStatus(e)} className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg border border-border p-3">
+                <div>
+                  <p className="text-sm font-medium text-text">Enable public status page</p>
+                  <p className="text-xs text-muted">
+                    Accessible without authentication at <code>/status/{publicStatusSlug || project.slug}</code>.
+                  </p>
+                </div>
+                <Switch
+                  aria-label="Enable public status page"
+                  checked={publicStatusEnabled}
+                  onCheckedChange={setPublicStatusEnabled}
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="ps-status-slug">Public slug</Label>
+                  <Input
+                    id="ps-status-slug"
+                    minLength={3}
+                    maxLength={64}
+                    placeholder={project.slug}
+                    value={publicStatusSlug}
+                    onChange={(e) => setPublicStatusSlug(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ps-status-title">Custom title (optional)</Label>
+                  <Input
+                    id="ps-status-title"
+                    maxLength={120}
+                    placeholder={project.name}
+                    value={publicStatusTitle}
+                    onChange={(e) => setPublicStatusTitle(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ps-status-desc">Public subtitle (optional)</Label>
+                <Textarea
+                  id="ps-status-desc"
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Real-time uptime and incident status for customers."
+                  value={publicStatusDescription}
+                  onChange={(e) => setPublicStatusDescription(e.target.value)}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" disabled={savingPublicStatus}>
+                  {savingPublicStatus ? "Saving…" : "Save status page settings"}
+                </Button>
+                {project.public_status_enabled && project.public_status_slug && (
+                  <Button asChild type="button" variant="outline" size="sm">
+                    <Link
+                      href={`/status/${project.public_status_slug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open public status page
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </form>
           </CardContent>
         </Card>
       )}

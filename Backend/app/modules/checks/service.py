@@ -15,8 +15,8 @@ from sqlalchemy import column, func, select, table, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.db import after_commit
-from app.core.errors import BlockedTargetError, ValidationFailedError
+from app.core.db import after_commit, set_rls_context
+from app.core.errors import BlockedTargetError, NotFoundError, ValidationFailedError
 from app.core.http_client import safe_target_client
 from app.core.netguard import resolve_and_check
 from app.core.redaction import redact_text
@@ -55,6 +55,9 @@ from app.modules.projects.schemas import (
     ProjectStatusSummaryRead,
     ProjectSummaryRead,
     ProjectUptimeRead,
+    PublicIncidentRead,
+    PublicMonitorStatusRead,
+    PublicProjectStatusRead,
 )
 from app.workers.celery_app import celery_app
 
@@ -1178,4 +1181,100 @@ def get_organization_overview_live(db: Session, org: Organization) -> Organizati
             avg_response_ms_24h=avg_resp,
             ssl_expiring_count=len(expiring_ssl_rows),
         ),
+    )
+
+
+def resolve_public_status_project(db: Session, slug: str) -> Project:
+    """Resolve an active, publicly enabled Project by slug with tenant RLS binding."""
+    clean_slug = slug.strip().lower()
+    if not clean_slug:
+        raise NotFoundError("Status page not found.")
+
+    bind = getattr(db, "get_bind", None)
+    engine_or_conn = bind() if bind is not None else None
+    if engine_or_conn is not None and engine_or_conn.dialect.name == "postgresql":
+        row = db.execute(
+            text(
+                "SELECT project_id, organization_id "
+                "FROM public.app_resolve_public_status_org(:slug)"
+            ),
+            {"slug": clean_slug},
+        ).first()
+        if row is None:
+            raise NotFoundError("Status page not found.")
+        set_rls_context(db, organization_id=row.organization_id)
+        project = db.scalar(
+            select(Project).where(
+                Project.id == row.project_id,
+                Project.deleted_at.is_(None),
+                Project.public_status_enabled.is_(True),
+            )
+        )
+    else:
+        project = db.scalar(
+            select(Project).where(
+                Project.public_status_slug == clean_slug,
+                Project.public_status_enabled.is_(True),
+                Project.deleted_at.is_(None),
+            )
+        )
+
+    if project is None:
+        raise NotFoundError("Status page not found.")
+    return project
+
+
+def get_public_project_status_live(
+    db: Session, *, slug: str, tz: str = "UTC"
+) -> PublicProjectStatusRead:
+    """Build sanitized public status summary without leaking monitor URLs or internal data."""
+    project = resolve_public_status_project(db, slug)
+    monitors = monitors_service.list_monitors_for_project(db, project.id)
+    monitor_ids = [m.id for m in monitors]
+    h24, d7, d30 = check_queries.compute_project_uptime_windows(db, monitor_ids=monitor_ids)
+    days = check_queries.get_90d_uptime_days(db, monitor_ids=monitor_ids, tz_name=tz)
+
+    now = utcnow()
+    cutoff = now - timedelta(days=14)
+    incidents = list(
+        db.scalars(
+            select(Incident)
+            .where(
+                Incident.project_id == project.id,
+                (Incident.status != IncidentStatus.RESOLVED) | (Incident.opened_at >= cutoff),
+            )
+            .order_by(Incident.opened_at.desc())
+            .limit(20)
+        ).all()
+    )
+
+    return PublicProjectStatusRead(
+        slug=project.public_status_slug or project.slug,
+        title=project.public_status_title or project.name,
+        description=project.public_status_description or project.description,
+        environment=project.environment,
+        status=check_queries.derive_project_status(monitors),
+        uptime=ProjectUptimeRead(h24=h24, d7=d7, d30=d30),
+        uptime_days=days,  # type: ignore[arg-type]
+        monitors=[
+            PublicMonitorStatusRead(
+                id=m.id,
+                name=m.name,
+                type=m.type.value,
+                current_state=m.current_state.value,
+            )
+            for m in monitors
+        ],
+        recent_incidents=[
+            PublicIncidentRead(
+                id=inc.id,
+                title=inc.title,
+                severity=inc.severity.value,
+                status=inc.status.value,
+                opened_at=inc.opened_at,
+                resolved_at=inc.resolved_at,
+            )
+            for inc in incidents
+        ],
+        generated_at=now,
     )

@@ -9,6 +9,7 @@ export type ProjectSummaryRead = components["schemas"]["ProjectSummaryRead"];
 export type OrganizationOverviewRead = components["schemas"]["OrganizationOverviewRead"];
 export type DeployTokenRead = components["schemas"]["DeployTokenRead"];
 export type DeployTokenCreatedRead = components["schemas"]["DeployTokenCreatedRead"];
+export type PublicProjectStatusRead = components["schemas"]["PublicProjectStatusRead"];
 
 export const projectKeys = {
   overview: (orgId: string) => ["org", orgId, "overview"] as const,
@@ -16,6 +17,7 @@ export const projectKeys = {
   detail: (projectId: string) => ["project", projectId] as const,
   summary: (projectId: string, tz: string) => ["project", projectId, "summary", tz] as const,
   deployTokens: (projectId: string) => ["project", projectId, "deploy-tokens"] as const,
+  publicStatus: (slug: string, tz: string) => ["public", "status", slug, tz] as const,
 };
 
 export const orgOverviewQueryOptions = (orgId: string) =>
@@ -51,6 +53,17 @@ export const projectSummaryQueryOptions = (projectId: string, tz = "UTC") =>
         `/projects/${projectId}/summary?tz=${encodeURIComponent(tz)}`
       ).then((r) => r.data),
     refetchInterval: 30_000,
+  });
+
+export const publicStatusQueryOptions = (slug: string, tz = "UTC") =>
+  queryOptions({
+    queryKey: projectKeys.publicStatus(slug, tz),
+    queryFn: () =>
+      apiFetch<{ data: PublicProjectStatusRead }>(
+        `/public/status/${encodeURIComponent(slug)}?tz=${encodeURIComponent(tz)}`
+      ).then((r) => r.data),
+    refetchInterval: 30_000,
+    retry: false,
   });
 
 export const deployTokensQueryOptions = (projectId: string) =>

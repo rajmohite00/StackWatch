@@ -10,6 +10,7 @@ const PUBLIC_PATHS = [
   "/invite",
   "/confirm-recipient",
   "/docs",
+  "/status",
 ];
 
 function createNonce(): string {

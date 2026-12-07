@@ -136,6 +136,28 @@ def _load_repository_ref(db: Session | None, repository_id: UUID | None) -> dict
     }
 
 
+def _build_unique_public_status_slug(
+    db: Session, base_slug: str, *, exclude_project_id: UUID
+) -> str:
+    cleaned = re.sub(r"[^a-z0-9]+", "-", base_slug.lower()).strip("-")
+    if len(cleaned) < 3:
+        cleaned = "service"
+    cleaned = cleaned[:52].strip("-") or "service"
+    candidate = cleaned
+    for _ in range(5):
+        exists = db.scalar(
+            select(Project.id).where(
+                Project.public_status_slug == candidate,
+                Project.id != exclude_project_id,
+                Project.deleted_at.is_(None),
+            )
+        )
+        if exists is None:
+            return candidate
+        candidate = f"{cleaned[:55]}-{secrets.token_hex(3)}"
+    return f"status-{secrets.token_hex(6)}"
+
+
 def to_project_read(project: Project, *, db: Session | None = None) -> ProjectRead:
     """Map a Project ORM model to ProjectRead."""
     return ProjectRead(
@@ -150,7 +172,11 @@ def to_project_read(project: Project, *, db: Session | None = None) -> ProjectRe
         deployment_source=project.deployment_source or DeploymentSourceMode.API_ONLY,
         deployment_branch=project.deployment_branch,
         deployment_workflow_name=project.deployment_workflow_name,
-        ai_enabled=project.ai_enabled,
+        ai_enabled=bool(project.ai_enabled),
+        public_status_enabled=bool(project.public_status_enabled),
+        public_status_slug=project.public_status_slug,
+        public_status_title=project.public_status_title,
+        public_status_description=project.public_status_description,
         code_access=_load_active_code_access(db, project.id),
         created_at=project.created_at,
     )
@@ -227,15 +253,25 @@ def update_project(
     *,
     request_ctx: AuditRequestContext | None = None,
 ) -> Project:
-    """Update project fields. Changing AI or deployment settings requires role >= admin."""
+    """Update project fields. Changing AI, deployment, or status page settings requires admin."""
     is_admin = actor_role in (MembershipRole.OWNER, MembershipRole.ADMIN)
+    public_status_fields = {
+        "public_status_enabled",
+        "public_status_slug",
+        "public_status_title",
+        "public_status_description",
+    }
+    touches_public_status = bool(data.model_fields_set & public_status_fields)
     if (
         data.ai_enabled is not None
         or data.deployment_source is not None
         or "deployment_branch" in data.model_fields_set
         or "deployment_workflow_name" in data.model_fields_set
+        or touches_public_status
     ) and not is_admin:
-        raise ForbiddenError(message="Only admins or owners can change AI or deployment settings.")
+        raise ForbiddenError(
+            message="Only admins or owners can change AI, deployment, or public status settings."
+        )
 
     settings = get_settings()
     if data.name is not None:
@@ -267,9 +303,58 @@ def update_project(
         )
     if data.ai_enabled is not None:
         project.ai_enabled = data.ai_enabled
+    if "public_status_slug" in data.model_fields_set:
+        if data.public_status_slug is None:
+            project.public_status_slug = None
+        else:
+            existing_slug = db.scalar(
+                select(Project.id).where(
+                    Project.public_status_slug == data.public_status_slug,
+                    Project.id != project.id,
+                    Project.deleted_at.is_(None),
+                )
+            )
+            if existing_slug is not None:
+                raise ConflictError(
+                    code="public_status_slug_taken",
+                    message="This public status slug is already in use.",
+                )
+            project.public_status_slug = data.public_status_slug
+    if "public_status_title" in data.model_fields_set:
+        project.public_status_title = (
+            data.public_status_title.strip()
+            if data.public_status_title and data.public_status_title.strip()
+            else None
+        )
+    if "public_status_description" in data.model_fields_set:
+        project.public_status_description = (
+            data.public_status_description.strip()
+            if data.public_status_description and data.public_status_description.strip()
+            else None
+        )
+    if data.public_status_enabled is not None:
+        project.public_status_enabled = data.public_status_enabled
+    if project.public_status_enabled and not project.public_status_slug:
+        project.public_status_slug = _build_unique_public_status_slug(
+            db, project.slug, exclude_project_id=project.id
+        )
 
     db.flush()
-    _ = request_ctx
+    if touches_public_status:
+        audit_service.record(
+            db,
+            organization_id=project.organization_id,
+            actor_type=ActorType.USER,
+            actor_user_id=user.id,
+            action="project.public_status_updated",
+            target_type="project",
+            target_id=str(project.id),
+            metadata={
+                "public_status_enabled": project.public_status_enabled,
+                "public_status_slug": project.public_status_slug,
+            },
+            request_ctx=request_ctx,
+        )
     return project
 
 

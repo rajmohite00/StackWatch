@@ -36,6 +36,7 @@ Every feature has an ID (`F-xx`). Requirements use the IDs `FR-xx.y` (functional
 | F-23 | Monitoring history and downloadable reports | 10 | Must |
 | F-24 | Organizations, members and roles | 1 | Must (supports F-01 and data isolation) |
 | F-25 | Audit log | 1 (backend), 10 (UI) | Must (security rule) |
+| F-26 | Public status pages per project | 11 | Post-v1.0 |
 
 ## 2. Roles and permissions
 
@@ -267,6 +268,11 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-25.1 Security-relevant actions are recorded (list in [12-SECURITY](12-SECURITY.md) §9) with actor, action, target, IP, user agent, request ID and time.
 - FR-25.2 Owners/admins can view and filter the audit log; entries cannot be edited or deleted via the API.
 - AC-25.1 Given a PR creation, then an audit entry `pull_request.created` exists with the suggestion ID and diff hash.
+
+### F-26 Public status pages per project (Phase 11.3)
+- FR-26.1 Project owners/admins can enable or disable a public read-only status page for a project (`/status/{slug}`), customize its unique `public_status_slug`, `public_status_title`, and `public_status_description`, and inspect audit log entries (`project.public_status_updated`) on toggle.
+- FR-26.2 Public status pages expose only sanitized service health (`status`, monitor display names/states, 24 h / 7 d / 30 d uptime percentages, 90-day uptime bars, and recent incident titles/severities/timestamps over the past 14 days). Target monitor URLs, request headers, assertions, internal notes, repository names, and AI analyses are never exposed.
+- AC-26.1 Given a project with `public_status_enabled = true` and slug `my-service`, when an unauthenticated request hits `GET /api/v1/public/status/my-service`, then `200` returns sanitized status, monitors, 90-day uptime bars, and recent incidents without leaking private URLs or headers; when disabled or unknown, then `404 not_found`.
 
 ## 5. Non-functional requirements
 

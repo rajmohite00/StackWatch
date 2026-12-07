@@ -840,6 +840,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/status/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Public Status Page
+         * @description Return sanitized read-only public status data for an enabled project slug.
+         */
+        get: operations["get_public_status_page_api_v1_public_status__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/monitors/test": {
         parameters: {
             query?: never;
@@ -3562,6 +3582,17 @@ export interface components {
             deployment_workflow_name?: string | null;
             /** Ai Enabled */
             ai_enabled: boolean;
+            /**
+             * Public Status Enabled
+             * @default false
+             */
+            public_status_enabled: boolean;
+            /** Public Status Slug */
+            public_status_slug?: string | null;
+            /** Public Status Title */
+            public_status_title?: string | null;
+            /** Public Status Description */
+            public_status_description?: string | null;
             /** Code Access */
             code_access?: {
                 [key: string]: unknown;
@@ -3651,6 +3682,14 @@ export interface components {
             deployment_workflow_name?: string | null;
             /** Ai Enabled */
             ai_enabled?: boolean | null;
+            /** Public Status Enabled */
+            public_status_enabled?: boolean | null;
+            /** Public Status Slug */
+            public_status_slug?: string | null;
+            /** Public Status Title */
+            public_status_title?: string | null;
+            /** Public Status Description */
+            public_status_description?: string | null;
         };
         /**
          * ProjectUptimeRead
@@ -3663,6 +3702,78 @@ export interface components {
             d7?: number | null;
             /** D30 */
             d30?: number | null;
+        };
+        /**
+         * PublicIncidentRead
+         * @description Sanitized incident entry exposed on a public status page.
+         */
+        PublicIncidentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Severity */
+            severity: string;
+            /** Status */
+            status: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Resolved At */
+            resolved_at?: string | null;
+        };
+        /**
+         * PublicMonitorStatusRead
+         * @description Sanitized monitor status exposed on a public status page (no target URL/headers).
+         */
+        PublicMonitorStatusRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Current State */
+            current_state: string;
+        };
+        /**
+         * PublicProjectStatusRead
+         * @description Public read-only status summary for a project.
+         */
+        PublicProjectStatusRead: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
+            /** Environment */
+            environment: string;
+            /**
+             * Status
+             * @default unknown
+             */
+            status: string;
+            uptime: components["schemas"]["ProjectUptimeRead"];
+            /** Uptime Days */
+            uptime_days: components["schemas"]["UptimeDayRead"][];
+            /** Monitors */
+            monitors: components["schemas"]["PublicMonitorStatusRead"][];
+            /** Recent Incidents */
+            recent_incidents: components["schemas"]["PublicIncidentRead"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
         };
         /**
          * PullRequestCreateRequest
@@ -4076,6 +4187,10 @@ export interface components {
         /** SingleResponse[ProjectSummaryRead] */
         SingleResponse_ProjectSummaryRead_: {
             data: components["schemas"]["ProjectSummaryRead"];
+        };
+        /** SingleResponse[PublicProjectStatusRead] */
+        SingleResponse_PublicProjectStatusRead_: {
+            data: components["schemas"]["PublicProjectStatusRead"];
         };
         /** SingleResponse[PullRequestProposalRead] */
         SingleResponse_PullRequestProposalRead_: {
@@ -6061,6 +6176,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_ProjectSummaryRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_public_status_page_api_v1_public_status__slug__get: {
+        parameters: {
+            query?: {
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_PublicProjectStatusRead_"];
                 };
             };
             /** @description Validation Error */
