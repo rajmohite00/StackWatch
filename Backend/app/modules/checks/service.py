@@ -572,6 +572,13 @@ def run_check(
     if monitor is None or monitor.deleted_at is not None:
         return
 
+    in_maint = project_queries.is_monitor_in_maintenance(
+        db,
+        project_id=monitor.project_id,
+        monitor_id=monitor.id,
+        at=outcome.checked_at,
+    )
+
     db.add(
         CheckResult(
             checked_at=outcome.checked_at,
@@ -580,6 +587,7 @@ def run_check(
             scheduled_at=scheduled_at,
             region=resolved_region,
             attempt=attempt,
+            in_maintenance=in_maint,
             success=outcome.success,
             status_code=outcome.status_code,
             response_time_ms=outcome.response_time_ms,
@@ -595,6 +603,11 @@ def run_check(
             response_snippet=outcome.response_snippet,
         )
     )
+
+    if in_maint:
+        monitor.last_checked_at = outcome.checked_at
+        db.flush()
+        return
 
     transition = apply_check_outcome(
         current_state=monitor.current_state,
@@ -921,19 +934,36 @@ def rollup_hour(db: Session, target_hour: datetime | None = None) -> int:
                     cr.monitor_id,
                     :bucket_start,
                     cr.organization_id,
-                    count(*) FILTER (WHERE cr.error_kind IS DISTINCT FROM 'internal_error')::int,
                     count(*) FILTER (
-                        WHERE cr.success = true AND cr.error_kind IS DISTINCT FROM 'internal_error'
+                        WHERE cr.error_kind IS DISTINCT FROM 'internal_error'
+                        AND cr.in_maintenance = false
                     )::int,
-                    round(avg(cr.response_time_ms) FILTER (WHERE cr.success = true))::int,
-                    round(percentile_cont(0.5) WITHIN GROUP (ORDER BY cr.response_time_ms)
-                        FILTER (WHERE cr.success = true))::int,
-                    round(percentile_cont(0.95) WITHIN GROUP (ORDER BY cr.response_time_ms)
-                        FILTER (WHERE cr.success = true))::int,
-                    round(percentile_cont(0.99) WITHIN GROUP (ORDER BY cr.response_time_ms)
-                        FILTER (WHERE cr.success = true))::int,
-                    min(cr.response_time_ms) FILTER (WHERE cr.success = true)::int,
-                    max(cr.response_time_ms) FILTER (WHERE cr.success = true)::int,
+                    count(*) FILTER (
+                        WHERE
+                            cr.success = true
+                            AND cr.error_kind IS DISTINCT FROM 'internal_error'
+                            AND cr.in_maintenance = false
+                    )::int,
+                    round(
+                        avg(cr.response_time_ms)
+                        FILTER (WHERE cr.success = true AND cr.in_maintenance = false)
+                    )::int,
+                    round(
+                        percentile_cont(0.5) WITHIN GROUP (ORDER BY cr.response_time_ms)
+                        FILTER (WHERE cr.success = true AND cr.in_maintenance = false)
+                    )::int,
+                    round(
+                        percentile_cont(0.95) WITHIN GROUP (ORDER BY cr.response_time_ms)
+                        FILTER (WHERE cr.success = true AND cr.in_maintenance = false)
+                    )::int,
+                    round(
+                        percentile_cont(0.99) WITHIN GROUP (ORDER BY cr.response_time_ms)
+                        FILTER (WHERE cr.success = true AND cr.in_maintenance = false)
+                    )::int,
+                    min(cr.response_time_ms)
+                    FILTER (WHERE cr.success = true AND cr.in_maintenance = false)::int,
+                    max(cr.response_time_ms)
+                    FILTER (WHERE cr.success = true AND cr.in_maintenance = false)::int,
                     '{}'::jsonb,
                     '{}'::jsonb
                 FROM check_results cr

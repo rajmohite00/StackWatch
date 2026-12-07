@@ -430,11 +430,14 @@ export default function MonitorDetailPage() {
                 {
                   key: "result",
                   header: "Result",
-                  render: (row) => (
-                    <Badge variant={row.success ? "success" : "destructive"}>
-                      {row.success ? "Pass" : row.error_kind || "Fail"}
-                    </Badge>
-                  ),
+                  render: (row) =>
+                    row.in_maintenance ? (
+                      <Badge variant="warning">Maintenance</Badge>
+                    ) : (
+                      <Badge variant={row.success ? "success" : "destructive"}>
+                        {row.success ? "Pass" : row.error_kind || "Fail"}
+                      </Badge>
+                    ),
                 },
                 {
                   key: "region",

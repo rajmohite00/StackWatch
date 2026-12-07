@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.modules.organizations.constants import ORG_SLUG_RE
 from app.modules.projects.enums import DeploymentSourceMode
@@ -212,3 +212,43 @@ class DeployTokenCreatedRead(BaseModel):
     id: UUID
     name: str
     token: str
+
+
+class MaintenanceWindowCreate(BaseModel):
+    """Payload to schedule a project or monitor-scoped maintenance window."""
+
+    title: str = Field(min_length=1, max_length=120)
+    reason: str | None = Field(default=None, max_length=500)
+    monitor_ids: list[UUID] | None = Field(default=None, max_length=50)
+    starts_at: datetime
+    ends_at: datetime
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Maintenance title cannot be blank.")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_window(self) -> MaintenanceWindowCreate:
+        if self.ends_at <= self.starts_at:
+            raise ValueError("ends_at must be strictly after starts_at.")
+        return self
+
+
+class MaintenanceWindowRead(BaseModel):
+    """Public representation of a scheduled maintenance window."""
+
+    id: UUID
+    organization_id: UUID
+    project_id: UUID
+    title: str
+    reason: str | None
+    monitor_ids: list[UUID] | None
+    starts_at: datetime
+    ends_at: datetime
+    active: bool
+    created_by_user_id: UUID | None
+    created_at: datetime

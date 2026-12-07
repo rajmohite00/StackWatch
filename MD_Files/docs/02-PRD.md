@@ -38,6 +38,7 @@ Every feature has an ID (`F-xx`). Requirements use the IDs `FR-xx.y` (functional
 | F-25 | Audit log | 1 (backend), 10 (UI) | Must (security rule) |
 | F-26 | Public status pages per project | 11 | Post-v1.0 |
 | F-27 | Error-event ingestion API (stack traces for AI) | 11 | Post-v1.0 |
+| F-28 | Maintenance windows (excluded from uptime and alerts) | 11 | Post-v1.0 |
 
 ## 2. Roles and permissions
 
@@ -282,6 +283,11 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-27.1 Applications can ingest redacted exception & stack-trace events to `POST /api/v1/ingest/error-events` using a project deploy token (`Authorization: Bearer swd_...`), scoped strictly to that project's organization with PostgreSQL RLS isolation.
 - FR-27.2 Secret tokens, credentials, and PII in error messages, stack traces, frames, tags, and request paths are redacted before persistence, and recent project error events are automatically included in AI incident analysis evidence bundles (`error_events` kind) and source-file relevance ranking.
 - AC-27.1 Given an ingested error event carrying a secret token and stack frames, `POST /api/v1/ingest/error-events` returns `201` with redacted fields persisted, `GET /api/v1/projects/{project_id}/error-events` isolates tenants (`404` cross-org), and `build_evidence_bundle` includes the `error_events` item in AI evidence.
+
+### F-28 Maintenance windows (Phase 11.7)
+- FR-28.1 Project members/admins can schedule start/end maintenance windows (`starts_at` < `ends_at`) scoped to all monitors or selected monitors in a project (`GET/POST/DELETE /projects/{project_id}/maintenance-windows`).
+- FR-28.2 Monitor checks executing during an active maintenance window record `CheckResult.in_maintenance = true`, never open or escalate incidents or dispatch alert notifications, and are excluded from uptime percentages, hourly rollups, and uptime reports.
+- AC-28.1 Given an active maintenance window covering a monitor whose target returns HTTP 500, running checks records `in_maintenance = true` without creating an incident or sending alerts, and `GET /projects/{project_id}/summary` / `GET /monitors/{monitor_id}/metrics` exclude those samples from uptime calculation.
 
 ## 5. Non-functional requirements
 

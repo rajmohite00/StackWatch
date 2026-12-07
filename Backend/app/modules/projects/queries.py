@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.organizations.models import Membership
-from app.modules.projects.models import Project, ProjectDeployToken
+from app.modules.projects.models import MaintenanceWindow, Project, ProjectDeployToken
 
 
 def get_project_for_user(
@@ -66,3 +67,31 @@ def list_deploy_tokens(db: Session, project_id: UUID) -> list[ProjectDeployToken
         .order_by(ProjectDeployToken.created_at.desc())
     )
     return list(db.scalars(stmt).all())
+
+
+def list_maintenance_windows(db: Session, project_id: UUID) -> list[MaintenanceWindow]:
+    """List maintenance windows for a project, latest start time first."""
+    stmt = (
+        select(MaintenanceWindow)
+        .where(MaintenanceWindow.project_id == project_id)
+        .order_by(MaintenanceWindow.starts_at.desc(), MaintenanceWindow.created_at.desc())
+    )
+    return list(db.scalars(stmt).all())
+
+
+def is_monitor_in_maintenance(
+    db: Session,
+    *,
+    project_id: UUID,
+    monitor_id: UUID,
+    at: datetime,
+) -> bool:
+    """Return True if any active maintenance window covers monitor_id at timestamp `at`."""
+    windows = db.scalars(
+        select(MaintenanceWindow).where(
+            MaintenanceWindow.project_id == project_id,
+            MaintenanceWindow.starts_at <= at,
+            MaintenanceWindow.ends_at > at,
+        )
+    ).all()
+    return any(not win.monitor_ids or monitor_id in win.monitor_ids for win in windows)

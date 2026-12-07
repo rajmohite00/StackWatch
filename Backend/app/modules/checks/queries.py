@@ -63,6 +63,7 @@ def compute_uptime_pct(
         CheckResult.checked_at >= since,
         CheckResult.checked_at <= end,
         CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
+        CheckResult.in_maintenance.is_(False),
     )
     if region is not None:
         stmt = stmt.where(CheckResult.region == region)
@@ -92,6 +93,7 @@ def compute_project_uptime_windows(
                     CheckResult.monitor_id.in_(monitor_ids),
                     CheckResult.checked_at >= since,
                     CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
+                    CheckResult.in_maintenance.is_(False),
                 )
             ).first()
         else:
@@ -167,9 +169,14 @@ def get_monitor_metrics(
                 to_timestamp(
                     floor(extract(epoch from checked_at) / :bucket_s) * :bucket_s
                 ) AS bucket,
-                count(*) FILTER (WHERE error_kind IS DISTINCT FROM 'internal_error') AS total_count,
                 count(*) FILTER (
-                    WHERE success = true AND error_kind IS DISTINCT FROM 'internal_error'
+                    WHERE error_kind IS DISTINCT FROM 'internal_error' AND in_maintenance = false
+                ) AS total_count,
+                count(*) FILTER (
+                    WHERE
+                        success = true
+                        AND error_kind IS DISTINCT FROM 'internal_error'
+                        AND in_maintenance = false
                 ) AS success_count,
                 round(avg(response_time_ms) FILTER (WHERE success = true))::int AS avg_ms,
                 round(percentile_cont(0.5) WITHIN GROUP (ORDER BY response_time_ms)
@@ -273,7 +280,11 @@ def list_monitor_region_summaries(db: Session, monitor: Monitor) -> list[Monitor
     for reg in ordered_regions:
         samples = grouped.get(reg, [])
         latest = samples[0] if samples else None
-        valid = [s for s in samples if s.error_kind != CheckErrorKind.INTERNAL_ERROR]
+        valid = [
+            s
+            for s in samples
+            if s.error_kind != CheckErrorKind.INTERNAL_ERROR and not s.in_maintenance
+        ]
         total = len(valid)
         ok_count = sum(1 for s in valid if s.success)
         latencies = [

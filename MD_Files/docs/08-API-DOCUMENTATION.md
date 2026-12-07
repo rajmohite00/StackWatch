@@ -142,6 +142,9 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 | `GET /projects/{project_id}/deploy-tokens` | admin | — | `200 {data: [{id, name, token_prefix, created_at, last_used_at, revoked_at}]}` |
 | `POST /projects/{project_id}/deploy-tokens` | admin | `{name}` | `201 {data: {id, name, token}}` — **token shown once** |
 | `DELETE /projects/{project_id}/deploy-tokens/{token_id}` | admin | — | `204` |
+| `GET /projects/{project_id}/maintenance-windows` | viewer | — | `200 {data: [{id, project_id, title, reason, monitor_ids, starts_at, ends_at, active, created_at}]}` |
+| `POST /projects/{project_id}/maintenance-windows` | member | `{title, reason?, monitor_ids?, starts_at, ends_at}` | `201 {data: MaintenanceWindow}` |
+| `DELETE /projects/{project_id}/maintenance-windows/{window_id}` | member | — | `204` |
 
 `Project`: `{id, organization_id, name, slug, description, production_url, environment, repository: RepositoryRef|null, deployment_source, deployment_branch, deployment_workflow_name, ai_enabled, public_status_enabled, public_status_slug, public_status_title, public_status_description, code_access: {scope, granted_at}|null, created_at}`
 

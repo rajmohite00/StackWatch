@@ -24,6 +24,8 @@ from app.modules.projects.schemas import (
     DeployTokenCreate,
     DeployTokenCreatedRead,
     DeployTokenRead,
+    MaintenanceWindowCreate,
+    MaintenanceWindowRead,
     ProjectCreate,
     ProjectRead,
     ProjectUpdate,
@@ -167,4 +169,51 @@ def revoke_deploy_token(
     """Revoke a project deploy token."""
     project_service.revoke_deploy_token(
         db, ctx.project, token_id, ctx.user, request_ctx=request_ctx
+    )
+
+
+@router.get(
+    "/projects/{project_id}/maintenance-windows",
+    response_model=SingleResponse[list[MaintenanceWindowRead]],
+)
+def list_maintenance_windows(
+    ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.VIEWER)),
+    db: Session = Depends(get_db),
+) -> SingleResponse[list[MaintenanceWindowRead]]:
+    """List scheduled and active maintenance windows for a project."""
+    windows = project_queries.list_maintenance_windows(db, ctx.project.id)
+    return SingleResponse(data=[project_service.to_maintenance_window_read(w) for w in windows])
+
+
+@router.post(
+    "/projects/{project_id}/maintenance-windows",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SingleResponse[MaintenanceWindowRead],
+)
+def create_maintenance_window(
+    payload: MaintenanceWindowCreate,
+    ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.MEMBER)),
+    db: Session = Depends(get_db),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> SingleResponse[MaintenanceWindowRead]:
+    """Schedule a project maintenance window excluded from uptime and alerts."""
+    window = project_service.create_maintenance_window(
+        db, ctx.project, ctx.user, payload, request_ctx=request_ctx
+    )
+    return SingleResponse(data=project_service.to_maintenance_window_read(window))
+
+
+@router.delete(
+    "/projects/{project_id}/maintenance-windows/{window_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_maintenance_window(
+    window_id: UUID,
+    ctx: ProjectContext = Depends(load_project_for_user(MembershipRole.MEMBER)),
+    db: Session = Depends(get_db),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> None:
+    """Delete a maintenance window."""
+    project_service.delete_maintenance_window(
+        db, ctx.project, window_id, ctx.user, request_ctx=request_ctx
     )

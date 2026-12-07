@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import secrets
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from app.core.errors import (
     LimitReachedError,
     NotFoundError,
     UnauthenticatedError,
+    ValidationFailedError,
 )
 from app.core.netguard import validate_url
 from app.core.security import constant_time_compare, generate_token, hash_token
@@ -28,8 +30,10 @@ from app.modules.organizations.enums import MembershipRole
 from app.modules.organizations.models import Organization
 from app.modules.projects import queries as project_queries
 from app.modules.projects.enums import DeploymentSourceMode
-from app.modules.projects.models import Project, ProjectDeployToken
+from app.modules.projects.models import MaintenanceWindow, Project, ProjectDeployToken
 from app.modules.projects.schemas import (
+    MaintenanceWindowCreate,
+    MaintenanceWindowRead,
     OrganizationOverviewRead,
     OverviewKpisRead,
     ProjectCreate,
@@ -554,3 +558,111 @@ def authenticate_deploy_token(db: Session, raw_token: str) -> tuple[ProjectDeplo
     token_row.last_used_at = utcnow()
     db.flush()
     return token_row, project
+
+
+def to_maintenance_window_read(
+    window: MaintenanceWindow, *, now: datetime | None = None
+) -> MaintenanceWindowRead:
+    """Serialize MaintenanceWindow ORM row with computed active flag."""
+    ref = now or utcnow()
+    return MaintenanceWindowRead(
+        id=window.id,
+        organization_id=window.organization_id,
+        project_id=window.project_id,
+        title=window.title,
+        reason=window.reason,
+        monitor_ids=list(window.monitor_ids) if window.monitor_ids else None,
+        starts_at=window.starts_at,
+        ends_at=window.ends_at,
+        active=window.starts_at <= ref < window.ends_at,
+        created_by_user_id=window.created_by_user_id,
+        created_at=window.created_at,
+    )
+
+
+def create_maintenance_window(
+    db: Session,
+    project: Project,
+    user: User,
+    data: MaintenanceWindowCreate,
+    *,
+    request_ctx: AuditRequestContext | None = None,
+) -> MaintenanceWindow:
+    """Schedule a project or monitor-scoped maintenance window."""
+    monitor_ids: list[UUID] | None = None
+    if data.monitor_ids:
+        unique_ids = list(dict.fromkeys(data.monitor_ids))
+        mon_tbl = table("monitors", column("id"), column("project_id"), column("deleted_at"))
+        found = db.scalars(
+            select(mon_tbl.c.id).where(
+                mon_tbl.c.project_id == project.id,
+                mon_tbl.c.id.in_(unique_ids),
+                mon_tbl.c.deleted_at.is_(None),
+            )
+        ).all()
+        if len(found) != len(unique_ids):
+            raise ValidationFailedError(
+                message="One or more monitor_ids do not belong to this project.",
+                details={"fields": [{"field": "monitor_ids", "message": "Invalid monitor ID."}]},
+            )
+        monitor_ids = unique_ids
+
+    window = MaintenanceWindow(
+        organization_id=project.organization_id,
+        project_id=project.id,
+        title=data.title.strip(),
+        reason=data.reason.strip() if data.reason and data.reason.strip() else None,
+        monitor_ids=monitor_ids,
+        starts_at=data.starts_at,
+        ends_at=data.ends_at,
+        created_by_user_id=user.id,
+    )
+    db.add(window)
+    db.flush()
+
+    audit_service.record(
+        db,
+        organization_id=project.organization_id,
+        actor_type=ActorType.USER,
+        actor_user_id=user.id,
+        action="maintenance_window.created",
+        target_type="maintenance_window",
+        target_id=str(window.id),
+        metadata={"project_id": str(project.id), "title": window.title},
+        request_ctx=request_ctx,
+    )
+    return window
+
+
+def delete_maintenance_window(
+    db: Session,
+    project: Project,
+    window_id: UUID,
+    user: User,
+    *,
+    request_ctx: AuditRequestContext | None = None,
+) -> None:
+    """Delete a scheduled maintenance window belonging to the project."""
+    window = db.scalar(
+        select(MaintenanceWindow).where(
+            MaintenanceWindow.id == window_id,
+            MaintenanceWindow.project_id == project.id,
+        )
+    )
+    if window is None:
+        raise NotFoundError("Maintenance window not found.")
+
+    title = window.title
+    audit_service.record(
+        db,
+        organization_id=project.organization_id,
+        actor_type=ActorType.USER,
+        actor_user_id=user.id,
+        action="maintenance_window.deleted",
+        target_type="maintenance_window",
+        target_id=str(window_id),
+        metadata={"project_id": str(project.id), "title": title},
+        request_ctx=request_ctx,
+    )
+    db.delete(window)
+    db.flush()

@@ -42,6 +42,9 @@ class CheckResult(Base):
     region: Mapped[str] = mapped_column(
         String(32), nullable=False, default="us-east", server_default=text("'us-east'")
     )
+    in_maintenance: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     attempt: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=1, server_default=text("1")
     )

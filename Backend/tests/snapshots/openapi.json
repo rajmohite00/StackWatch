@@ -1713,6 +1713,149 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/maintenance-windows": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List Maintenance Windows",
+        "description": "List scheduled and active maintenance windows for a project.",
+        "operationId": "list_maintenance_windows_api_v1_projects__project_id__maintenance_windows_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_list_MaintenanceWindowRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create Maintenance Window",
+        "description": "Schedule a project maintenance window excluded from uptime and alerts.",
+        "operationId": "create_maintenance_window_api_v1_projects__project_id__maintenance_windows_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceWindowCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_MaintenanceWindowRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/maintenance-windows/{window_id}": {
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Delete Maintenance Window",
+        "description": "Delete a maintenance window.",
+        "operationId": "delete_maintenance_window_api_v1_projects__project_id__maintenance_windows__window_id__delete",
+        "parameters": [
+          {
+            "name": "window_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Window Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/monitors": {
       "get": {
         "tags": [
@@ -6145,6 +6288,11 @@
             "type": "integer",
             "title": "Attempt"
           },
+          "in_maintenance": {
+            "type": "boolean",
+            "title": "In Maintenance",
+            "default": false
+          },
           "success": {
             "type": "boolean",
             "title": "Success"
@@ -8905,6 +9053,158 @@
         "type": "object",
         "title": "LoginResponse",
         "description": "Login result: full user data when authenticated or a 2FA challenge."
+      },
+      "MaintenanceWindowCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "monitor_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monitor Ids"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "MaintenanceWindowCreate",
+        "description": "Payload to schedule a project or monitor-scoped maintenance window."
+      },
+      "MaintenanceWindowRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "monitor_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monitor Ids"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization_id",
+          "project_id",
+          "title",
+          "reason",
+          "monitor_ids",
+          "starts_at",
+          "ends_at",
+          "active",
+          "created_by_user_id",
+          "created_at"
+        ],
+        "title": "MaintenanceWindowRead",
+        "description": "Public representation of a scheduled maintenance window."
       },
       "MemberUserRead": {
         "properties": {
@@ -11919,6 +12219,18 @@
         ],
         "title": "SingleResponse[LoginResponse]"
       },
+      "SingleResponse_MaintenanceWindowRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MaintenanceWindowRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[MaintenanceWindowRead]"
+      },
       "SingleResponse_MembershipRead_": {
         "properties": {
           "data": {
@@ -12336,6 +12648,22 @@
           "data"
         ],
         "title": "SingleResponse[list[InvitationRead]]"
+      },
+      "SingleResponse_list_MaintenanceWindowRead__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceWindowRead"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[list[MaintenanceWindowRead]]"
       },
       "SingleResponse_list_MembershipRead__": {
         "properties": {

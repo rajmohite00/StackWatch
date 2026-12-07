@@ -140,6 +140,7 @@ def list_monitor_checks(
                 checked_at=r.checked_at,
                 region=r.region,
                 attempt=r.attempt,
+                in_maintenance=r.in_maintenance,
                 success=r.success,
                 status_code=r.status_code,
                 response_time_ms=r.response_time_ms,

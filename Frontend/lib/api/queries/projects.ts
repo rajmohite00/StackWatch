@@ -11,6 +11,8 @@ export type DeployTokenRead = components["schemas"]["DeployTokenRead"];
 export type DeployTokenCreatedRead = components["schemas"]["DeployTokenCreatedRead"];
 export type PublicProjectStatusRead = components["schemas"]["PublicProjectStatusRead"];
 export type ErrorEventRead = components["schemas"]["ErrorEventRead"];
+export type MaintenanceWindowRead = components["schemas"]["MaintenanceWindowRead"];
+export type MaintenanceWindowCreateInput = components["schemas"]["MaintenanceWindowCreate"];
 
 export const projectKeys = {
   overview: (orgId: string) => ["org", orgId, "overview"] as const,
@@ -19,6 +21,8 @@ export const projectKeys = {
   summary: (projectId: string, tz: string) => ["project", projectId, "summary", tz] as const,
   deployTokens: (projectId: string) => ["project", projectId, "deploy-tokens"] as const,
   errorEvents: (projectId: string) => ["project", projectId, "error-events"] as const,
+  maintenanceWindows: (projectId: string) =>
+    ["project", projectId, "maintenance-windows"] as const,
   publicStatus: (slug: string, tz: string) => ["public", "status", slug, tz] as const,
 };
 
@@ -122,4 +126,30 @@ export async function createDeployToken(
 
 export async function revokeDeployToken(projectId: string, tokenId: string): Promise<void> {
   await apiFetch<void>(`/projects/${projectId}/deploy-tokens/${tokenId}`, { method: "DELETE" });
+}
+
+export const projectMaintenanceWindowsQueryOptions = (projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.maintenanceWindows(projectId),
+    queryFn: () =>
+      apiFetch<{ data: MaintenanceWindowRead[] }>(
+        `/projects/${projectId}/maintenance-windows`
+      ).then((r) => r.data),
+  });
+
+export async function createMaintenanceWindow(
+  projectId: string,
+  input: MaintenanceWindowCreateInput
+): Promise<MaintenanceWindowRead> {
+  const res = await apiFetch<{ data: MaintenanceWindowRead }>(
+    `/projects/${projectId}/maintenance-windows`,
+    { method: "POST", body: input }
+  );
+  return res.data;
+}
+
+export async function deleteMaintenanceWindow(projectId: string, windowId: string): Promise<void> {
+  await apiFetch<void>(`/projects/${projectId}/maintenance-windows/${windowId}`, {
+    method: "DELETE",
+  });
 }

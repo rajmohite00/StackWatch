@@ -236,6 +236,21 @@ Index: `ux_projects_org_slug_active (organization_id, slug) WHERE deleted_at IS 
 | last_used_at, revoked_at | timestamptz | |
 | created_at | timestamptz | NN |
 
+#### `maintenance_windows`
+| Column | Type | Constraints |
+|---|---|---|
+| id | uuid | PK |
+| organization_id | uuid | FK → organizations.id CASCADE, NN |
+| project_id | uuid | FK → projects.id CASCADE, NN |
+| title | varchar(120) | NN |
+| reason | varchar(500) | |
+| monitor_ids | uuid[] | NULL = all monitors in project |
+| starts_at, ends_at | timestamptz | NN (`ends_at > starts_at`) |
+| created_by_user_id | uuid | FK → users.id SET NULL |
+| created_at, updated_at | timestamptz | NN |
+
+Index: `ix_maintenance_windows_project_time (project_id, starts_at, ends_at)`.
+
 #### `code_access_grants`
 | Column | Type | Constraints |
 |---|---|---|
@@ -299,6 +314,7 @@ Indexes: `ix_monitors_due (next_check_at) WHERE status='active' AND deleted_at I
 | organization_id | uuid | NN | Denormalized (no FK, for speed) |
 | scheduled_at | timestamptz | NN | |
 | region | varchar(32) | NN default `us-east` | Worker region executing this probe |
+| in_maintenance | boolean | NN default false | True when active maintenance window suppressed incidents/uptime |
 | attempt | smallint | NN default 1 | 1 = scheduled, 2+ = confirmation |
 | success | boolean | NN | |
 | status_code | smallint | | |
@@ -630,7 +646,7 @@ Retention: 14 days (payloads may contain commit messages).
   - `app.current_user_id` — authenticated user UUID bound by `get_auth_context`.
   - `app.rls_bypass` — `'on'` strictly for background maintenance/system tasks outside tenant request scope.
 - **Helper function:** `public.app_has_org_access(target_org_id uuid)` (`STABLE SECURITY DEFINER`, `SET search_path = public`) returns `true` when `app.rls_bypass = 'on'`, when `target_org_id = nullif(current_setting('app.current_org_id', true), '')::uuid`, or (when `app.current_org_id` is unset/empty) when `memberships` links `(target_org_id, nullif(current_setting('app.current_user_id', true), '')::uuid)`.
-- **Covered tables:** `organizations`, `memberships`, `audit_logs`, `incident_events`, `ai_feedback`, and all 20 additional `organization_id` tenant tables (`ai_analyses`, `check_results` + partitions, `check_rollups_hourly`, `code_access_grants`, `code_suggestions`, `deployment_comparisons`, `deployments`, `error_events`, `github_installations`, `incidents`, `invitations`, `monitors`, `notification_channels`, `notification_deliveries`, `project_deploy_tokens`, `projects`, `pull_request_proposals`, `reports`, `repositories`, `ssl_checks`).
+- **Covered tables:** `organizations`, `memberships`, `audit_logs`, `incident_events`, `ai_feedback`, and all 21 additional `organization_id` tenant tables (`ai_analyses`, `check_results` + partitions, `check_rollups_hourly`, `code_access_grants`, `code_suggestions`, `deployment_comparisons`, `deployments`, `error_events`, `github_installations`, `incidents`, `invitations`, `maintenance_windows`, `monitors`, `notification_channels`, `notification_deliveries`, `project_deploy_tokens`, `projects`, `pull_request_proposals`, `reports`, `repositories`, `ssl_checks`).
 
 ## 4. Retention summary (enforced by `maintenance.retention_cleanup`)
 

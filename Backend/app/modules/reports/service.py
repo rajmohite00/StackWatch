@@ -21,6 +21,7 @@ from app.core.time import format_iso_utc, utcnow
 from app.modules.audit import service as audit_service
 from app.modules.audit.enums import ActorType
 from app.modules.audit.schemas import AuditRequestContext
+from app.modules.checks.enums import CheckErrorKind
 from app.modules.checks.models import CheckResult, CheckRollupHourly
 from app.modules.deployments.models import Deployment
 from app.modules.incidents.models import Incident
@@ -249,6 +250,8 @@ def _build_uptime_dataset(
         )
         per_day_latencies: dict[tuple[str, UUID], list[int]] = defaultdict(list)
         for chk in raw_checks:
+            if chk.in_maintenance or chk.error_kind == CheckErrorKind.INTERNAL_ERROR:
+                continue
             day_key = chk.checked_at.date().isoformat()
             entry = buckets[(day_key, chk.monitor_id)]
             entry["total"] += 1

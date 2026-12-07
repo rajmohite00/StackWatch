@@ -27,12 +27,16 @@ import {
   revokeProjectCodeAccess,
   type CodeAccessScope,
 } from "@/lib/api/queries/github";
+import { monitorsListQueryOptions } from "@/lib/api/queries/monitors";
 import {
   createDeployToken,
+  createMaintenanceWindow,
+  deleteMaintenanceWindow,
   deleteProject,
   deployTokensQueryOptions,
   projectDetailQueryOptions,
   projectKeys,
+  projectMaintenanceWindowsQueryOptions,
   revokeDeployToken,
   updateProject,
 } from "@/lib/api/queries/projects";
@@ -40,6 +44,11 @@ import type { components } from "@/lib/api/schema";
 import { can } from "@/lib/permissions";
 
 type DeploymentSourceMode = components["schemas"]["DeploymentSourceMode"];
+
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 export default function ProjectSettingsPage() {
   const params = useParams<{ orgSlug: string; projectId: string }>();
@@ -54,6 +63,14 @@ export default function ProjectSettingsPage() {
   const tokensQuery = useQuery({
     ...deployTokensQueryOptions(params.projectId),
     enabled: isAdmin,
+  });
+  const maintenanceWindowsQuery = useQuery({
+    ...projectMaintenanceWindowsQueryOptions(params.projectId),
+    enabled: Boolean(params.projectId),
+  });
+  const monitorsQuery = useQuery({
+    ...monitorsListQueryOptions(params.projectId),
+    enabled: canEdit && Boolean(params.projectId),
   });
   const installationsQuery = useQuery({
     ...githubInstallationsQueryOptions(org?.id ?? ""),
@@ -92,6 +109,15 @@ export default function ProjectSettingsPage() {
   const [tokenName, setTokenName] = useState("");
   const [creatingToken, setCreatingToken] = useState(false);
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
+
+  const [maintTitle, setMaintTitle] = useState("");
+  const [maintReason, setMaintReason] = useState("");
+  const [maintStartsAt, setMaintStartsAt] = useState(() => toLocalDateTimeInput(new Date()));
+  const [maintEndsAt, setMaintEndsAt] = useState(() =>
+    toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000))
+  );
+  const [maintMonitorIds, setMaintMonitorIds] = useState<string[]>([]);
+  const [savingMaint, setSavingMaint] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -262,6 +288,53 @@ export default function ProjectSettingsPage() {
       toast.success("Deploy token revoked.");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to revoke token.");
+    }
+  }
+
+  async function handleCreateMaintenanceWindow(e: React.FormEvent) {
+    e.preventDefault();
+    if (!maintStartsAt || !maintEndsAt) {
+      toast.error("Please select start and end times.");
+      return;
+    }
+    const startDate = new Date(maintStartsAt);
+    const endDate = new Date(maintEndsAt);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+      toast.error("End time must be after start time.");
+      return;
+    }
+    setSavingMaint(true);
+    try {
+      await createMaintenanceWindow(params.projectId, {
+        title: maintTitle.trim(),
+        reason: maintReason.trim() || null,
+        starts_at: startDate.toISOString(),
+        ends_at: endDate.toISOString(),
+        monitor_ids: maintMonitorIds.length > 0 ? maintMonitorIds : null,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: projectKeys.maintenanceWindows(params.projectId),
+      });
+      setMaintTitle("");
+      setMaintReason("");
+      setMaintMonitorIds([]);
+      toast.success("Maintenance window scheduled.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to schedule maintenance window.");
+    } finally {
+      setSavingMaint(false);
+    }
+  }
+
+  async function handleDeleteMaintenanceWindow(windowId: string) {
+    try {
+      await deleteMaintenanceWindow(params.projectId, windowId);
+      await queryClient.invalidateQueries({
+        queryKey: projectKeys.maintenanceWindows(params.projectId),
+      });
+      toast.success("Maintenance window removed.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to remove maintenance window.");
     }
   }
 
@@ -682,6 +755,146 @@ export default function ProjectSettingsPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Maintenance windows</CardTitle>
+          <CardDescription>
+            Checks executed inside an active maintenance window are excluded from uptime percentages
+            and do not trigger incidents or alerts.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {canEdit && (
+            <form
+              onSubmit={(e) => void handleCreateMaintenanceWindow(e)}
+              className="space-y-3 rounded-lg border border-border p-3"
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="mw-title">Title</Label>
+                <Input
+                  id="mw-title"
+                  required
+                  maxLength={120}
+                  placeholder="Database primary upgrade"
+                  value={maintTitle}
+                  onChange={(e) => setMaintTitle(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="mw-starts">Starts at</Label>
+                  <Input
+                    id="mw-starts"
+                    type="datetime-local"
+                    required
+                    value={maintStartsAt}
+                    onChange={(e) => setMaintStartsAt(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="mw-ends">Ends at</Label>
+                  <Input
+                    id="mw-ends"
+                    type="datetime-local"
+                    required
+                    value={maintEndsAt}
+                    onChange={(e) => setMaintEndsAt(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="mw-reason">Reason (optional)</Label>
+                <Input
+                  id="mw-reason"
+                  maxLength={500}
+                  placeholder="Rolling PostgreSQL major version migration"
+                  value={maintReason}
+                  onChange={(e) => setMaintReason(e.target.value)}
+                />
+              </div>
+              {(monitorsQuery.data ?? []).length > 0 && (
+                <div className="space-y-1.5">
+                  <Label>Scope (leave unchecked for all project monitors)</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {(monitorsQuery.data ?? []).map((mon) => {
+                      const selected = maintMonitorIds.includes(mon.id);
+                      return (
+                        <button
+                          key={mon.id}
+                          type="button"
+                          onClick={() =>
+                            setMaintMonitorIds((prev) =>
+                              selected ? prev.filter((id) => id !== mon.id) : [...prev, mon.id]
+                            )
+                          }
+                          className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                            selected
+                              ? "border-primary bg-primary/10 text-text"
+                              : "border-border bg-surface text-muted hover:text-text"
+                          }`}
+                        >
+                          {mon.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <Button type="submit" size="sm" disabled={savingMaint}>
+                {savingMaint ? "Scheduling…" : "Schedule maintenance window"}
+              </Button>
+            </form>
+          )}
+
+          <div className="space-y-2">
+            {(maintenanceWindowsQuery.data ?? []).length === 0 ? (
+              <p className="text-xs text-muted">No maintenance windows scheduled.</p>
+            ) : (
+              (maintenanceWindowsQuery.data ?? []).map((win) => {
+                const ended = new Date(win.ends_at).getTime() <= Date.now();
+                return (
+                  <div
+                    key={win.id}
+                    className="flex items-start justify-between gap-3 rounded-lg border border-border p-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-text">{win.title}</span>
+                        <Badge
+                          variant={win.active ? "warning" : ended ? "default" : "secondary"}
+                        >
+                          {win.active ? "Active" : ended ? "Completed" : "Scheduled"}
+                        </Badge>
+                        <Badge variant="secondary">
+                          {win.monitor_ids && win.monitor_ids.length > 0
+                            ? `${win.monitor_ids.length} monitor(s)`
+                            : "All monitors"}
+                        </Badge>
+                      </div>
+                      {win.reason && <p className="text-xs text-muted">{win.reason}</p>}
+                      <p className="text-xs text-muted">
+                        {new Date(win.starts_at).toLocaleString()} →{" "}
+                        {new Date(win.ends_at).toLocaleString()}
+                      </p>
+                    </div>
+                    {canEdit && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void handleDeleteMaintenanceWindow(win.id)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {isAdmin && (
         <Card>

@@ -708,6 +708,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/maintenance-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Maintenance Windows
+         * @description List scheduled and active maintenance windows for a project.
+         */
+        get: operations["list_maintenance_windows_api_v1_projects__project_id__maintenance_windows_get"];
+        put?: never;
+        /**
+         * Create Maintenance Window
+         * @description Schedule a project maintenance window excluded from uptime and alerts.
+         */
+        post: operations["create_maintenance_window_api_v1_projects__project_id__maintenance_windows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/maintenance-windows/{window_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Maintenance Window
+         * @description Delete a maintenance window.
+         */
+        delete: operations["delete_maintenance_window_api_v1_projects__project_id__maintenance_windows__window_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/monitors": {
         parameters: {
             query?: never;
@@ -2074,6 +2118,11 @@ export interface components {
             region: string;
             /** Attempt */
             attempt: number;
+            /**
+             * In Maintenance
+             * @default false
+             */
+            in_maintenance: boolean;
             /** Success */
             success: boolean;
             /** Status Code */
@@ -3198,6 +3247,74 @@ export interface components {
             totp_enabled: boolean;
             /** Created At */
             created_at?: string | null;
+        };
+        /**
+         * MaintenanceWindowCreate
+         * @description Payload to schedule a project or monitor-scoped maintenance window.
+         */
+        MaintenanceWindowCreate: {
+            /** Title */
+            title: string;
+            /** Reason */
+            reason?: string | null;
+            /** Monitor Ids */
+            monitor_ids?: string[] | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+        };
+        /**
+         * MaintenanceWindowRead
+         * @description Public representation of a scheduled maintenance window.
+         */
+        MaintenanceWindowRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Title */
+            title: string;
+            /** Reason */
+            reason: string | null;
+            /** Monitor Ids */
+            monitor_ids: string[] | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Active */
+            active: boolean;
+            /** Created By User Id */
+            created_by_user_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * MemberUserRead
@@ -4359,6 +4476,10 @@ export interface components {
         SingleResponse_LoginResponse_: {
             data: components["schemas"]["LoginResponse"];
         };
+        /** SingleResponse[MaintenanceWindowRead] */
+        SingleResponse_MaintenanceWindowRead_: {
+            data: components["schemas"]["MaintenanceWindowRead"];
+        };
         /** SingleResponse[MembershipRead] */
         SingleResponse_MembershipRead_: {
             data: components["schemas"]["MembershipRead"];
@@ -4490,6 +4611,11 @@ export interface components {
         SingleResponse_list_InvitationRead__: {
             /** Data */
             data: components["schemas"]["InvitationRead"][];
+        };
+        /** SingleResponse[list[MaintenanceWindowRead]] */
+        SingleResponse_list_MaintenanceWindowRead__: {
+            /** Data */
+            data: components["schemas"]["MaintenanceWindowRead"][];
         };
         /** SingleResponse[list[MembershipRead]] */
         SingleResponse_list_MembershipRead__: {
@@ -6090,6 +6216,102 @@ export interface operations {
             header?: never;
             path: {
                 token_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_maintenance_windows_api_v1_projects__project_id__maintenance_windows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_MaintenanceWindowRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_maintenance_window_api_v1_projects__project_id__maintenance_windows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceWindowCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_MaintenanceWindowRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_maintenance_window_api_v1_projects__project_id__maintenance_windows__window_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                window_id: string;
                 project_id: string;
             };
             cookie?: never;

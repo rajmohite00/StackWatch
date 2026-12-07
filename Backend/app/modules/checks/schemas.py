@@ -27,6 +27,7 @@ class CheckResultRead(BaseModel):
     checked_at: datetime
     region: str = "us-east"
     attempt: int
+    in_maintenance: bool = False
     success: bool
     status_code: int | None = None
     response_time_ms: int | None = None
