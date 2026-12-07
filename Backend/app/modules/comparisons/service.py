@@ -330,7 +330,7 @@ def evaluate_deployment(
         )
         row_id = db.scalar(upsert_stmt)
         if row_id is not None:
-            comp_obj = db.get(DeploymentComparison, row_id)
+            comp_obj = db.get(DeploymentComparison, row_id, populate_existing=True)
             if comp_obj is not None:
                 saved.append(comp_obj)
 
