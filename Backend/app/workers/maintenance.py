@@ -26,27 +26,29 @@ AUDIT_RETENTION_DAYS = 365
 def manage_check_partitions(db: Session) -> dict[str, int]:
     """Create daily partitions 7 days ahead and drop partitions older than 30 days."""
     today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    created = 0
-    for offset in range(0, 8):
-        day = today + timedelta(days=offset)
-        next_day = day + timedelta(days=1)
-        part_name = f"check_results_p{day.strftime('%Y%m%d')}"
-        db.execute(
-            text(
-                f"CREATE TABLE IF NOT EXISTS {part_name} PARTITION OF check_results "
-                f"FOR VALUES FROM ('{day.isoformat()}') TO ('{next_day.isoformat()}')"
-            )
-        )
-        created += 1
-
-    cutoff_str = (today - timedelta(days=RAW_RETENTION_DAYS)).strftime("%Y%m%d")
-    dropped = 0
     existing = db.scalars(
         text(
             "SELECT tablename FROM pg_tables "
             "WHERE schemaname = 'public' AND tablename LIKE 'check_results_p%'"
         )
     ).all()
+    existing_set = {str(name) for name in existing}
+    created = 0
+    for offset in range(0, 8):
+        day = today + timedelta(days=offset)
+        next_day = day + timedelta(days=1)
+        part_name = f"check_results_p{day.strftime('%Y%m%d')}"
+        if part_name not in existing_set:
+            db.execute(
+                text(
+                    f"CREATE TABLE IF NOT EXISTS {part_name} PARTITION OF check_results "
+                    f"FOR VALUES FROM ('{day.isoformat()}') TO ('{next_day.isoformat()}')"
+                )
+            )
+        created += 1
+
+    cutoff_str = (today - timedelta(days=RAW_RETENTION_DAYS)).strftime("%Y%m%d")
+    dropped = 0
     for table_name in existing:
         suffix = str(table_name).removeprefix("check_results_p")
         if len(suffix) == 8 and suffix.isdigit() and suffix < cutoff_str:
