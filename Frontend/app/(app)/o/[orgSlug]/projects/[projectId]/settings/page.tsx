@@ -119,6 +119,18 @@ export default function ProjectSettingsPage() {
   const [maintMonitorIds, setMaintMonitorIds] = useState<string[]>([]);
   const [savingMaint, setSavingMaint] = useState(false);
 
+  const [threshErrorRatePct, setThreshErrorRatePct] = useState("2");
+  const [threshMinFailed, setThreshMinFailed] = useState("3");
+  const [threshP95Ratio, setThreshP95Ratio] = useState("1.3");
+  const [threshP95MinDiff, setThreshP95MinDiff] = useState("100");
+  const [threshP50Ratio, setThreshP50Ratio] = useState("1.25");
+  const [threshP50MinDiff, setThreshP50MinDiff] = useState("50");
+  const [thresh5xxPct, setThresh5xxPct] = useState("5");
+  const [threshMinBefore, setThreshMinBefore] = useState("20");
+  const [threshMinAfterEarly, setThreshMinAfterEarly] = useState("10");
+  const [threshMinAfterFinal, setThreshMinAfterFinal] = useState("20");
+  const [savingThresholds, setSavingThresholds] = useState(false);
+
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -143,6 +155,19 @@ export default function ProjectSettingsPage() {
       setDeploymentSource(project.deployment_source ?? "api_only");
       setDeploymentBranch(project.deployment_branch ?? "");
       setDeploymentWorkflow(project.deployment_workflow_name ?? "");
+      if (project.regression_thresholds) {
+        const rt = project.regression_thresholds;
+        setThreshErrorRatePct(String(Number(((rt.error_rate_delta ?? 0.02) * 100).toFixed(2))));
+        setThreshMinFailed(String(rt.error_rate_min_failed_checks ?? 3));
+        setThreshP95Ratio(String(rt.p95_ratio ?? 1.3));
+        setThreshP95MinDiff(String(rt.p95_min_diff_ms ?? 100));
+        setThreshP50Ratio(String(rt.p50_ratio ?? 1.25));
+        setThreshP50MinDiff(String(rt.p50_min_diff_ms ?? 50));
+        setThresh5xxPct(String(Number(((rt.new_5xx_after_min_share ?? 0.05) * 100).toFixed(2))));
+        setThreshMinBefore(String(rt.min_before_samples ?? 20));
+        setThreshMinAfterEarly(String(rt.min_after_samples_early ?? 10));
+        setThreshMinAfterFinal(String(rt.min_after_samples_final ?? 20));
+      }
     }
   }, [project]);
 
@@ -189,6 +214,48 @@ export default function ProjectSettingsPage() {
       );
     } finally {
       setSavingPublicStatus(false);
+    }
+  }
+
+  async function handleSaveRegressionThresholds(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingThresholds(true);
+    try {
+      await updateProject(params.projectId, {
+        regression_thresholds: {
+          error_rate_delta: Number(threshErrorRatePct) / 100,
+          error_rate_min_failed_checks: Math.round(Number(threshMinFailed)),
+          p95_ratio: Number(threshP95Ratio),
+          p95_min_diff_ms: Math.round(Number(threshP95MinDiff)),
+          p50_ratio: Number(threshP50Ratio),
+          p50_min_diff_ms: Math.round(Number(threshP50MinDiff)),
+          new_5xx_after_min_share: Number(thresh5xxPct) / 100,
+          min_before_samples: Math.round(Number(threshMinBefore)),
+          min_after_samples_early: Math.round(Number(threshMinAfterEarly)),
+          min_after_samples_final: Math.round(Number(threshMinAfterFinal)),
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
+      toast.success("Regression thresholds updated.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to save regression thresholds.");
+    } finally {
+      setSavingThresholds(false);
+    }
+  }
+
+  async function handleResetRegressionThresholds() {
+    setSavingThresholds(true);
+    try {
+      await updateProject(params.projectId, { regression_thresholds: null });
+      await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
+      toast.success("Regression thresholds reset to platform defaults.");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Failed to reset regression thresholds."
+      );
+    } finally {
+      setSavingThresholds(false);
     }
   }
 
@@ -893,6 +960,176 @@ export default function ProjectSettingsPage() {
               })
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle>Regression thresholds</CardTitle>
+              <CardDescription>
+                Customize before/after deployment comparison rules (R1–R4) and minimum sample gates
+                for this project.
+              </CardDescription>
+            </div>
+            <Badge variant={project.regression_thresholds?.is_custom ? "warning" : "secondary"}>
+              {project.regression_thresholds?.is_custom ? "Custom" : "Platform defaults"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={(e) => void handleSaveRegressionThresholds(e)} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-error-pct">Error rate delta threshold (%)</Label>
+                <Input
+                  id="rt-error-pct"
+                  type="number"
+                  step="0.1"
+                  min={0.1}
+                  max={50}
+                  disabled={!isAdmin}
+                  value={threshErrorRatePct}
+                  onChange={(e) => setThreshErrorRatePct(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-min-failed">Min failed checks (R1)</Label>
+                <Input
+                  id="rt-min-failed"
+                  type="number"
+                  step="1"
+                  min={1}
+                  max={100}
+                  disabled={!isAdmin}
+                  value={threshMinFailed}
+                  onChange={(e) => setThreshMinFailed(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-p95-ratio">p95 latency multiplier (x)</Label>
+                <Input
+                  id="rt-p95-ratio"
+                  type="number"
+                  step="0.05"
+                  min={1.05}
+                  max={5}
+                  disabled={!isAdmin}
+                  value={threshP95Ratio}
+                  onChange={(e) => setThreshP95Ratio(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-p95-diff">p95 minimum delta (ms)</Label>
+                <Input
+                  id="rt-p95-diff"
+                  type="number"
+                  step="10"
+                  min={10}
+                  max={10000}
+                  disabled={!isAdmin}
+                  value={threshP95MinDiff}
+                  onChange={(e) => setThreshP95MinDiff(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-p50-ratio">p50 latency multiplier (x)</Label>
+                <Input
+                  id="rt-p50-ratio"
+                  type="number"
+                  step="0.05"
+                  min={1.05}
+                  max={5}
+                  disabled={!isAdmin}
+                  value={threshP50Ratio}
+                  onChange={(e) => setThreshP50Ratio(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-p50-diff">p50 minimum delta (ms)</Label>
+                <Input
+                  id="rt-p50-diff"
+                  type="number"
+                  step="10"
+                  min={10}
+                  max={10000}
+                  disabled={!isAdmin}
+                  value={threshP50MinDiff}
+                  onChange={(e) => setThreshP50MinDiff(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-5xx-pct">New 5xx share threshold (%)</Label>
+                <Input
+                  id="rt-5xx-pct"
+                  type="number"
+                  step="0.5"
+                  min={0.5}
+                  max={50}
+                  disabled={!isAdmin}
+                  value={thresh5xxPct}
+                  onChange={(e) => setThresh5xxPct(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-min-before">Min before samples</Label>
+                <Input
+                  id="rt-min-before"
+                  type="number"
+                  step="1"
+                  min={5}
+                  max={500}
+                  disabled={!isAdmin}
+                  value={threshMinBefore}
+                  onChange={(e) => setThreshMinBefore(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-min-after-early">Min after samples (early)</Label>
+                <Input
+                  id="rt-min-after-early"
+                  type="number"
+                  step="1"
+                  min={3}
+                  max={200}
+                  disabled={!isAdmin}
+                  value={threshMinAfterEarly}
+                  onChange={(e) => setThreshMinAfterEarly(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rt-min-after-final">Min after samples (final)</Label>
+                <Input
+                  id="rt-min-after-final"
+                  type="number"
+                  step="1"
+                  min={5}
+                  max={500}
+                  disabled={!isAdmin}
+                  value={threshMinAfterFinal}
+                  onChange={(e) => setThreshMinAfterFinal(e.target.value)}
+                />
+              </div>
+            </div>
+            {isAdmin && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" disabled={savingThresholds}>
+                  {savingThresholds ? "Saving…" : "Save thresholds"}
+                </Button>
+                {project.regression_thresholds?.is_custom && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={savingThresholds}
+                    onClick={() => void handleResetRegressionThresholds()}
+                  >
+                    Reset to defaults
+                  </Button>
+                )}
+              </div>
+            )}
+          </form>
         </CardContent>
       </Card>
 

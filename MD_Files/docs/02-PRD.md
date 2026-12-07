@@ -289,6 +289,11 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-28.2 Monitor checks executing during an active maintenance window record `CheckResult.in_maintenance = true`, never open or escalate incidents or dispatch alert notifications, and are excluded from uptime percentages, hourly rollups, and uptime reports.
 - AC-28.1 Given an active maintenance window covering a monitor whose target returns HTTP 500, running checks records `in_maintenance = true` without creating an incident or sending alerts, and `GET /projects/{project_id}/summary` / `GET /monitors/{monitor_id}/metrics` exclude those samples from uptime calculation.
 
+### F-29 Per-project regression thresholds (Phase 11.8)
+- FR-29.1 Organization admins/owners can customize or reset a project's deployment regression thresholds via `PATCH /projects/{project_id}` (`regression_thresholds`: `error_rate_delta`, `error_rate_min_failed_checks`, `p95_ratio`, `p95_min_diff_ms`, `p50_ratio`, `p50_min_diff_ms`, `new_5xx_after_min_share`, `min_before_samples`, `min_after_samples_early`, `min_after_samples_final`), recording an audit entry `project.regression_thresholds_updated`. Passing `regression_thresholds: null` resets to platform defaults.
+- FR-29.2 `evaluate_deployment` evaluates before/after deployment windows using the project's resolved thresholds (falling back to platform defaults when unset), overriding R1–R4 and minimum sample gates per project.
+- AC-29.1 Given custom per-project thresholds tightened on `p95_ratio` and `p95_min_diff_ms`, when a deployment has latency degradation below platform defaults (`1.30x / 100 ms`) but above the project's custom thresholds, `evaluate_deployment` records `REGRESSED` and opens a `performance_regression` incident; non-admin updates fail with `403 forbidden`, and `regression_thresholds: null` restores defaults.
+
 ## 5. Non-functional requirements
 
 | ID | Category | Requirement |

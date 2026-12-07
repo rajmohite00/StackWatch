@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from app.modules.comparisons.enums import ComparisonPhase, ComparisonVerdict
+from app.modules.projects.schemas import RegressionThresholdsRead
 
 EARLY_AFTER_MINUTES = 15
 FINAL_AFTER_MINUTES = 60
@@ -78,6 +79,7 @@ def compute_comparison_windows(
     prev_finished_at: datetime | None = None,
     prev_window_samples_if_short: int | None = None,
     next_finished_at: datetime | None = None,
+    min_before_samples: int = MIN_BEFORE_SAMPLES,
 ) -> tuple[datetime, datetime, datetime, datetime, bool]:
     """Compute (before_start, before_end, after_start, after_end, truncated)."""
     after_minutes = EARLY_AFTER_MINUTES if phase == ComparisonPhase.EARLY else FINAL_AFTER_MINUTES
@@ -96,7 +98,7 @@ def compute_comparison_windows(
         and prev_finished_at < finished_at
         and (finished_at - prev_finished_at) < timedelta(hours=SHORT_PREV_DEPLOYMENT_HOURS)
         and prev_window_samples_if_short is not None
-        and prev_window_samples_if_short >= MIN_BEFORE_SAMPLES
+        and prev_window_samples_if_short >= min_before_samples
     ):
         before_start = prev_finished_at
 
@@ -109,8 +111,10 @@ def evaluate_rules(
     before: WindowStats,
     after: WindowStats,
     truncated: bool = False,
+    thresholds: RegressionThresholdsRead | None = None,
 ) -> tuple[ComparisonVerdict, list[dict[str, str]]]:
     """Evaluate regression and improvement rules in deterministic order."""
+    cfg = thresholds or RegressionThresholdsRead()
     reasons: list[dict[str, str]] = []
     if truncated:
         reasons.append(
@@ -121,14 +125,16 @@ def evaluate_rules(
         )
 
     min_after = (
-        MIN_AFTER_SAMPLES_EARLY if phase == ComparisonPhase.EARLY else MIN_AFTER_SAMPLES_FINAL
+        cfg.min_after_samples_early
+        if phase == ComparisonPhase.EARLY
+        else cfg.min_after_samples_final
     )
-    if before.samples < MIN_BEFORE_SAMPLES or after.samples < min_after:
+    if before.samples < cfg.min_before_samples or after.samples < min_after:
         reasons.append(
             {
                 "rule": "insufficient_data",
                 "message": (
-                    f"Need at least {MIN_BEFORE_SAMPLES} before samples and {min_after} after "
+                    f"Need at least {cfg.min_before_samples} before samples and {min_after} after "
                     f"samples (got {before.samples} before, {after.samples} after)."
                 ),
             }
@@ -141,7 +147,7 @@ def evaluate_rules(
     error_delta = after.error_rate - before.error_rate
     if (
         error_delta + _FLOAT_EPS
-    ) >= R1_ERROR_RATE_DELTA and after.failed_count >= R1_MIN_FAILED_CHECKS:
+    ) >= cfg.error_rate_delta and after.failed_count >= cfg.error_rate_min_failed_checks:
         fired_regression = True
         reasons.append(
             {
@@ -159,8 +165,8 @@ def evaluate_rules(
         and before.p95_ms is not None
         and after.p95_ms is not None
         and before.p95_ms > 0
-        and after.p95_ms >= (R2_P95_RATIO * before.p95_ms - _FLOAT_EPS)
-        and (after.p95_ms - before.p95_ms) >= R2_P95_MIN_DIFF_MS
+        and after.p95_ms >= (cfg.p95_ratio * before.p95_ms - _FLOAT_EPS)
+        and (after.p95_ms - before.p95_ms) >= cfg.p95_min_diff_ms
     ):
         fired_regression = True
         reasons.append(
@@ -176,8 +182,8 @@ def evaluate_rules(
         and before.p50_ms is not None
         and after.p50_ms is not None
         and before.p50_ms > 0
-        and after.p50_ms >= (R3_P50_RATIO * before.p50_ms - _FLOAT_EPS)
-        and (after.p50_ms - before.p50_ms) >= R3_P50_MIN_DIFF_MS
+        and after.p50_ms >= (cfg.p50_ratio * before.p50_ms - _FLOAT_EPS)
+        and (after.p50_ms - before.p50_ms) >= cfg.p50_min_diff_ms
     ):
         fired_regression = True
         reasons.append(
@@ -196,7 +202,7 @@ def evaluate_rules(
             continue
         after_share = after_count / after.samples
         before_share = before.status_codes.get(code, 0) / before.samples
-        if (after_share + _FLOAT_EPS) >= R4_AFTER_MIN_SHARE and before_share < (
+        if (after_share + _FLOAT_EPS) >= cfg.new_5xx_after_min_share and before_share < (
             R4_BEFORE_MAX_SHARE - _FLOAT_EPS
         ):
             fired_regression = True

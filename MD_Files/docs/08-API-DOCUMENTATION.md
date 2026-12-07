@@ -146,7 +146,9 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 | `POST /projects/{project_id}/maintenance-windows` | member | `{title, reason?, monitor_ids?, starts_at, ends_at}` | `201 {data: MaintenanceWindow}` |
 | `DELETE /projects/{project_id}/maintenance-windows/{window_id}` | member | — | `204` |
 
-`Project`: `{id, organization_id, name, slug, description, production_url, environment, repository: RepositoryRef|null, deployment_source, deployment_branch, deployment_workflow_name, ai_enabled, public_status_enabled, public_status_slug, public_status_title, public_status_description, code_access: {scope, granted_at}|null, created_at}`
+`Project`: `{id, organization_id, name, slug, description, production_url, environment, repository: RepositoryRef|null, deployment_source, deployment_branch, deployment_workflow_name, ai_enabled, public_status_enabled, public_status_slug, public_status_title, public_status_description, regression_thresholds: {error_rate_delta, error_rate_min_failed_checks, p95_ratio, p95_min_diff_ms, p50_ratio, p50_min_diff_ms, new_5xx_after_min_share, min_before_samples, min_after_samples_early, min_after_samples_final, is_custom}, code_access: {scope, granted_at}|null, created_at}`
+
+> `PATCH /projects/{project_id}` accepts `regression_thresholds` (admin/owner only) with partial overrides or `null` to reset to platform defaults.
 
 ### 5.6 GitHub integration
 

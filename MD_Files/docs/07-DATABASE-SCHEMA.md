@@ -218,6 +218,7 @@ Note: one row per repository per organization; the two installation columns reco
 | public_status_slug | varchar(64) | | Globally unique URL slug across active projects |
 | public_status_title | varchar(120) | | Optional public display header |
 | public_status_description | varchar(500) | | Optional public status subtitle/notice |
+| regression_thresholds | jsonb | | Phase 11.8 per-project regression threshold overrides (`NULL` = platform defaults) |
 | created_at, updated_at | timestamptz | NN | |
 | deleted_at | timestamptz | | |
 

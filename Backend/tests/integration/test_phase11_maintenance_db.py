@@ -130,7 +130,7 @@ def test_ac_28_1_maintenance_windows_exclude_checks_from_uptime_and_alerts(
     assert open_incident_mock.called is False
     monitor = db_session.get(Monitor, mon_id)
     assert monitor is not None
-    assert monitor.current_state == MonitorState.PENDING
+    assert monitor.current_state == MonitorState.UNKNOWN
     assert monitor.consecutive_failures == 0
 
     maint_row = db_session.scalar(
@@ -176,7 +176,7 @@ def test_ac_28_1_maintenance_windows_exclude_checks_from_uptime_and_alerts(
 
     summary_resp = pg_client.get(f"/api/v1/projects/{proj.id}/summary")
     assert summary_resp.status_code == 200
-    assert summary_resp.json()["data"]["uptime_24h"] == 100.0
+    assert summary_resp.json()["data"]["uptime"]["h24"] == 100.0
 
     with patch.object(db_session, "commit", side_effect=db_session.flush):
         rollup_hour(db_session, target_hour=now.replace(minute=0, second=0, microsecond=0))

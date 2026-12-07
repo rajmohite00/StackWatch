@@ -3913,6 +3913,7 @@ export interface components {
             public_status_title?: string | null;
             /** Public Status Description */
             public_status_description?: string | null;
+            regression_thresholds?: components["schemas"]["RegressionThresholdsRead"];
             /** Code Access */
             code_access?: {
                 [key: string]: unknown;
@@ -4010,6 +4011,7 @@ export interface components {
             public_status_title?: string | null;
             /** Public Status Description */
             public_status_description?: string | null;
+            regression_thresholds?: components["schemas"]["RegressionThresholdsUpdate"] | null;
         };
         /**
          * ProjectUptimeRead
@@ -4200,6 +4202,93 @@ export interface components {
             priority: "now" | "soon" | "later";
             /** Evidence Ids */
             evidence_ids: string[];
+        };
+        /**
+         * RegressionThresholdsRead
+         * @description Resolved deployment regression thresholds (platform defaults or project overrides).
+         */
+        RegressionThresholdsRead: {
+            /**
+             * Error Rate Delta
+             * @default 0.02
+             */
+            error_rate_delta: number;
+            /**
+             * Error Rate Min Failed Checks
+             * @default 3
+             */
+            error_rate_min_failed_checks: number;
+            /**
+             * P95 Ratio
+             * @default 1.3
+             */
+            p95_ratio: number;
+            /**
+             * P95 Min Diff Ms
+             * @default 100
+             */
+            p95_min_diff_ms: number;
+            /**
+             * P50 Ratio
+             * @default 1.25
+             */
+            p50_ratio: number;
+            /**
+             * P50 Min Diff Ms
+             * @default 50
+             */
+            p50_min_diff_ms: number;
+            /**
+             * New 5Xx After Min Share
+             * @default 0.05
+             */
+            new_5xx_after_min_share: number;
+            /**
+             * Min Before Samples
+             * @default 20
+             */
+            min_before_samples: number;
+            /**
+             * Min After Samples Early
+             * @default 10
+             */
+            min_after_samples_early: number;
+            /**
+             * Min After Samples Final
+             * @default 20
+             */
+            min_after_samples_final: number;
+            /**
+             * Is Custom
+             * @default false
+             */
+            is_custom: boolean;
+        };
+        /**
+         * RegressionThresholdsUpdate
+         * @description Partial per-project overrides for deployment regression detection.
+         */
+        RegressionThresholdsUpdate: {
+            /** Error Rate Delta */
+            error_rate_delta?: number | null;
+            /** Error Rate Min Failed Checks */
+            error_rate_min_failed_checks?: number | null;
+            /** P95 Ratio */
+            p95_ratio?: number | null;
+            /** P95 Min Diff Ms */
+            p95_min_diff_ms?: number | null;
+            /** P50 Ratio */
+            p50_ratio?: number | null;
+            /** P50 Min Diff Ms */
+            p50_min_diff_ms?: number | null;
+            /** New 5Xx After Min Share */
+            new_5xx_after_min_share?: number | null;
+            /** Min Before Samples */
+            min_before_samples?: number | null;
+            /** Min After Samples Early */
+            min_after_samples_early?: number | null;
+            /** Min After Samples Final */
+            min_after_samples_final?: number | null;
         };
         /**
          * ReportCreateRequest

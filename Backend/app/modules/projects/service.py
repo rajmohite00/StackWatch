@@ -42,6 +42,8 @@ from app.modules.projects.schemas import (
     ProjectSummaryRead,
     ProjectUpdate,
     ProjectUptimeRead,
+    RegressionThresholdsRead,
+    resolve_regression_thresholds,
 )
 from app.modules.users.models import User
 
@@ -187,6 +189,7 @@ def to_project_read(project: Project, *, db: Session | None = None) -> ProjectRe
         public_status_slug=project.public_status_slug,
         public_status_title=project.public_status_title,
         public_status_description=project.public_status_description,
+        regression_thresholds=resolve_regression_thresholds(project.regression_thresholds),
         code_access=_load_active_code_access(db, project.id),
         created_at=project.created_at,
     )
@@ -272,15 +275,20 @@ def update_project(
         "public_status_description",
     }
     touches_public_status = bool(data.model_fields_set & public_status_fields)
+    touches_thresholds = "regression_thresholds" in data.model_fields_set
     if (
         data.ai_enabled is not None
         or data.deployment_source is not None
         or "deployment_branch" in data.model_fields_set
         or "deployment_workflow_name" in data.model_fields_set
         or touches_public_status
+        or touches_thresholds
     ) and not is_admin:
         raise ForbiddenError(
-            message="Only admins or owners can change AI, deployment, or public status settings."
+            message=(
+                "Only admins or owners can change AI, deployment, regression threshold, "
+                "or public status settings."
+            )
         )
 
     settings = get_settings()
@@ -349,6 +357,17 @@ def update_project(
             db, project.slug, exclude_project_id=project.id
         )
 
+    if touches_thresholds:
+        if data.regression_thresholds is None:
+            project.regression_thresholds = None
+        else:
+            current = resolve_regression_thresholds(project.regression_thresholds).model_dump(
+                exclude={"is_custom"}
+            )
+            updates = data.regression_thresholds.model_dump(exclude_unset=True, exclude_none=True)
+            merged = RegressionThresholdsRead(**{**current, **updates}, is_custom=True)
+            project.regression_thresholds = merged.model_dump(exclude={"is_custom"})
+
     db.flush()
     if touches_public_status:
         audit_service.record(
@@ -362,6 +381,22 @@ def update_project(
             metadata={
                 "public_status_enabled": project.public_status_enabled,
                 "public_status_slug": project.public_status_slug,
+            },
+            request_ctx=request_ctx,
+        )
+    if touches_thresholds:
+        resolved = resolve_regression_thresholds(project.regression_thresholds)
+        audit_service.record(
+            db,
+            organization_id=project.organization_id,
+            actor_type=ActorType.USER,
+            actor_user_id=user.id,
+            action="project.regression_thresholds_updated",
+            target_type="project",
+            target_id=str(project.id),
+            metadata={
+                "is_custom": resolved.is_custom,
+                "thresholds": resolved.model_dump(exclude={"is_custom"}),
             },
             request_ctx=request_ctx,
         )

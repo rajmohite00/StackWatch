@@ -148,7 +148,7 @@ If another deployment of the same project finishes inside the after window, the 
 - **Insufficient data:** if `before.samples < 20` or `after.samples < 10` (early) / `< 20` (final) → `insufficient_data`.
 - **Improved:** no rule fired and (`after.p95 ≤ 0.8 × before.p95` or `after.error_rate ≤ before.error_rate − 0.02`).
 - **Unchanged:** otherwise.
-- Thresholds are constants in `comparisons/rules.py` and covered by table-driven tests. Per-project overrides are a roadmap item.
+- Platform defaults live in `comparisons/rules.py` and are covered by table-driven tests; per-project overrides are stored in `projects.regression_thresholds` (`NULL` falls back to defaults) and editable via `PATCH /projects/{project_id}`.
 
 > Why simple thresholds instead of statistical tests? With 15–60 samples per window, ratio + absolute-difference thresholds are easy to explain to users ("p95 rose from 210 ms to 640 ms") and have predictable false-positive behaviour. Both conditions (relative **and** absolute) are required to avoid alerting on tiny endpoints (e.g. 20 → 30 ms).
 

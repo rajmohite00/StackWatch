@@ -13,6 +13,8 @@ export type PublicProjectStatusRead = components["schemas"]["PublicProjectStatus
 export type ErrorEventRead = components["schemas"]["ErrorEventRead"];
 export type MaintenanceWindowRead = components["schemas"]["MaintenanceWindowRead"];
 export type MaintenanceWindowCreateInput = components["schemas"]["MaintenanceWindowCreate"];
+export type RegressionThresholdsRead = components["schemas"]["RegressionThresholdsRead"];
+export type RegressionThresholdsUpdate = components["schemas"]["RegressionThresholdsUpdate"];
 
 export const projectKeys = {
   overview: (orgId: string) => ["org", orgId, "overview"] as const,

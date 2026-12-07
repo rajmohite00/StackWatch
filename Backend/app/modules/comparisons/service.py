@@ -42,6 +42,7 @@ from app.modules.incidents.models import Incident
 from app.modules.monitors.enums import MonitorStatus
 from app.modules.monitors.models import Monitor
 from app.modules.projects.models import Project
+from app.modules.projects.schemas import resolve_regression_thresholds
 from app.workers.celery_app import celery_app
 
 _BASELINE_TTL_SECONDS = 3600
@@ -87,6 +88,7 @@ def compute_window_stats(
         WHERE monitor_id = :monitor_id
           AND checked_at >= :start_dt
           AND checked_at < :end_dt
+          AND in_maintenance = false
         """
     )
     row = db.execute(
@@ -109,6 +111,7 @@ def compute_window_stats(
           AND checked_at < :end_dt
           AND status_code IS NOT NULL
           AND error_kind IS DISTINCT FROM 'internal_error'
+          AND in_maintenance = false
         GROUP BY status_code
         """
     )
@@ -146,6 +149,7 @@ def _count_window_samples(
           AND checked_at >= :start_dt
           AND checked_at < :end_dt
           AND error_kind IS DISTINCT FROM 'internal_error'
+          AND in_maintenance = false
         """
     )
     val = db.scalar(sql, {"monitor_id": monitor_id, "start_dt": start, "end_dt": end})
@@ -256,6 +260,7 @@ def evaluate_deployment(
     )
 
     now = utcnow()
+    project_thresholds = resolve_regression_thresholds(project.regression_thresholds)
     saved: list[DeploymentComparison] = []
     regressed_monitors: list[Monitor] = []
     regressed_lines: list[str] = []
@@ -276,6 +281,7 @@ def evaluate_deployment(
             prev_finished_at=prev_finished_at,
             prev_window_samples_if_short=short_prev_samples,
             next_finished_at=next_finished_at,
+            min_before_samples=project_thresholds.min_before_samples,
         )
         before_stats = compute_window_stats(db, monitor_id=monitor.id, start=b_start, end=b_end)
         after_stats = compute_window_stats(db, monitor_id=monitor.id, start=a_start, end=a_end)
@@ -284,6 +290,7 @@ def evaluate_deployment(
             before=before_stats,
             after=after_stats,
             truncated=truncated,
+            thresholds=project_thresholds,
         )
 
         comp_id = uuid4()

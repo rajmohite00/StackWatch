@@ -10824,6 +10824,9 @@
             ],
             "title": "Public Status Description"
           },
+          "regression_thresholds": {
+            "$ref": "#/components/schemas/RegressionThresholdsRead"
+          },
           "code_access": {
             "anyOf": [
               {
@@ -11128,6 +11131,16 @@
               }
             ],
             "title": "Public Status Description"
+          },
+          "regression_thresholds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegressionThresholdsUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -11594,6 +11607,225 @@
         ],
         "title": "RecommendedAction",
         "description": "One prioritized follow-up action grounded in cited evidence IDs."
+      },
+      "RegressionThresholdsRead": {
+        "properties": {
+          "error_rate_delta": {
+            "type": "number",
+            "maximum": 0.5,
+            "minimum": 0.001,
+            "title": "Error Rate Delta",
+            "default": 0.02
+          },
+          "error_rate_min_failed_checks": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Error Rate Min Failed Checks",
+            "default": 3
+          },
+          "p95_ratio": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 1.05,
+            "title": "P95 Ratio",
+            "default": 1.3
+          },
+          "p95_min_diff_ms": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 10.0,
+            "title": "P95 Min Diff Ms",
+            "default": 100
+          },
+          "p50_ratio": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 1.05,
+            "title": "P50 Ratio",
+            "default": 1.25
+          },
+          "p50_min_diff_ms": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 10.0,
+            "title": "P50 Min Diff Ms",
+            "default": 50
+          },
+          "new_5xx_after_min_share": {
+            "type": "number",
+            "maximum": 0.5,
+            "minimum": 0.005,
+            "title": "New 5Xx After Min Share",
+            "default": 0.05
+          },
+          "min_before_samples": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 5.0,
+            "title": "Min Before Samples",
+            "default": 20
+          },
+          "min_after_samples_early": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 3.0,
+            "title": "Min After Samples Early",
+            "default": 10
+          },
+          "min_after_samples_final": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 5.0,
+            "title": "Min After Samples Final",
+            "default": 20
+          },
+          "is_custom": {
+            "type": "boolean",
+            "title": "Is Custom",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "RegressionThresholdsRead",
+        "description": "Resolved deployment regression thresholds (platform defaults or project overrides)."
+      },
+      "RegressionThresholdsUpdate": {
+        "properties": {
+          "error_rate_delta": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.001
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate Delta"
+          },
+          "error_rate_min_failed_checks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate Min Failed Checks"
+          },
+          "p95_ratio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5.0,
+                "minimum": 1.05
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ratio"
+          },
+          "p95_min_diff_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Min Diff Ms"
+          },
+          "p50_ratio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5.0,
+                "minimum": 1.05
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ratio"
+          },
+          "p50_min_diff_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Min Diff Ms"
+          },
+          "new_5xx_after_min_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.005
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New 5Xx After Min Share"
+          },
+          "min_before_samples": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Before Samples"
+          },
+          "min_after_samples_early": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 3.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min After Samples Early"
+          },
+          "min_after_samples_final": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min After Samples Final"
+          }
+        },
+        "type": "object",
+        "title": "RegressionThresholdsUpdate",
+        "description": "Partial per-project overrides for deployment regression detection."
       },
       "ReportCreateRequest": {
         "properties": {

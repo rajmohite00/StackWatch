@@ -15,6 +15,50 @@ from app.modules.projects.enums import DeploymentSourceMode
 _PUBLIC_STATUS_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 
 
+class RegressionThresholdsRead(BaseModel):
+    """Resolved deployment regression thresholds (platform defaults or project overrides)."""
+
+    error_rate_delta: float = Field(default=0.02, ge=0.001, le=0.50)
+    error_rate_min_failed_checks: int = Field(default=3, ge=1, le=100)
+    p95_ratio: float = Field(default=1.30, ge=1.05, le=5.0)
+    p95_min_diff_ms: int = Field(default=100, ge=10, le=10000)
+    p50_ratio: float = Field(default=1.25, ge=1.05, le=5.0)
+    p50_min_diff_ms: int = Field(default=50, ge=10, le=10000)
+    new_5xx_after_min_share: float = Field(default=0.05, ge=0.005, le=0.50)
+    min_before_samples: int = Field(default=20, ge=5, le=500)
+    min_after_samples_early: int = Field(default=10, ge=3, le=200)
+    min_after_samples_final: int = Field(default=20, ge=5, le=500)
+    is_custom: bool = False
+
+
+class RegressionThresholdsUpdate(BaseModel):
+    """Partial per-project overrides for deployment regression detection."""
+
+    error_rate_delta: float | None = Field(default=None, ge=0.001, le=0.50)
+    error_rate_min_failed_checks: int | None = Field(default=None, ge=1, le=100)
+    p95_ratio: float | None = Field(default=None, ge=1.05, le=5.0)
+    p95_min_diff_ms: int | None = Field(default=None, ge=10, le=10000)
+    p50_ratio: float | None = Field(default=None, ge=1.05, le=5.0)
+    p50_min_diff_ms: int | None = Field(default=None, ge=10, le=10000)
+    new_5xx_after_min_share: float | None = Field(default=None, ge=0.005, le=0.50)
+    min_before_samples: int | None = Field(default=None, ge=5, le=500)
+    min_after_samples_early: int | None = Field(default=None, ge=3, le=200)
+    min_after_samples_final: int | None = Field(default=None, ge=5, le=500)
+
+
+_THRESHOLD_KEYS = frozenset(RegressionThresholdsUpdate.model_fields.keys())
+
+
+def resolve_regression_thresholds(raw: dict[str, Any] | None) -> RegressionThresholdsRead:
+    """Resolve stored JSONB overrides into full threshold config with platform defaults."""
+    if not raw:
+        return RegressionThresholdsRead(is_custom=False)
+    filtered = {k: v for k, v in raw.items() if k in _THRESHOLD_KEYS and v is not None}
+    if not filtered:
+        return RegressionThresholdsRead(is_custom=False)
+    return RegressionThresholdsRead(**filtered, is_custom=True)
+
+
 class ProjectCreate(BaseModel):
     """Payload to create a project."""
 
@@ -53,6 +97,7 @@ class ProjectUpdate(BaseModel):
     public_status_slug: str | None = Field(default=None, max_length=64)
     public_status_title: str | None = Field(default=None, max_length=120)
     public_status_description: str | None = Field(default=None, max_length=500)
+    regression_thresholds: RegressionThresholdsUpdate | None = None
 
     @field_validator("public_status_slug")
     @classmethod
@@ -89,6 +134,9 @@ class ProjectRead(BaseModel):
     public_status_slug: str | None = None
     public_status_title: str | None = None
     public_status_description: str | None = None
+    regression_thresholds: RegressionThresholdsRead = Field(
+        default_factory=RegressionThresholdsRead
+    )
     code_access: dict[str, Any] | None = None
     created_at: datetime
 

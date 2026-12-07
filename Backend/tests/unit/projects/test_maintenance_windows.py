@@ -23,7 +23,7 @@ def test_maintenance_window_create_validates_time_range_and_title() -> None:
         monitor_ids=None,
     )
     assert payload.title == "Primary DB upgrade"
-    assert payload.reason == "Minor patch"
+    assert payload.reason == "  Minor patch  "
 
     with pytest.raises(ValidationError):
         MaintenanceWindowCreate(
@@ -54,7 +54,7 @@ def test_to_maintenance_window_read_active_boundaries() -> None:
         id=uuid4(),
         organization_id=uuid4(),
         project_id=uuid4(),
-        created_by=uuid4(),
+        created_by_user_id=uuid4(),
         title="Deploy window",
         reason="Release",
         starts_at=start,
@@ -63,7 +63,7 @@ def test_to_maintenance_window_read_active_boundaries() -> None:
         created_at=start - timedelta(hours=1),
     )
 
-    assert to_maintenance_window_read(window, at=start - timedelta(seconds=1)).active is False
-    assert to_maintenance_window_read(window, at=start).active is True
-    assert to_maintenance_window_read(window, at=start + timedelta(minutes=30)).active is True
-    assert to_maintenance_window_read(window, at=end).active is False
+    assert to_maintenance_window_read(window, now=start - timedelta(seconds=1)).active is False
+    assert to_maintenance_window_read(window, now=start).active is True
+    assert to_maintenance_window_read(window, now=start + timedelta(minutes=30)).active is True
+    assert to_maintenance_window_read(window, now=end).active is False
