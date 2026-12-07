@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.db import _flush_after_commit
 from app.modules.audit.models import AuditLog
 from app.modules.incidents import service as incidents_service
 from app.modules.incidents.enums import IncidentSeverity, IncidentType
@@ -298,6 +299,8 @@ def test_fallback_emails_verified_owner_when_no_channels_configured(
         dedup_key="fallback-1",
         payload=payload,
     )
+    db_session.commit()
+    _flush_after_commit(db_session)
     assert count == 1
     assert any(
         name == "notifications.deliver_fallback_email"

@@ -717,7 +717,7 @@ def enqueue_for_event(
     dedup_key: str,
     payload: NotificationPayload,
 ) -> int:
-    """Create NotificationDelivery rows for matching channels, or email verified owner if unconfigured."""
+    """Enqueue deliveries for matching channels or fall back to verified owner emails."""
     all_channels = db.scalars(
         select(NotificationChannel).where(
             NotificationChannel.organization_id == organization_id,
@@ -740,14 +740,17 @@ def enqueue_for_event(
             dedup_key=dedup_key,
         ):
             return 0
-        after_commit(
-            db,
-            lambda recips=recipients, data=payload_dict: celery_app.send_task(
+
+        def _dispatch_fallback(
+            recips: list[str] = recipients, data: dict[str, Any] = payload_dict
+        ) -> None:
+            celery_app.send_task(
                 "notifications.deliver_fallback_email",
                 args=[recips, data],
                 queue="notifications",
-            ),
-        )
+            )
+
+        after_commit(db, _dispatch_fallback)
         return 1
 
     channels = [c for c in all_channels if c.enabled]
