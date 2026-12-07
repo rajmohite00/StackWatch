@@ -14,6 +14,14 @@ class MembershipRole(StrEnum):
     VIEWER = "viewer"
 
 
+class PlanTier(StrEnum):
+    """Organization billing plan tiers."""
+
+    FREE = "free"
+    PRO = "pro"
+    TEAM = "team"
+
+
 class RoleLevel(IntEnum):
     """Numeric hierarchy for role comparisons: owner > admin > member > viewer."""
 

@@ -26,10 +26,12 @@ from app.modules.checks.models import CheckResult, CheckRollupHourly
 from app.modules.deployments.models import Deployment
 from app.modules.incidents.models import Incident
 from app.modules.monitors.models import Monitor
+from app.modules.organizations import queries as org_queries
 from app.modules.organizations.models import Membership
 from app.modules.projects.models import Project
 from app.modules.reports.enums import ReportFormat, ReportJobStatus, ReportType
 from app.modules.reports.models import Report
+from app.modules.reports.pdf import render_pdf_bytes
 from app.modules.reports.schemas import ReportCreateRequest, ReportPreviewRead, ReportRead
 from app.modules.users.models import User
 from app.workers.celery_app import celery_app
@@ -124,7 +126,12 @@ def request_report(
 ) -> Report:
     """Enforce daily org quota, insert queued report, record audit log, and enqueue worker."""
     now = utcnow()
-    limit = get_settings().limit_reports_per_org_per_day
+    limit = org_queries.get_org_resource_limit(
+        db,
+        organization_id=project.organization_id,
+        limit_key="reports_per_day",
+        default_value=get_settings().limit_reports_per_org_per_day,
+    )
     since = now - timedelta(hours=24)
     daily_count = int(
         db.scalar(
@@ -422,6 +429,18 @@ def generate_report(db: Session, *, report_id: UUID) -> Report:
         if report.format == ReportFormat.CSV:
             content_bytes = render_csv_bytes(headers, rows)
             content_type = "text/csv; charset=utf-8"
+        elif report.format == ReportFormat.PDF:
+            content_bytes = render_pdf_bytes(
+                project_name=project_name,
+                report_type=report.type.value,
+                range_start=format_iso_utc(report.range_start),
+                range_end=format_iso_utc(report.range_end),
+                generated_at=format_iso_utc(now),
+                headers=headers,
+                rows=rows,
+                summary=summary,
+            )
+            content_type = "application/pdf"
         else:
             payload = {
                 "report_id": str(report.id),

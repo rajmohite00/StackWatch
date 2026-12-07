@@ -1315,6 +1315,156 @@
         }
       }
     },
+    "/api/v1/organizations/{org_id}/billing": {
+      "get": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Get Organization Billing",
+        "description": "Return current plan tier, quota limits, live usage counters, and plan catalog.",
+        "operationId": "get_organization_billing_api_v1_organizations__org_id__billing_get",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_OrganizationBillingRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{org_id}/billing/plan": {
+      "put": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Update Organization Billing Plan",
+        "description": "Update organization plan tier and billing email (owner only).",
+        "operationId": "update_organization_billing_plan_api_v1_organizations__org_id__billing_plan_put",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingPlanUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_OrganizationBillingRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/stripe/webhook": {
+      "post": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Stripe Billing Webhook",
+        "description": "Receive signed Stripe subscription lifecycle webhook events.",
+        "operationId": "stripe_billing_webhook_api_v1_billing_stripe_webhook_post",
+        "parameters": [
+          {
+            "name": "Stripe-Signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stripe-Signature"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Stripe Billing Webhook Api V1 Billing Stripe Webhook Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{org_id}/projects": {
       "get": {
         "tags": [
@@ -5959,6 +6109,75 @@
         "title": "AuthMeRead",
         "description": "Authenticated user plus all organizations they belong to."
       },
+      "BillingPlanUpdateRequest": {
+        "properties": {
+          "plan_tier": {
+            "$ref": "#/components/schemas/PlanTier"
+          },
+          "billing_email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_tier"
+        ],
+        "title": "BillingPlanUpdateRequest",
+        "description": "Payload to change an organization's billing plan tier and billing email."
+      },
+      "BillingUsageRead": {
+        "properties": {
+          "members": {
+            "type": "integer",
+            "title": "Members"
+          },
+          "projects": {
+            "type": "integer",
+            "title": "Projects"
+          },
+          "monitors": {
+            "type": "integer",
+            "title": "Monitors"
+          },
+          "notification_channels": {
+            "type": "integer",
+            "title": "Notification Channels"
+          },
+          "ai_analyses_today": {
+            "type": "integer",
+            "title": "Ai Analyses Today"
+          },
+          "code_suggestions_today": {
+            "type": "integer",
+            "title": "Code Suggestions Today"
+          },
+          "reports_today": {
+            "type": "integer",
+            "title": "Reports Today"
+          }
+        },
+        "type": "object",
+        "required": [
+          "members",
+          "projects",
+          "monitors",
+          "notification_channels",
+          "ai_analyses_today",
+          "code_suggestions_today",
+          "reports_today"
+        ],
+        "title": "BillingUsageRead",
+        "description": "Live resource consumption counters for an organization."
+      },
       "ChannelCreate": {
         "properties": {
           "type": {
@@ -10198,6 +10417,10 @@
             "type": "boolean",
             "title": "Is Personal"
           },
+          "plan_tier": {
+            "$ref": "#/components/schemas/PlanTier",
+            "default": "free"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -10218,6 +10441,74 @@
         ],
         "title": "OrgWithRoleRead",
         "description": "Organization summary including the current user's role."
+      },
+      "OrganizationBillingRead": {
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "plan_tier": {
+            "$ref": "#/components/schemas/PlanTier"
+          },
+          "billing_status": {
+            "type": "string",
+            "title": "Billing Status"
+          },
+          "billing_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Email"
+          },
+          "stripe_customer_configured": {
+            "type": "boolean",
+            "title": "Stripe Customer Configured",
+            "default": false
+          },
+          "current_period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Period End"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlanLimitsRead"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/BillingUsageRead"
+          },
+          "available_plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanDefinitionRead"
+            },
+            "type": "array",
+            "title": "Available Plans"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization_id",
+          "plan_tier",
+          "billing_status",
+          "limits",
+          "usage",
+          "available_plans"
+        ],
+        "title": "OrganizationBillingRead",
+        "description": "Organization billing status, quota usage, effective limits, and plan catalog."
       },
       "OrganizationCreate": {
         "properties": {
@@ -10324,6 +10615,10 @@
           "is_personal": {
             "type": "boolean",
             "title": "Is Personal"
+          },
+          "plan_tier": {
+            "$ref": "#/components/schemas/PlanTier",
+            "default": "free"
           },
           "created_at": {
             "type": "string",
@@ -10626,6 +10921,97 @@
         ],
         "title": "PasswordChangeRequest",
         "description": "Payload to change the current user's password."
+      },
+      "PlanDefinitionRead": {
+        "properties": {
+          "tier": {
+            "$ref": "#/components/schemas/PlanTier"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "price_monthly_usd": {
+            "type": "integer",
+            "title": "Price Monthly Usd"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlanLimitsRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "name",
+          "price_monthly_usd",
+          "description",
+          "limits"
+        ],
+        "title": "PlanDefinitionRead",
+        "description": "Billing plan catalog entry."
+      },
+      "PlanLimitsRead": {
+        "properties": {
+          "members_per_organization": {
+            "type": "integer",
+            "title": "Members Per Organization"
+          },
+          "projects_per_organization": {
+            "type": "integer",
+            "title": "Projects Per Organization"
+          },
+          "monitors_per_organization": {
+            "type": "integer",
+            "title": "Monitors Per Organization"
+          },
+          "min_check_interval_seconds": {
+            "type": "integer",
+            "title": "Min Check Interval Seconds"
+          },
+          "notification_channels_per_organization": {
+            "type": "integer",
+            "title": "Notification Channels Per Organization"
+          },
+          "ai_analyses_per_day": {
+            "type": "integer",
+            "title": "Ai Analyses Per Day"
+          },
+          "code_suggestions_per_day": {
+            "type": "integer",
+            "title": "Code Suggestions Per Day"
+          },
+          "reports_per_day": {
+            "type": "integer",
+            "title": "Reports Per Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "members_per_organization",
+          "projects_per_organization",
+          "monitors_per_organization",
+          "min_check_interval_seconds",
+          "notification_channels_per_organization",
+          "ai_analyses_per_day",
+          "code_suggestions_per_day",
+          "reports_per_day"
+        ],
+        "title": "PlanLimitsRead",
+        "description": "Effective resource quotas for a plan or organization."
+      },
+      "PlanTier": {
+        "type": "string",
+        "enum": [
+          "free",
+          "pro",
+          "team"
+        ],
+        "title": "PlanTier",
+        "description": "Organization billing plan tiers."
       },
       "PrChecksStatus": {
         "type": "string",
@@ -11860,7 +12246,8 @@
         "type": "string",
         "enum": [
           "csv",
-          "json"
+          "json",
+          "pdf"
         ],
         "title": "ReportFormat",
         "description": "Downloadable file format for a generated report."
@@ -12522,6 +12909,18 @@
           "data"
         ],
         "title": "SingleResponse[OrgWithRoleRead]"
+      },
+      "SingleResponse_OrganizationBillingRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OrganizationBillingRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[OrganizationBillingRead]"
       },
       "SingleResponse_OrganizationOverviewRead_": {
         "properties": {

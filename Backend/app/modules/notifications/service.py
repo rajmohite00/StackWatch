@@ -65,6 +65,7 @@ from app.modules.notifications.webhook import (
     mask_webhook_url,
     send_generic_webhook,
 )
+from app.modules.organizations import queries as org_queries
 from app.modules.organizations.models import Membership, Organization
 from app.modules.projects.models import Project
 from app.modules.users.models import User
@@ -257,11 +258,16 @@ def create_channel(
 ) -> NotificationChannel:
     """Create a notification channel with encrypted secrets and optional opt-in tokens."""
     settings = get_settings()
+    max_channels = org_queries.get_org_resource_limit(
+        db,
+        organization_id=org.id,
+        limit_key="notification_channels_per_organization",
+        default_value=settings.limit_notification_channels_per_org,
+    )
     current_count = notification_queries.count_channels_for_org(db, org.id)
-    if current_count >= settings.limit_notification_channels_per_org:
+    if current_count >= max_channels:
         raise LimitReachedError(
-            f"Organizations may have at most {settings.limit_notification_channels_per_org} "
-            "notification channels."
+            f"Organizations may have at most {max_channels} notification channels."
         )
 
     valid_project_ids = _validate_project_ids(db, org.id, data.project_ids)

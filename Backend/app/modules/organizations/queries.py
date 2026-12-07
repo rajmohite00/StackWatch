@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import column, func, select, table
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.modules.organizations.enums import MembershipRole
 from app.modules.organizations.models import Invitation, Membership, Organization
+from app.modules.organizations.plans import get_effective_org_limits
 from app.modules.users.models import User
 
 
@@ -119,3 +122,101 @@ def user_owns_multi_member_org(db: Session, user_id: UUID) -> bool:
         if count_org_owners(db, org_id) == 1 and count_org_members(db, org_id) > 1:
             return True
     return False
+
+
+def get_org_resource_limit(
+    db: Session,
+    *,
+    organization_id: UUID,
+    limit_key: str,
+    default_value: int,
+) -> int:
+    """Resolve an effective per-organization resource quota using plan + org overrides."""
+    org = db.get(Organization, organization_id)
+    effective = get_effective_org_limits(org, get_settings())
+    return int(effective.get(limit_key, default_value))
+
+
+def count_org_billing_usage(
+    db: Session,
+    *,
+    organization_id: UUID,
+    day_start: datetime,
+    since_24h: datetime,
+) -> dict[str, int]:
+    """Count current tenant resource consumption across projects, monitors, AI, and reports."""
+    proj_tbl = table("projects", column("id"), column("organization_id"), column("deleted_at"))
+    mon_tbl = table("monitors", column("id"), column("organization_id"), column("deleted_at"))
+    ch_tbl = table("notification_channels", column("id"), column("organization_id"))
+    ai_tbl = table("ai_analyses", column("id"), column("organization_id"), column("created_at"))
+    sug_tbl = table(
+        "code_suggestions", column("id"), column("organization_id"), column("created_at")
+    )
+    rep_tbl = table("reports", column("id"), column("organization_id"), column("created_at"))
+
+    return {
+        "members": count_org_members(db, organization_id),
+        "projects": int(
+            db.scalar(
+                select(func.count())
+                .select_from(proj_tbl)
+                .where(
+                    proj_tbl.c.organization_id == organization_id,
+                    proj_tbl.c.deleted_at.is_(None),
+                )
+            )
+            or 0
+        ),
+        "monitors": int(
+            db.scalar(
+                select(func.count())
+                .select_from(mon_tbl)
+                .where(
+                    mon_tbl.c.organization_id == organization_id,
+                    mon_tbl.c.deleted_at.is_(None),
+                )
+            )
+            or 0
+        ),
+        "notification_channels": int(
+            db.scalar(
+                select(func.count())
+                .select_from(ch_tbl)
+                .where(ch_tbl.c.organization_id == organization_id)
+            )
+            or 0
+        ),
+        "ai_analyses_today": int(
+            db.scalar(
+                select(func.count())
+                .select_from(ai_tbl)
+                .where(
+                    ai_tbl.c.organization_id == organization_id,
+                    ai_tbl.c.created_at >= day_start,
+                )
+            )
+            or 0
+        ),
+        "code_suggestions_today": int(
+            db.scalar(
+                select(func.count())
+                .select_from(sug_tbl)
+                .where(
+                    sug_tbl.c.organization_id == organization_id,
+                    sug_tbl.c.created_at >= day_start,
+                )
+            )
+            or 0
+        ),
+        "reports_today": int(
+            db.scalar(
+                select(func.count())
+                .select_from(rep_tbl)
+                .where(
+                    rep_tbl.c.organization_id == organization_id,
+                    rep_tbl.c.created_at >= since_24h,
+                )
+            )
+            or 0
+        ),
+    }

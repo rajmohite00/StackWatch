@@ -36,7 +36,7 @@ apps/web/
 │  │     ├─ suggestions/[suggestionId]/page.tsx
 │  │     ├─ reports/page.tsx
 │  │     ├─ integrations/page.tsx
-│  │     └─ settings/{general,members,notifications,audit-log}/page.tsx
+│  │     └─ settings/{general,members,billing,notifications,audit-log}/page.tsx
 │  ├─ print/                        # print-optimized pages (no shell)
 │  │  ├─ reports/[reportId]/page.tsx
 │  │  └─ incidents/[incidentId]/page.tsx
@@ -44,7 +44,7 @@ apps/web/
 │  └─ error.tsx
 ├─ components/
 │  ├─ ui/                           # shadcn/ui generated primitives (do not add business logic)
-│  ├─ layout/                       # AppShell, Sidebar, Topbar, OrgSwitcher, PageHeader
+│  ├─ layout/                       # AppShell, ThemeProvider, ThemeToggle, Sidebar, Topbar, OrgSwitcher, PageHeader
 │  ├─ status/                       # StatusBadge, StatusDot, SeverityBadge, ConfidenceBadge
 │  ├─ charts/                       # ResponseTimeChart, UptimeBar, ComparisonChart, Sparkline
 │  ├─ deployments/                  # DeploymentTimeline, DeploymentRow, ComparisonTable

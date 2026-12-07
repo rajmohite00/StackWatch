@@ -12,6 +12,7 @@ export function SettingsTabs({ orgSlug, role }: { orgSlug: string; role?: OrgRol
   const tabs = [
     { href: `${base}/general`, label: "General", visible: can(role, "manage_members") },
     { href: `${base}/members`, label: "Members", visible: can(role, "manage_members") },
+    { href: `${base}/billing`, label: "Billing & plans", visible: can(role, "view_workspace") },
     { href: `${base}/notifications`, label: "Notifications", visible: can(role, "manage_monitors") },
     { href: `${base}/audit-log`, label: "Audit log", visible: can(role, "view_audit_log") },
   ].filter((t) => t.visible);

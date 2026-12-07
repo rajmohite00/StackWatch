@@ -35,7 +35,7 @@ export function UserMenu({ user, compact = false }: UserMenuProps) {
           type="button"
           className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-left text-xs font-medium text-text hover:bg-background"
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-white">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
             {user?.full_name?.[0]?.toUpperCase() ?? "U"}
           </span>
           {!compact && <span className="max-w-[120px] truncate">{user?.full_name ?? "Account"}</span>}

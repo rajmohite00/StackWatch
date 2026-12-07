@@ -265,7 +265,7 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 ### F-23 Monitoring history and reports
 - FR-23.1 Check history is browsable per monitor with filters (time range, success/failure) and cursor pagination.
 - FR-23.2 Raw check results are retained 30 days; hourly rollups 13 months; incidents, deployments and analyses for the life of the project.
-- FR-23.3 Report types: `uptime` (per monitor, per day), `incidents`, `deployments`; formats `csv` and `json`; max range 366 days; generated asynchronously; downloadable for 7 days.
+- FR-23.3 Report types: `uptime` (per monitor, per day), `incidents`, `deployments`; formats `csv`, `json`, and `pdf` (server-side generated); max range 366 days; generated asynchronously; downloadable for 7 days.
 - FR-23.4 A printable report page (`/print/...`) renders charts and tables for browser "Save as PDF".
 - AC-23.1 Given a report request for 400 days, then `422 validation_error`.
 
@@ -293,6 +293,20 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-29.1 Organization admins/owners can customize or reset a project's deployment regression thresholds via `PATCH /projects/{project_id}` (`regression_thresholds`: `error_rate_delta`, `error_rate_min_failed_checks`, `p95_ratio`, `p95_min_diff_ms`, `p50_ratio`, `p50_min_diff_ms`, `new_5xx_after_min_share`, `min_before_samples`, `min_after_samples_early`, `min_after_samples_final`), recording an audit entry `project.regression_thresholds_updated`. Passing `regression_thresholds: null` resets to platform defaults.
 - FR-29.2 `evaluate_deployment` evaluates before/after deployment windows using the project's resolved thresholds (falling back to platform defaults when unset), overriding R1–R4 and minimum sample gates per project.
 - AC-29.1 Given custom per-project thresholds tightened on `p95_ratio` and `p95_min_diff_ms`, when a deployment has latency degradation below platform defaults (`1.30x / 100 ms`) but above the project's custom thresholds, `evaluate_deployment` records `REGRESSED` and opens a `performance_regression` incident; non-admin updates fail with `403 forbidden`, and `regression_thresholds: null` restores defaults.
+
+### F-30 Server-side PDF reports (Phase 11.9)
+- FR-30.1 Asynchronous reports support `format: "pdf"` (`POST /projects/{project_id}/reports`), rendered server-side into valid paginated `application/pdf` binaries containing report metadata, KPI summary, and tabular rows, and downloadable via `GET /reports/{report_id}/download` with `Content-Type: application/pdf`.
+- AC-30.1 Given a queued report with `type: "uptime"` and `format: "pdf"`, running report generation produces `status = completed`, `content_type = application/pdf`, valid `%PDF-1.4` bytes with title/summary/rows, and `GET /api/v1/reports/{id}/download` streams `200 application/pdf` with `X-Content-Type-Options: nosniff`.
+
+### F-31 Dark theme (Phase 11.10)
+- FR-31.1 Users can select `system`, `light`, or `dark` color themes via the workspace Topbar toggle or Account Profile appearance settings, backed by semantic CSS custom properties (`:root` and `:root.dark` in `globals.css`) with `--primary-foreground` contrast tokens and print-mode light overrides.
+- FR-31.2 Theme preference persists in `localStorage` (`stackwatch-theme`) and applies before hydration via a CSP-nonced bootstrap script without flash of unstyled content.
+- AC-31.1 Selecting `dark`, `light`, or `system` updates `document.documentElement`'s `dark` class and persists the choice in `localStorage`, while the pre-hydration bootstrap script applies the stored theme without violating script CSP.
+
+### F-32 Billing and plans (Phase 11.11)
+- FR-32.1 Every organization belongs to a plan tier (`free`, `pro`, or `team`) with defined monthly pricing and resource quotas (`members_per_organization`, `projects_per_organization`, `monitors_per_organization`, `min_check_interval_seconds`, `notification_channels_per_organization`, `ai_analyses_per_day`, `code_suggestions_per_day`, `reports_per_day`), enforced uniformly across service quota checks.
+- FR-32.2 Organization members can inspect current plan, billing status, live quota usage, and plan catalog via `GET /organizations/{org_id}/billing`, and organization owners can switch tiers and set billing email via `PUT /organizations/{org_id}/billing/plan` (audited as `organization.plan_updated`), with signed Stripe webhook lifecycle handling (`POST /billing/stripe/webhook`).
+- AC-32.1 Given an organization on the `free` plan (or constrained `org.limits`), `GET /organizations/{org_id}/billing` returns current usage/limits and plan catalog, non-owners receive `403 forbidden` on `PUT /organizations/{org_id}/billing/plan`, owners can upgrade to `pro` updating `plan_tier` and `limits` (lifting quota limits cleanly), and invalid Stripe webhook signatures return `401 invalid_signature`.
 
 ## 5. Non-functional requirements
 

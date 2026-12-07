@@ -96,6 +96,10 @@ class Settings(BaseSettings):
     # Seed (dev only)
     seed_user_password: SecretStr = SecretStr("change-me-locally")
 
+    # Optional Stripe billing integration
+    stripe_secret_key: SecretStr = SecretStr("")
+    stripe_webhook_secret: SecretStr = SecretStr("")
+
     @property
     def ai_enabled(self) -> bool:
         """Return True when an LLM provider is configured."""

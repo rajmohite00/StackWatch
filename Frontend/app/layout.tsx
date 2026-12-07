@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { Toaster } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
+import { THEME_INIT_SCRIPT } from "@/components/layout/theme-provider";
 import "./globals.css";
 
 const inter = Inter({
@@ -27,10 +27,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const nonce = headerStore.get("x-nonce") ?? undefined;
 
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable}`}>
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-background text-text antialiased" data-csp-nonce={nonce ? "active" : undefined}>
         <AppShell>{children}</AppShell>
-        <Toaster position="bottom-right" richColors />
       </body>
     </html>
   );

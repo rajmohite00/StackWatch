@@ -46,6 +46,7 @@ from app.modules.github.client import GitHubClient
 from app.modules.github.enums import CodeAccessScope, GithubAppKind
 from app.modules.github.models import Repository
 from app.modules.incidents.models import Incident, IncidentEvent
+from app.modules.organizations import queries as org_queries
 from app.modules.suggestions import diffing
 from app.modules.suggestions import queries as suggestion_queries
 from app.modules.suggestions.enums import RiskLevel, SuggestionStatus
@@ -217,19 +218,24 @@ def request_code_suggestion(
 
     now = utcnow()
     day_start, retry_after = _utc_day_bounds(now)
+    daily_limit = org_queries.get_org_resource_limit(
+        db,
+        organization_id=incident.organization_id,
+        limit_key="code_suggestions_per_day",
+        default_value=settings.ai_daily_suggestion_limit_per_org,
+    )
     used_today = suggestion_queries.count_org_suggestions_since(
         db,
         organization_id=incident.organization_id,
         since=day_start,
     )
-    if used_today >= settings.ai_daily_suggestion_limit_per_org:
+    if used_today >= daily_limit:
         raise RateLimitedError(
             retry_after=retry_after,
             code="daily_limit_reached",
             message=(
-                f"Daily code suggestion limit reached "
-                f"({settings.ai_daily_suggestion_limit_per_org}/"
-                f"{settings.ai_daily_suggestion_limit_per_org}). Resets at 00:00 UTC."
+                f"Daily code suggestion limit reached ({daily_limit}/{daily_limit}). "
+                "Resets at 00:00 UTC."
             ),
         )
 

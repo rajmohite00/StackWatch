@@ -126,6 +126,12 @@ Index: `ix_email_tokens_user_purpose (user_id, purpose)`.
 | slug | varchar(48) | NN; regex `^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$` |
 | is_personal | boolean | NN default false |
 | limits | jsonb | NN default `{}` (overrides of defaults in PRD §6) |
+| plan_tier | enum `plan_tier` (`free`,`pro`,`team`) | NN default `free` |
+| billing_status | varchar(24) | NN default `active` |
+| billing_email | varchar(254) | |
+| stripe_customer_id | varchar(120) | |
+| stripe_subscription_id | varchar(120) | |
+| current_period_end | timestamptz | |
 | created_by_user_id | uuid | FK → users.id SET NULL |
 | created_at, updated_at | timestamptz | NN |
 | deleted_at | timestamptz | |
@@ -594,7 +600,7 @@ Constraint: `uq_deliveries_channel_dedup (channel_id, dedup_key)`. Index: `ix_de
 | organization_id | uuid | FK → organizations.id CASCADE, NN |
 | project_id | uuid | FK → projects.id CASCADE, NN |
 | type | enum `report_type` (`uptime`,`incidents`,`deployments`) | NN |
-| format | enum `report_format` (`csv`,`json`) | NN |
+| format | enum `report_format` (`csv`,`json`,`pdf`) | NN |
 | range_start, range_end | timestamptz | NN |
 | status | job_status | NN |
 | content | bytea | ≤ 10 MB |

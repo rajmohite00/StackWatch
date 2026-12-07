@@ -126,8 +126,11 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 | `POST /organizations/{org_id}/invitations` | admin | `{email, role}` (role ≠ owner) | `201` · `409 already_member` |
 | `DELETE /invitations/{invitation_id}` | admin | — | `204` |
 | `POST /invitations/accept` | session | `{token}` | `200 {data: OrgWithRole}` · `400 invalid_token`, `400 invitation_email_mismatch` |
+| `GET /organizations/{org_id}/billing` | viewer | — | `200 {data: {organization_id, plan_tier, billing_status, billing_email, stripe_customer_configured, current_period_end, limits, usage, available_plans}}` |
+| `PUT /organizations/{org_id}/billing/plan` | owner | `{plan_tier: "free"\|"pro"\|"team", billing_email?}` | `200 {data: OrganizationBilling}` |
+| `POST /billing/stripe/webhook` | stripe signature | Stripe webhook event | `202` · `401 invalid_signature` |
 
-`Org`: `{id, name, slug, is_personal, created_at}`; `OrgWithRole`: `Org + {role}`.
+`Org`: `{id, name, slug, is_personal, plan_tier, created_at}`; `OrgWithRole`: `Org + {role}`.
 
 ### 5.5 Projects
 
@@ -301,10 +304,10 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 
 | Method & path | Role | Request | Response |
 |---|---|---|---|
-| `POST /projects/{project_id}/reports` | viewer | `{type: "uptime"\|"incidents"\|"deployments", format: "csv"\|"json", range_start, range_end}` | `202 {data: Report}` · `422` (range > 366 days) · `429 daily_limit_reached` |
+| `POST /projects/{project_id}/reports` | viewer | `{type: "uptime"\|"incidents"\|"deployments", format: "csv"\|"json"\|"pdf", range_start, range_end}` | `202 {data: Report}` · `422` (range > 366 days) · `429 daily_limit_reached` |
 | `GET /projects/{project_id}/reports` | viewer | — | `200 {data: [Report]}` |
 | `GET /reports/{report_id}` | viewer | — | `200 {data: Report}` |
-| `GET /reports/{report_id}/download` | viewer | — | `200` file · `404` (expired) |
+| `GET /reports/{report_id}/download` | viewer | — | `200` file (`text/csv`, `application/json`, or `application/pdf`) · `404` (expired) |
 
 CSV rules: UTF-8 with header row; values beginning with `=`, `+`, `-`, `@` are prefixed with `'` to prevent formula injection.
 

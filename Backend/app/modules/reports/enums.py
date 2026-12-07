@@ -18,6 +18,7 @@ class ReportFormat(StrEnum):
 
     CSV = "csv"
     JSON = "json"
+    PDF = "pdf"
 
 
 class ReportJobStatus(StrEnum):

@@ -612,6 +612,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{org_id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Organization Billing
+         * @description Return current plan tier, quota limits, live usage counters, and plan catalog.
+         */
+        get: operations["get_organization_billing_api_v1_organizations__org_id__billing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/billing/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Organization Billing Plan
+         * @description Update organization plan tier and billing email (owner only).
+         */
+        put: operations["update_organization_billing_plan_api_v1_organizations__org_id__billing_plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/stripe/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stripe Billing Webhook
+         * @description Receive signed Stripe subscription lifecycle webhook events.
+         */
+        post: operations["stripe_billing_webhook_api_v1_billing_stripe_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}/projects": {
         parameters: {
             query?: never;
@@ -2003,6 +2063,35 @@ export interface components {
             user: components["schemas"]["UserRead"];
             /** Organizations */
             organizations: components["schemas"]["OrgWithRoleRead"][];
+        };
+        /**
+         * BillingPlanUpdateRequest
+         * @description Payload to change an organization's billing plan tier and billing email.
+         */
+        BillingPlanUpdateRequest: {
+            plan_tier: components["schemas"]["PlanTier"];
+            /** Billing Email */
+            billing_email?: string | null;
+        };
+        /**
+         * BillingUsageRead
+         * @description Live resource consumption counters for an organization.
+         */
+        BillingUsageRead: {
+            /** Members */
+            members: number;
+            /** Projects */
+            projects: number;
+            /** Monitors */
+            monitors: number;
+            /** Notification Channels */
+            notification_channels: number;
+            /** Ai Analyses Today */
+            ai_analyses_today: number;
+            /** Code Suggestions Today */
+            code_suggestions_today: number;
+            /** Reports Today */
+            reports_today: number;
         };
         /**
          * ChannelCreate
@@ -3684,12 +3773,41 @@ export interface components {
             slug: string;
             /** Is Personal */
             is_personal: boolean;
+            /** @default free */
+            plan_tier: components["schemas"]["PlanTier"];
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
             role: components["schemas"]["MembershipRole"];
+        };
+        /**
+         * OrganizationBillingRead
+         * @description Organization billing status, quota usage, effective limits, and plan catalog.
+         */
+        OrganizationBillingRead: {
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            plan_tier: components["schemas"]["PlanTier"];
+            /** Billing Status */
+            billing_status: string;
+            /** Billing Email */
+            billing_email?: string | null;
+            /**
+             * Stripe Customer Configured
+             * @default false
+             */
+            stripe_customer_configured: boolean;
+            /** Current Period End */
+            current_period_end?: string | null;
+            limits: components["schemas"]["PlanLimitsRead"];
+            usage: components["schemas"]["BillingUsageRead"];
+            /** Available Plans */
+            available_plans: components["schemas"]["PlanDefinitionRead"][];
         };
         /**
          * OrganizationCreate
@@ -3746,6 +3864,8 @@ export interface components {
             slug: string;
             /** Is Personal */
             is_personal: boolean;
+            /** @default free */
+            plan_tier: components["schemas"]["PlanTier"];
             /**
              * Created At
              * Format: date-time
@@ -3840,6 +3960,48 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /**
+         * PlanDefinitionRead
+         * @description Billing plan catalog entry.
+         */
+        PlanDefinitionRead: {
+            tier: components["schemas"]["PlanTier"];
+            /** Name */
+            name: string;
+            /** Price Monthly Usd */
+            price_monthly_usd: number;
+            /** Description */
+            description: string;
+            limits: components["schemas"]["PlanLimitsRead"];
+        };
+        /**
+         * PlanLimitsRead
+         * @description Effective resource quotas for a plan or organization.
+         */
+        PlanLimitsRead: {
+            /** Members Per Organization */
+            members_per_organization: number;
+            /** Projects Per Organization */
+            projects_per_organization: number;
+            /** Monitors Per Organization */
+            monitors_per_organization: number;
+            /** Min Check Interval Seconds */
+            min_check_interval_seconds: number;
+            /** Notification Channels Per Organization */
+            notification_channels_per_organization: number;
+            /** Ai Analyses Per Day */
+            ai_analyses_per_day: number;
+            /** Code Suggestions Per Day */
+            code_suggestions_per_day: number;
+            /** Reports Per Day */
+            reports_per_day: number;
+        };
+        /**
+         * PlanTier
+         * @description Organization billing plan tiers.
+         * @enum {string}
+         */
+        PlanTier: "free" | "pro" | "team";
         /**
          * PrChecksStatus
          * @description Aggregated GitHub CI check status on a PR head SHA.
@@ -4314,7 +4476,7 @@ export interface components {
          * @description Downloadable file format for a generated report.
          * @enum {string}
          */
-        ReportFormat: "csv" | "json";
+        ReportFormat: "csv" | "json" | "pdf";
         /**
          * ReportJobStatus
          * @description Async execution status mapped to PostgreSQL job_status enum.
@@ -4588,6 +4750,10 @@ export interface components {
         /** SingleResponse[OrgWithRoleRead] */
         SingleResponse_OrgWithRoleRead_: {
             data: components["schemas"]["OrgWithRoleRead"];
+        };
+        /** SingleResponse[OrganizationBillingRead] */
+        SingleResponse_OrganizationBillingRead_: {
+            data: components["schemas"]["OrganizationBillingRead"];
         };
         /** SingleResponse[OrganizationOverviewRead] */
         SingleResponse_OrganizationOverviewRead_: {
@@ -6056,6 +6222,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_OrgWithRoleRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_organization_billing_api_v1_organizations__org_id__billing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_OrganizationBillingRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_organization_billing_plan_api_v1_organizations__org_id__billing_plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingPlanUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_OrganizationBillingRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stripe_billing_webhook_api_v1_billing_stripe_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Stripe-Signature"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Menu, RefreshCw } from "lucide-react";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Button } from "@/components/ui/button";
 import type { UserRead } from "@/lib/api/queries/auth";
@@ -52,6 +53,7 @@ export function Topbar({
           <RefreshCw className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Refresh</span>
         </Button>
+        <ThemeToggle />
         <UserMenu user={user} />
       </div>
     </header>

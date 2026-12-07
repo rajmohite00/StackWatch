@@ -193,7 +193,7 @@ export default function ReportsPage() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight text-text">Reports & Exports</h1>
         <p className="text-sm text-muted">
-          Export uptime, incidents, and deployments as CSV or JSON (max 366 days; stored for 7 days).
+          Export uptime, incidents, and deployments as CSV, JSON, or PDF (max 366 days; stored for 7 days).
         </p>
       </div>
 
@@ -251,6 +251,7 @@ export default function ReportsPage() {
                 >
                   <option value="csv">CSV</option>
                   <option value="json">JSON</option>
+                  <option value="pdf">PDF (Server-rendered)</option>
                 </select>
               </div>
 

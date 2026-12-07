@@ -48,6 +48,7 @@ from app.modules.incidents import queries as incident_queries
 from app.modules.incidents import service as incidents_service
 from app.modules.incidents.models import Incident, IncidentEvent
 from app.modules.monitors.models import Monitor
+from app.modules.organizations import queries as org_queries
 from app.modules.organizations.enums import MembershipRole
 from app.modules.projects.models import Project
 from app.modules.users.models import User
@@ -176,17 +177,23 @@ def request_analysis(
 
     now = utcnow()
     day_start, retry_after = _utc_day_bounds(now)
+    daily_limit = org_queries.get_org_resource_limit(
+        db,
+        organization_id=incident.organization_id,
+        limit_key="ai_analyses_per_day",
+        default_value=settings.ai_daily_analysis_limit_per_org,
+    )
     used_today = ai_queries.count_org_analyses_since(
         db, organization_id=incident.organization_id, since=day_start
     )
-    if used_today >= settings.ai_daily_analysis_limit_per_org:
+    if used_today >= daily_limit:
         if trigger == AnalysisTrigger.MANUAL:
             raise RateLimitedError(
                 retry_after=retry_after,
                 code="daily_limit_reached",
                 message=(
-                    f"Daily AI analysis limit reached ({settings.ai_daily_analysis_limit_per_org}"
-                    f"/{settings.ai_daily_analysis_limit_per_org}). Resets at 00:00 UTC."
+                    f"Daily AI analysis limit reached ({daily_limit}/{daily_limit}). "
+                    "Resets at 00:00 UTC."
                 ),
             )
         db.add(
@@ -194,7 +201,7 @@ def request_analysis(
                 incident_id=incident.id,
                 kind="analysis_skipped_limit",
                 actor_user_id=None,
-                data={"daily_limit": settings.ai_daily_analysis_limit_per_org},
+                data={"daily_limit": daily_limit},
                 created_at=now,
             )
         )

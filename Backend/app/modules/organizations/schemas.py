@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.organizations.constants import ORG_SLUG_RE
-from app.modules.organizations.enums import MembershipRole
+from app.modules.organizations.enums import MembershipRole, PlanTier
 
 
 class OrganizationCreate(BaseModel):
@@ -62,6 +62,7 @@ class OrganizationRead(BaseModel):
     name: str
     slug: str
     is_personal: bool
+    plan_tier: PlanTier = PlanTier.FREE
     created_at: datetime
 
 
@@ -136,3 +137,71 @@ class InvitationAcceptRequest(BaseModel):
     """Token payload to accept an organization invitation."""
 
     token: str = Field(min_length=10, max_length=256)
+
+
+class PlanLimitsRead(BaseModel):
+    """Effective resource quotas for a plan or organization."""
+
+    members_per_organization: int
+    projects_per_organization: int
+    monitors_per_organization: int
+    min_check_interval_seconds: int
+    notification_channels_per_organization: int
+    ai_analyses_per_day: int
+    code_suggestions_per_day: int
+    reports_per_day: int
+
+
+class PlanDefinitionRead(BaseModel):
+    """Billing plan catalog entry."""
+
+    tier: PlanTier
+    name: str
+    price_monthly_usd: int
+    description: str
+    limits: PlanLimitsRead
+
+
+class BillingUsageRead(BaseModel):
+    """Live resource consumption counters for an organization."""
+
+    members: int
+    projects: int
+    monitors: int
+    notification_channels: int
+    ai_analyses_today: int
+    code_suggestions_today: int
+    reports_today: int
+
+
+class OrganizationBillingRead(BaseModel):
+    """Organization billing status, quota usage, effective limits, and plan catalog."""
+
+    organization_id: UUID
+    plan_tier: PlanTier
+    billing_status: str
+    billing_email: str | None = None
+    stripe_customer_configured: bool = False
+    current_period_end: datetime | None = None
+    limits: PlanLimitsRead
+    usage: BillingUsageRead
+    available_plans: list[PlanDefinitionRead]
+
+
+class BillingPlanUpdateRequest(BaseModel):
+    """Payload to change an organization's billing plan tier and billing email."""
+
+    plan_tier: PlanTier
+    billing_email: str | None = Field(default=None, max_length=254)
+
+    @field_validator("billing_email")
+    @classmethod
+    def clean_billing_email(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if not cleaned:
+            return None
+        if "@" not in cleaned or "." not in cleaned.split("@", 1)[1]:
+            raise ValueError("Invalid billing email address.")
+        return cleaned

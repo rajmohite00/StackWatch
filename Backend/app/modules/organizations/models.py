@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import CITEXT, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
-from app.modules.organizations.enums import MembershipRole
+from app.modules.organizations.enums import MembershipRole, PlanTier
 
 
 class Organization(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
@@ -40,6 +40,21 @@ class Organization(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         default=dict,
         server_default=text("'{}'::jsonb"),
     )
+    plan_tier: Mapped[PlanTier] = mapped_column(
+        Enum(PlanTier, name="plan_tier", values_callable=lambda e: [m.value for m in e]),
+        nullable=False,
+        default=PlanTier.FREE,
+        server_default=text("'free'"),
+    )
+    billing_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="active", server_default=text("'active'")
+    )
+    billing_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_by_user_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -55,6 +70,7 @@ class Organization(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        Index("ix_organizations_stripe_customer_id", "stripe_customer_id"),
     )
 
 

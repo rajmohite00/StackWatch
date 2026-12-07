@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useTheme, type ThemeMode } from "@/components/layout/theme-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, organizations } = useCurrentUser();
+  const { theme, setTheme } = useTheme();
   const [fullName, setFullName] = useState("");
   const [saving, setSaving] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
@@ -98,6 +100,31 @@ export default function ProfilePage() {
               {saving ? "Saving…" : "Save changes"}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Appearance</CardTitle>
+          <CardDescription>
+            Choose how StackWatch renders across the dashboard on this browser.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Theme preference">
+            {(["light", "dark", "system"] as ThemeMode[]).map((mode) => (
+              <Button
+                key={mode}
+                type="button"
+                variant={theme === mode ? "default" : "outline"}
+                size="sm"
+                className="capitalize"
+                onClick={() => setTheme(mode)}
+              >
+                {mode}
+              </Button>
+            ))}
+          </div>
         </CardContent>
       </Card>
 

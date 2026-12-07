@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import re
 import secrets
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -18,6 +20,7 @@ from app.core.errors import (
     ForbiddenError,
     LimitReachedError,
     NotFoundError,
+    UnauthenticatedError,
     ValidationFailedError,
 )
 from app.core.security import generate_token, hash_token
@@ -27,12 +30,22 @@ from app.modules.audit.enums import ActorType
 from app.modules.audit.schemas import AuditRequestContext
 from app.modules.organizations import queries as org_queries
 from app.modules.organizations.constants import INVITATION_EXPIRY_DAYS
-from app.modules.organizations.enums import MembershipRole
+from app.modules.organizations.enums import MembershipRole, PlanTier
 from app.modules.organizations.models import Invitation, Membership, Organization
+from app.modules.organizations.plans import (
+    PLAN_CATALOG,
+    get_effective_org_limits,
+    verify_stripe_signature,
+)
 from app.modules.organizations.schemas import (
+    BillingPlanUpdateRequest,
+    BillingUsageRead,
     InvitationCreate,
+    OrganizationBillingRead,
     OrganizationCreate,
     OrganizationUpdate,
+    PlanDefinitionRead,
+    PlanLimitsRead,
 )
 from app.modules.users import service as users_service
 from app.modules.users.models import User
@@ -548,3 +561,177 @@ def transfer_ownership(
         request_ctx=request_ctx,
     )
     return target_membership
+
+
+def _build_plan_catalog() -> list[PlanDefinitionRead]:
+    return [
+        PlanDefinitionRead(
+            tier=spec.tier,
+            name=spec.name,
+            price_monthly_usd=spec.price_monthly_usd,
+            description=spec.description,
+            limits=PlanLimitsRead(**spec.limits),
+        )
+        for spec in PLAN_CATALOG.values()
+    ]
+
+
+def get_organization_billing(db: Session, org: Organization) -> OrganizationBillingRead:
+    """Return plan tier, billing metadata, resolved quotas, live usage, and plan catalog."""
+    now = utcnow()
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    since_24h = now - timedelta(hours=24)
+    limits = get_effective_org_limits(org, get_settings())
+    usage = org_queries.count_org_billing_usage(
+        db,
+        organization_id=org.id,
+        day_start=day_start,
+        since_24h=since_24h,
+    )
+    return OrganizationBillingRead(
+        organization_id=org.id,
+        plan_tier=org.plan_tier,
+        billing_status=org.billing_status,
+        billing_email=org.billing_email,
+        stripe_customer_configured=bool(org.stripe_customer_id),
+        current_period_end=org.current_period_end,
+        limits=PlanLimitsRead(**limits),
+        usage=BillingUsageRead(**usage),
+        available_plans=_build_plan_catalog(),
+    )
+
+
+def change_organization_plan(
+    db: Session,
+    org: Organization,
+    actor: User,
+    data: BillingPlanUpdateRequest,
+    *,
+    request_ctx: AuditRequestContext | None = None,
+) -> OrganizationBillingRead:
+    """Switch an organization's plan tier, sync quota limits, and record an audit entry."""
+    previous_tier = org.plan_tier
+    spec = PLAN_CATALOG[data.plan_tier]
+    org.plan_tier = data.plan_tier
+    org.billing_status = "active"
+    org.limits = dict(spec.limits)
+    if "billing_email" in data.model_fields_set:
+        org.billing_email = data.billing_email
+    db.flush()
+
+    audit_service.record(
+        db,
+        organization_id=org.id,
+        actor_type=ActorType.USER,
+        actor_user_id=actor.id,
+        action="organization.plan_updated",
+        target_type="organization",
+        target_id=str(org.id),
+        metadata={
+            "previous_plan": previous_tier.value,
+            "plan_tier": data.plan_tier.value,
+        },
+        request_ctx=request_ctx,
+    )
+    return get_organization_billing(db, org)
+
+
+def handle_stripe_webhook(
+    db: Session,
+    *,
+    raw_body: bytes,
+    signature_header: str | None,
+) -> dict[str, Any]:
+    """Verify Stripe-Signature HMAC and apply subscription lifecycle events safely."""
+    secret = get_settings().stripe_webhook_secret.get_secret_value()
+    if not verify_stripe_signature(raw_body, signature_header, secret):
+        raise UnauthenticatedError(
+            code="invalid_signature",
+            message="Invalid Stripe webhook signature.",
+        )
+
+    try:
+        event_obj = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise BadRequestError(
+            code="invalid_payload",
+            message="Malformed JSON payload.",
+        ) from exc
+
+    if not isinstance(event_obj, dict):
+        raise BadRequestError(code="invalid_payload", message="Expected JSON object.")
+
+    event_type = str(event_obj.get("type") or "")
+    data_wrap = event_obj.get("data")
+    payload_obj: dict[str, Any] = (
+        dict(data_wrap["object"])
+        if isinstance(data_wrap, dict) and isinstance(data_wrap.get("object"), dict)
+        else {}
+    )
+    metadata = payload_obj.get("metadata")
+    meta_dict: dict[str, Any] = dict(metadata) if isinstance(metadata, dict) else {}
+
+    org: Organization | None = None
+    org_id_raw = meta_dict.get("organization_id")
+    if isinstance(org_id_raw, str):
+        try:
+            org = db.scalar(
+                select(Organization).where(
+                    Organization.id == UUID(org_id_raw),
+                    Organization.deleted_at.is_(None),
+                )
+            )
+        except ValueError:
+            org = None
+
+    customer_id = payload_obj.get("customer")
+    if org is None and isinstance(customer_id, str) and customer_id:
+        org = db.scalar(
+            select(Organization).where(
+                Organization.stripe_customer_id == customer_id,
+                Organization.deleted_at.is_(None),
+            )
+        )
+
+    if org is None:
+        return {"received": True, "handled": False, "event_type": event_type}
+
+    if isinstance(customer_id, str) and customer_id:
+        org.stripe_customer_id = customer_id
+
+    if event_type == "customer.subscription.deleted":
+        org.plan_tier = PlanTier.FREE
+        org.billing_status = "canceled"
+        org.stripe_subscription_id = None
+        org.limits = dict(PLAN_CATALOG[PlanTier.FREE].limits)
+    elif event_type in ("checkout.session.completed", "customer.subscription.updated"):
+        tier_raw = str(meta_dict.get("plan_tier") or org.plan_tier.value).lower()
+        target_tier = (
+            PlanTier(tier_raw) if tier_raw in {t.value for t in PlanTier} else PlanTier.PRO
+        )
+        org.plan_tier = target_tier
+        org.limits = dict(PLAN_CATALOG[target_tier].limits)
+        sub_id = payload_obj.get("subscription") or payload_obj.get("id")
+        if isinstance(sub_id, str) and sub_id.startswith("sub_"):
+            org.stripe_subscription_id = sub_id
+        status_raw = payload_obj.get("status")
+        if isinstance(status_raw, str) and status_raw:
+            org.billing_status = status_raw[:24]
+        else:
+            org.billing_status = "active"
+        period_end = payload_obj.get("current_period_end")
+        if isinstance(period_end, int | float) and not isinstance(period_end, bool):
+            org.current_period_end = datetime.fromtimestamp(float(period_end), tz=UTC)
+
+    db.flush()
+    audit_service.record(
+        db,
+        organization_id=org.id,
+        actor_type=ActorType.SYSTEM,
+        actor_user_id=None,
+        action="organization.billing_webhook_processed",
+        target_type="organization",
+        target_id=str(org.id),
+        metadata={"event_type": event_type, "plan_tier": org.plan_tier.value},
+    )
+    return {"received": True, "handled": True, "event_type": event_type}

@@ -7,12 +7,16 @@ export type OrgWithRoleRead = components["schemas"]["OrgWithRoleRead"];
 export type MembershipRead = components["schemas"]["MembershipRead"];
 export type InvitationRead = components["schemas"]["InvitationRead"];
 export type MembershipRole = components["schemas"]["MembershipRole"];
+export type PlanTier = components["schemas"]["PlanTier"];
+export type OrganizationBillingRead = components["schemas"]["OrganizationBillingRead"];
+export type BillingPlanUpdateRequest = components["schemas"]["BillingPlanUpdateRequest"];
 
 export const orgKeys = {
   list: ["organizations"] as const,
   detail: (orgId: string) => ["org", orgId] as const,
   members: (orgId: string) => ["org", orgId, "members"] as const,
   invitations: (orgId: string) => ["org", orgId, "invitations"] as const,
+  billing: (orgId: string) => ["org", orgId, "billing"] as const,
 };
 
 export const orgListQueryOptions = () =>
@@ -103,4 +107,27 @@ export async function removeMember(orgId: string, membershipId: string): Promise
   await apiFetch<void>(`/organizations/${orgId}/members/${membershipId}`, {
     method: "DELETE",
   });
+}
+
+export const orgBillingQueryOptions = (orgId: string) =>
+  queryOptions({
+    queryKey: orgKeys.billing(orgId),
+    queryFn: () =>
+      apiFetch<{ data: OrganizationBillingRead }>(`/organizations/${orgId}/billing`).then(
+        (r) => r.data
+      ),
+  });
+
+export async function updateOrganizationPlan(
+  orgId: string,
+  payload: BillingPlanUpdateRequest
+): Promise<OrganizationBillingRead> {
+  const res = await apiFetch<{ data: OrganizationBillingRead }>(
+    `/organizations/${orgId}/billing/plan`,
+    {
+      method: "PUT",
+      body: payload,
+    }
+  );
+  return res.data;
 }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Header, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,12 +18,14 @@ from app.modules.organizations import service as org_service
 from app.modules.organizations.enums import MembershipRole, has_min_role
 from app.modules.organizations.models import Invitation
 from app.modules.organizations.schemas import (
+    BillingPlanUpdateRequest,
     InvitationAcceptRequest,
     InvitationCreate,
     InvitationRead,
     MembershipRead,
     MembershipRoleUpdate,
     MemberUserRead,
+    OrganizationBillingRead,
     OrganizationCreate,
     OrganizationDeleteRequest,
     OrganizationRead,
@@ -50,6 +52,7 @@ def list_organizations(
                 name=org.name,
                 slug=org.slug,
                 is_personal=org.is_personal,
+                plan_tier=org.plan_tier,
                 created_at=org.created_at,
                 role=role,
             )
@@ -77,6 +80,7 @@ def create_organization(
             name=org.name,
             slug=org.slug,
             is_personal=org.is_personal,
+            plan_tier=org.plan_tier,
             created_at=org.created_at,
         )
     )
@@ -94,6 +98,7 @@ def get_organization(
             name=org.name,
             slug=org.slug,
             is_personal=org.is_personal,
+            plan_tier=org.plan_tier,
             created_at=org.created_at,
         )
     )
@@ -116,6 +121,7 @@ def update_organization(
             name=org.name,
             slug=org.slug,
             is_personal=org.is_personal,
+            plan_tier=org.plan_tier,
             created_at=org.created_at,
         )
     )
@@ -331,7 +337,58 @@ def accept_invitation(
             name=org.name,
             slug=org.slug,
             is_personal=org.is_personal,
+            plan_tier=org.plan_tier,
             created_at=org.created_at,
             role=role,
         )
     )
+
+
+@router.get(
+    "/organizations/{org_id}/billing",
+    response_model=SingleResponse[OrganizationBillingRead],
+)
+def get_organization_billing(
+    ctx: OrgContext = Depends(require_org_role(MembershipRole.VIEWER)),
+    db: Session = Depends(get_db),
+) -> SingleResponse[OrganizationBillingRead]:
+    """Return current plan tier, quota limits, live usage counters, and plan catalog."""
+    return SingleResponse(data=org_service.get_organization_billing(db, ctx.organization))
+
+
+@router.put(
+    "/organizations/{org_id}/billing/plan",
+    response_model=SingleResponse[OrganizationBillingRead],
+)
+def update_organization_billing_plan(
+    payload: BillingPlanUpdateRequest,
+    ctx: OrgContext = Depends(require_org_role(MembershipRole.OWNER)),
+    db: Session = Depends(get_db),
+    request_ctx: AuditRequestContext = Depends(get_request_context),
+) -> SingleResponse[OrganizationBillingRead]:
+    """Update organization plan tier and billing email (owner only)."""
+    return SingleResponse(
+        data=org_service.change_organization_plan(
+            db,
+            ctx.organization,
+            ctx.user,
+            payload,
+            request_ctx=request_ctx,
+        )
+    )
+
+
+@router.post("/billing/stripe/webhook", status_code=status.HTTP_202_ACCEPTED)
+async def stripe_billing_webhook(
+    request: Request,
+    stripe_signature: str | None = Header(default=None, alias="Stripe-Signature"),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Receive signed Stripe subscription lifecycle webhook events."""
+    raw_body = await request.body()
+    result = org_service.handle_stripe_webhook(
+        db,
+        raw_body=raw_body,
+        signature_header=stripe_signature,
+    )
+    return {"data": result}
