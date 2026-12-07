@@ -9,7 +9,7 @@ from uuid import UUID
 
 from redis import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import column, select, table
+from sqlalchemy import String, cast, column, select, table
 from sqlalchemy.orm import Session
 
 from app.core.db import after_commit
@@ -67,7 +67,7 @@ def resolve_deployment_verdicts(db: Session, deployments: list[Deployment]) -> d
     rows = db.execute(
         select(comp_tbl.c.deployment_id, comp_tbl.c.verdict).where(
             comp_tbl.c.deployment_id.in_(dep_ids),
-            comp_tbl.c.phase == "final",
+            cast(comp_tbl.c.phase, String) == "final",
         )
     ).all()
 

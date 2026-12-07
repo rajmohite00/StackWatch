@@ -11,7 +11,7 @@ from uuid import UUID
 
 import httpx
 import structlog
-from sqlalchemy import column, func, select, table, text
+from sqlalchemy import String, cast, column, func, select, table, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -653,7 +653,7 @@ def run_check(
                 select(dep_tbl.c.id)
                 .where(
                     dep_tbl.c.project_id == monitor.project_id,
-                    dep_tbl.c.status == "success",
+                    cast(dep_tbl.c.status, String) == "success",
                     dep_tbl.c.finished_at.is_not(None),
                     dep_tbl.c.finished_at >= recent_since,
                     dep_tbl.c.finished_at <= outcome.checked_at,

@@ -39,6 +39,10 @@ Every feature has an ID (`F-xx`). Requirements use the IDs `FR-xx.y` (functional
 | F-26 | Public status pages per project | 11 | Post-v1.0 |
 | F-27 | Error-event ingestion API (stack traces for AI) | 11 | Post-v1.0 |
 | F-28 | Maintenance windows (excluded from uptime and alerts) | 11 | Post-v1.0 |
+| F-29 | Per-project regression thresholds | 11 | Post-v1.0 |
+| F-30 | Server-side PDF reports | 11 | Post-v1.0 |
+| F-31 | Dark theme | 11 | Post-v1.0 |
+| F-32 | Billing and plans | 11 | Post-v1.0 |
 
 ## 2. Roles and permissions
 
