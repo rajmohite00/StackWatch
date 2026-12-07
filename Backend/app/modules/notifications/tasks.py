@@ -110,3 +110,19 @@ def send_recipient_confirmation_task(
         task_name="notifications.send_recipient_confirmation",
         channel_name=channel_name,
     )
+
+
+@celery_app.task(
+    name="notifications.deliver_fallback_email",
+    queue="notifications",
+    soft_time_limit=30,
+    autoretry_for=(ExternalServiceError,),
+    retry_backoff=True,
+    retry_jitter=True,
+    max_retries=3,
+)
+def deliver_fallback_email_task(recipients: list[str], payload_data: dict[str, Any]) -> None:
+    """Deliver default alert email to verified owner(s) when no custom channels are configured."""
+    logger.info("task.started", task_name="notifications.deliver_fallback_email")
+    notifications_service.deliver_fallback_email(recipients=recipients, payload_data=payload_data)
+    logger.info("task.finished", task_name="notifications.deliver_fallback_email")

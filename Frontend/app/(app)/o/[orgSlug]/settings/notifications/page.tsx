@@ -278,7 +278,7 @@ export default function NotificationSettingsPage() {
                 <EmptyState
                   icon={Bell}
                   title="No notification channels"
-                  description="Add an email or Discord channel to receive incident and SSL expiration alerts."
+                  description="Until you add a channel, critical alerts automatically go to verified workspace owner emails. Add a channel to customize recipients, Discord, Slack, or webhooks."
                   action={
                     canManage ? (
                       <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>

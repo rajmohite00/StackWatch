@@ -8,7 +8,9 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import structlog
-from sqlalchemy import column, func, select, table
+from redis import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import String, cast, column, func, select, table
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -636,6 +638,75 @@ def send_test_notification(
     return delivery
 
 
+_FALLBACK_DEFAULT_EVENTS = frozenset(
+    {
+        "incident.opened",
+        "incident.resolved",
+        "regression.detected",
+        "deployment.failed",
+        "ssl.expiring",
+    }
+)
+
+
+def _resolve_verified_owner_emails(db: Session, organization_id: UUID) -> list[str]:
+    mem_tbl = table(
+        "memberships",
+        column("organization_id"),
+        column("user_id"),
+        column("role"),
+    )
+    users_tbl = table(
+        "users",
+        column("id"),
+        column("email"),
+        column("email_verified_at"),
+        column("is_active"),
+    )
+    rows = db.scalars(
+        select(users_tbl.c.email)
+        .join(mem_tbl, mem_tbl.c.user_id == users_tbl.c.id)
+        .where(
+            mem_tbl.c.organization_id == organization_id,
+            cast(mem_tbl.c.role, String) == "owner",
+            users_tbl.c.email_verified_at.is_not(None),
+            users_tbl.c.is_active.is_(True),
+        )
+    ).all()
+    seen: set[str] = set()
+    emails: list[str] = []
+    for raw in rows:
+        if isinstance(raw, str) and raw.strip():
+            lowered = raw.strip().lower()
+            if lowered not in seen:
+                seen.add(lowered)
+                emails.append(lowered)
+    return emails
+
+
+def _acquire_fallback_alert_slot(
+    *,
+    organization_id: UUID,
+    project_id: UUID | None,
+    event_type: str,
+    dedup_key: str,
+) -> bool:
+    """Apply dedup and 5-minute project burst cooldown via Redis for fallback owner emails."""
+    settings = get_settings()
+    try:
+        client = Redis.from_url(settings.redis_url, decode_responses=True, socket_connect_timeout=2)
+        dedup_redis_key = f"notify:fallback:dedup:{organization_id}:{dedup_key}"
+        if not client.set(dedup_redis_key, "1", nx=True, ex=86400):
+            return False
+        if project_id is not None and event_type in ("incident.opened", "incident.resolved"):
+            burst_key = f"notify:fallback:burst:{organization_id}:{project_id}:{event_type}"
+            if not client.set(burst_key, "1", nx=True, ex=300):
+                return False
+        return True
+    except RedisError:
+        return True
+
+
 def enqueue_for_event(
     db: Session,
     *,
@@ -646,17 +717,41 @@ def enqueue_for_event(
     dedup_key: str,
     payload: NotificationPayload,
 ) -> int:
-    """Create NotificationDelivery rows for matching channels and enqueue deliveries."""
-    channels = db.scalars(
+    """Create NotificationDelivery rows for matching channels, or email verified owner if unconfigured."""
+    all_channels = db.scalars(
         select(NotificationChannel).where(
             NotificationChannel.organization_id == organization_id,
-            NotificationChannel.enabled.is_(True),
         )
     ).all()
 
     now = utcnow()
-    enqueued_count = 0
     payload_dict = asdict(payload)
+
+    if not all_channels:
+        if event_type not in _FALLBACK_DEFAULT_EVENTS:
+            return 0
+        recipients = _resolve_verified_owner_emails(db, organization_id)
+        if not recipients:
+            return 0
+        if not _acquire_fallback_alert_slot(
+            organization_id=organization_id,
+            project_id=project_id,
+            event_type=event_type,
+            dedup_key=dedup_key,
+        ):
+            return 0
+        after_commit(
+            db,
+            lambda recips=recipients, data=payload_dict: celery_app.send_task(
+                "notifications.deliver_fallback_email",
+                args=[recips, data],
+                queue="notifications",
+            ),
+        )
+        return 1
+
+    channels = [c for c in all_channels if c.enabled]
+    enqueued_count = 0
 
     for channel in channels:
         if not channel_matches_event(
@@ -839,6 +934,29 @@ def deliver_notification(
         delivery.last_error = None
         delivery.sent_at = utcnow()
         db.commit()
+
+
+def deliver_fallback_email(*, recipients: list[str], payload_data: dict[str, Any]) -> None:
+    """Send an automatic alert email directly to verified workspace owner(s)."""
+    if not recipients:
+        return
+    payload = NotificationPayload(
+        event_type=str(payload_data.get("event_type", "incident.opened")),
+        organization_name=str(payload_data.get("organization_name", "StackWatch")),
+        organization_slug=str(payload_data.get("organization_slug", "")),
+        project_name=str(payload_data.get("project_name", "Project")),
+        monitor_name=str(payload_data.get("monitor_name", "Monitor")),
+        incident_id=str(payload_data["incident_id"]) if payload_data.get("incident_id") else None,
+        title=str(payload_data.get("title", "StackWatch alert")),
+        severity=str(payload_data.get("severity", "info")),
+        status=str(payload_data.get("status", "open")),
+        summary=str(payload_data.get("summary", "")),
+        occurred_at=str(payload_data.get("occurred_at", format_iso_utc(utcnow()))),
+        incident_url=str(payload_data.get("incident_url", "")),
+    )
+    subject = build_incident_email_subject(payload)
+    body = build_incident_email_body(payload)
+    send_smtp_emails(recipients, subject=subject, body=body)
 
 
 def send_recipient_confirmation_email(

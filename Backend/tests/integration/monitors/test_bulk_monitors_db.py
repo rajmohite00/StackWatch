@@ -252,3 +252,74 @@ def test_project_burst_cooldown_groups_simultaneous_incident_alerts(
     )
     statuses = sorted(r.status.value for r in rows)
     assert statuses == ["queued", "throttled"]
+
+
+@pytest.mark.db
+def test_fallback_emails_verified_owner_when_no_channels_configured(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dispatched: list[tuple[str, object]] = []
+    monkeypatch.setattr(
+        "app.modules.notifications.service.celery_app.send_task",
+        lambda name, args=None, **kwargs: dispatched.append((name, args)),
+    )
+    monkeypatch.setattr(
+        "app.modules.notifications.service._acquire_fallback_alert_slot",
+        lambda **kwargs: True,
+    )
+
+    owner = make_user(db_session, email="fallback-owner@example.com", verified=True)
+    org = make_org(db_session, owner=owner)
+    proj = make_project(db_session, org=org, name="Fallback App")
+    db_session.flush()
+
+    payload = NotificationPayload(
+        event_type="incident.opened",
+        organization_name=org.name,
+        organization_slug=org.slug,
+        project_name=proj.name,
+        monitor_name="Home",
+        incident_id="11111111-1111-1111-1111-111111111111",
+        title="Home is down",
+        severity="critical",
+        status="open",
+        summary="HTTP 500",
+        occurred_at="2026-12-07T19:00:00Z",
+        incident_url="http://localhost:3000/o/fallback/incidents/1",
+    )
+
+    # 0 channels configured -> emails verified owner
+    count = notifications_service.enqueue_for_event(
+        db_session,
+        organization_id=org.id,
+        event_type="incident.opened",
+        incident_id=None,
+        project_id=proj.id,
+        dedup_key="fallback-1",
+        payload=payload,
+    )
+    assert count == 1
+    assert any(
+        name == "notifications.deliver_fallback_email"
+        and isinstance(args, list)
+        and args[0] == ["fallback-owner@example.com"]
+        for name, args in dispatched
+    )
+
+    # Once user adds any custom channel (even disabled), fallback stops
+    ch = make_notification_channel(db_session, org=org, channel_type=ChannelType.EMAIL)
+    ch.enabled = False
+    db_session.flush()
+    dispatched.clear()
+
+    count_after = notifications_service.enqueue_for_event(
+        db_session,
+        organization_id=org.id,
+        event_type="incident.opened",
+        incident_id=None,
+        project_id=proj.id,
+        dedup_key="fallback-2",
+        payload=payload,
+    )
+    assert count_after == 0
+    assert dispatched == []
