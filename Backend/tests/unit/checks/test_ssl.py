@@ -218,3 +218,28 @@ def test_classify_ssl_expiry_severity() -> None:
     assert classify_ssl_expiry_severity(4) == "major"
     assert classify_ssl_expiry_severity(3) == "critical"
     assert classify_ssl_expiry_severity(0) == "critical"
+
+
+def test_ac_09_1_ssl_notification_suppressed_until_next_threshold() -> None:
+    # Already notified at 14 days for this cert serial -> 13 days remaining stays silent
+    assert (
+        determine_ssl_threshold_to_notify(
+            is_valid=True,
+            days_remaining=13,
+            serial_number="s-ac-09",
+            previous_serial="s-ac-09",
+            previous_last_threshold=14,
+        )
+        is None
+    )
+    # Reaching the 7-day bucket emits the next notification
+    assert (
+        determine_ssl_threshold_to_notify(
+            is_valid=True,
+            days_remaining=7,
+            serial_number="s-ac-09",
+            previous_serial="s-ac-09",
+            previous_last_threshold=14,
+        )
+        == 7
+    )

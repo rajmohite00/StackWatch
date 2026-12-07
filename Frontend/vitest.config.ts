@@ -18,6 +18,7 @@ export default defineConfig({
       "tests/components/pr-status-card.test.tsx",
       "tests/components/two-factor-card.test.tsx",
       "tests/components/theme-toggle.test.tsx",
+      "tests/components/overview-empty-state.test.tsx",
     ],
   },
   resolve: {

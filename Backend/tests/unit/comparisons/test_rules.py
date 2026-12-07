@@ -210,3 +210,13 @@ def test_aggregate_deployment_verdict_priority() -> None:
         )
         == ComparisonVerdict.IMPROVED
     )
+
+
+def test_ac_14_1_before_p95_200_to_after_p95_400_with_60_samples_regresses() -> None:
+    verdict, reasons = evaluate_rules(
+        phase=ComparisonPhase.FINAL,
+        before=_stats(samples=60, failed=0, p50_ms=100, p95_ms=200),
+        after=_stats(samples=60, failed=0, p50_ms=110, p95_ms=400),
+    )
+    assert verdict == ComparisonVerdict.REGRESSED
+    assert any(r["rule"] == "R2_p95_latency" for r in reasons)
