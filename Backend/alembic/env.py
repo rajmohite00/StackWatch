@@ -15,6 +15,7 @@ from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.checks import models as check_models  # noqa: F401
 from app.modules.comparisons import models as comparison_models  # noqa: F401
 from app.modules.deployments import models as deployment_models  # noqa: F401
+from app.modules.error_events import models as error_event_models  # noqa: F401
 from app.modules.github import models as github_models  # noqa: F401
 from app.modules.incidents import models as incident_models  # noqa: F401
 from app.modules.monitors import models as monitor_models  # noqa: F401

@@ -10,14 +10,19 @@ import { DataTable } from "@/components/feedback/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { OverviewSkeleton } from "@/components/feedback/loading-skeletons";
+import { RelativeTime } from "@/components/feedback/relative-time";
 import { MetricCard } from "@/components/status/metric-card";
 import { StatusBadge } from "@/components/status/status-badge";
 import type { MonitorStatusValue } from "@/components/status/status-dot";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveOrg } from "@/hooks/use-active-org";
 import { monitorMetricsQueryOptions, type MonitorRead } from "@/lib/api/queries/monitors";
-import { projectSummaryQueryOptions } from "@/lib/api/queries/projects";
+import {
+  projectErrorEventsQueryOptions,
+  projectSummaryQueryOptions,
+} from "@/lib/api/queries/projects";
 import { formatDurationSeconds } from "@/lib/format/duration";
 import { formatUptimePct } from "@/lib/format/numbers";
 import { can } from "@/lib/permissions";
@@ -28,6 +33,7 @@ export default function ProjectOverviewPage() {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   const summaryQuery = useQuery(projectSummaryQueryOptions(params.projectId, tz));
+  const errorEventsQuery = useQuery(projectErrorEventsQueryOptions(params.projectId, 10));
   const monitors = (summaryQuery.data?.monitors ?? []) as unknown as MonitorRead[];
   const firstMonitorId = monitors[0]?.id ?? "";
 
@@ -186,6 +192,48 @@ export default function ProjectOverviewPage() {
               />
             }
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent application error events</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {(errorEventsQuery.data ?? []).length === 0 ? (
+            <p className="text-sm text-muted">
+              No ingested error events yet. Send stack traces to{" "}
+              <code>POST /api/v1/ingest/error-events</code> using a project deploy token to enrich
+              AI root-cause analysis.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {(errorEventsQuery.data ?? []).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="destructive" className="font-mono text-[11px]">
+                        {ev.exception_type}
+                      </Badge>
+                      <Badge variant="secondary" className="text-[11px]">
+                        {ev.environment}
+                      </Badge>
+                      {ev.request_path && (
+                        <code className="text-xs text-muted">{ev.request_path}</code>
+                      )}
+                    </div>
+                    <span className="text-xs text-muted">
+                      <RelativeTime value={ev.occurred_at} />
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-xs text-text">{ev.message}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 

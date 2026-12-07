@@ -514,6 +514,26 @@ Index: `ix_code_suggestions_incident (incident_id)`.
 
 Index: `ix_pr_proposals_repo_number (github_pr_number)` plus lookup by `head_sha` for check events: `ix_pr_proposals_head_sha (head_sha)`.
 
+#### `error_events`
+| Column | Type | Constraints |
+|---|---|---|
+| id | uuid | PK |
+| organization_id | uuid | FK → organizations.id CASCADE, NN |
+| project_id | uuid | FK → projects.id CASCADE, NN |
+| environment | varchar(40) | NN default `production` |
+| release_sha | varchar(64) | |
+| exception_type | varchar(120) | NN |
+| message | varchar(1000) | NN (redacted) |
+| stacktrace | text | redacted, capped at 16 KB |
+| frames | jsonb | NN default `[]` (`[{filename, function, lineno, context_line}]`) |
+| tags | jsonb | NN default `{}` (redacted) |
+| request_path | varchar(500) | query secrets stripped |
+| fingerprint | varchar(64) | NN (SHA-256 grouping hash) |
+| occurred_at | timestamptz | NN |
+| created_at | timestamptz | NN |
+
+Indexes: `ix_error_events_project_occurred (project_id, occurred_at DESC)`, `ix_error_events_org_created (organization_id, created_at DESC)`. Retention: 30 days.
+
 ### 3.7 Notifications, reports, audit, webhooks
 
 #### `notification_channels`
@@ -608,7 +628,7 @@ Retention: 14 days (payloads may contain commit messages).
   - `app.current_user_id` — authenticated user UUID bound by `get_auth_context`.
   - `app.rls_bypass` — `'on'` strictly for background maintenance/system tasks outside tenant request scope.
 - **Helper function:** `public.app_has_org_access(target_org_id uuid)` (`STABLE SECURITY DEFINER`, `SET search_path = public`) returns `true` when `app.rls_bypass = 'on'`, when `target_org_id = nullif(current_setting('app.current_org_id', true), '')::uuid`, or (when `app.current_org_id` is unset/empty) when `memberships` links `(target_org_id, nullif(current_setting('app.current_user_id', true), '')::uuid)`.
-- **Covered tables:** `organizations`, `memberships`, `audit_logs`, `incident_events`, `ai_feedback`, and all 19 additional `organization_id` tenant tables (`ai_analyses`, `check_results` + partitions, `check_rollups_hourly`, `code_access_grants`, `code_suggestions`, `deployment_comparisons`, `deployments`, `github_installations`, `incidents`, `invitations`, `monitors`, `notification_channels`, `notification_deliveries`, `project_deploy_tokens`, `projects`, `pull_request_proposals`, `reports`, `repositories`, `ssl_checks`).
+- **Covered tables:** `organizations`, `memberships`, `audit_logs`, `incident_events`, `ai_feedback`, and all 20 additional `organization_id` tenant tables (`ai_analyses`, `check_results` + partitions, `check_rollups_hourly`, `code_access_grants`, `code_suggestions`, `deployment_comparisons`, `deployments`, `error_events`, `github_installations`, `incidents`, `invitations`, `monitors`, `notification_channels`, `notification_deliveries`, `project_deploy_tokens`, `projects`, `pull_request_proposals`, `reports`, `repositories`, `ssl_checks`).
 
 ## 4. Retention summary (enforced by `maintenance.retention_cleanup`)
 
@@ -619,6 +639,7 @@ Retention: 14 days (payloads may contain commit messages).
 | `ssl_checks` | 90 days (latest per monitor kept) |
 | `github_webhook_deliveries` | 14 days |
 | `notification_deliveries` | 90 days |
+| `error_events` | 30 days |
 | `reports.content` | 7 days (row kept, content nulled) |
 | `user_sessions` | 30 days after expiry/revocation |
 | `email_tokens` | 7 days after expiry/use |

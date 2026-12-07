@@ -25,6 +25,8 @@ from app.modules.checks.models import CheckResult, SslCheck
 from app.modules.comparisons import service as comparisons_service
 from app.modules.comparisons.models import DeploymentComparison
 from app.modules.deployments.models import Deployment
+from app.modules.error_events import queries as error_event_queries
+from app.modules.error_events.models import ErrorEvent
 from app.modules.github import service as github_service
 from app.modules.github.client import GitHubClient
 from app.modules.github.enums import CodeAccessScope, GithubAppKind
@@ -73,7 +75,11 @@ def _sanitize_data(value: Any) -> Any:
     return value
 
 
-def _extract_relevance_tokens(monitor: Monitor | None, checks: list[CheckResult]) -> set[str]:
+def _extract_relevance_tokens(
+    monitor: Monitor | None,
+    checks: list[CheckResult],
+    error_events: list[ErrorEvent] | None = None,
+) -> set[str]:
     tokens: set[str] = set()
     if monitor is not None:
         cleaned_url = strip_url_secrets(monitor.url).lower()
@@ -82,6 +88,14 @@ def _extract_relevance_tokens(monitor: Monitor | None, checks: list[CheckResult]
         if not chk.success:
             msg = f"{chk.error_message or ''} {chk.response_snippet or ''}".lower()
             tokens.update(tok for tok in re.split(r"[^a-z0-9_]+", msg) if len(tok) >= 3)
+    for ev in error_events or []:
+        text_bits = [ev.exception_type, ev.message, ev.request_path or ""]
+        for frame in ev.frames or []:
+            if isinstance(frame, dict):
+                text_bits.append(str(frame.get("filename") or ""))
+                text_bits.append(str(frame.get("function") or ""))
+        combined = " ".join(text_bits).lower()
+        tokens.update(tok for tok in re.split(r"[^a-z0-9_]+", combined) if len(tok) >= 3)
     return tokens
 
 
@@ -465,6 +479,51 @@ def build_evidence_bundle(
         )
     )
 
+    # 10b. error_events (ingested stack traces near incident opened_at, fallback to latest 5)
+    window_events = error_event_queries.list_error_events_near_window(
+        db,
+        project_id=incident.project_id,
+        start=incident.opened_at - timedelta(hours=2),
+        end=incident.opened_at + timedelta(hours=2),
+        limit=10,
+    )
+    if not window_events:
+        window_events = error_event_queries.list_error_events_for_project(
+            db,
+            project_id=incident.project_id,
+            limit=5,
+        )[:5]
+    if window_events:
+        raw_candidates.append(
+            (
+                "error_events",
+                f"Recent application error events ({len(window_events)})",
+                {
+                    "events": [
+                        {
+                            "id": str(ev.id),
+                            "occurred_at": format_iso_utc(ev.occurred_at),
+                            "environment": ev.environment,
+                            "release_sha": ev.release_sha,
+                            "exception_type": redact_text(ev.exception_type),
+                            "message": _truncate_utf8(redact_text(ev.message), 500),
+                            "request_path": ev.request_path,
+                            "fingerprint": ev.fingerprint,
+                            "frames": (ev.frames or [])[:15],
+                            "stacktrace": (
+                                _truncate_utf8(redact_text(ev.stacktrace), 2048)
+                                if ev.stacktrace
+                                else None
+                            ),
+                            "tags": _sanitize_data(ev.tags),
+                        }
+                        for ev in window_events
+                    ]
+                },
+                f"project:{incident.project_id}:error_events",
+            )
+        )
+
     # 11-13: Source code evidence (ONLY when use_source_code=True AND active grant exists)
     if use_source_code:
         grant_ctx = github_service.get_active_code_access_context(
@@ -530,8 +589,8 @@ def build_evidence_bundle(
                     )
                 )
 
-                # Rank non-forbidden files by URL/error token overlap then churn.
-                tokens = _extract_relevance_tokens(monitor, recent_checks)
+                # Rank non-forbidden files by URL/error/stack-frame token overlap then churn.
+                tokens = _extract_relevance_tokens(monitor, recent_checks, window_events)
                 safe_files = [
                     f
                     for f in changed_files

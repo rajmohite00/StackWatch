@@ -24,6 +24,7 @@ from app.modules.auth.router import user_security_router
 from app.modules.checks.router import router as checks_router
 from app.modules.comparisons.router import router as comparisons_router
 from app.modules.deployments.router import router as deployments_router
+from app.modules.error_events.router import router as error_events_router
 from app.modules.github.router import router as github_router
 from app.modules.incidents.router import router as incidents_router
 from app.modules.meta.router import router as meta_router
@@ -92,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(audit_router, prefix="/api/v1")
     app.include_router(github_router, prefix="/api/v1")
     app.include_router(deployments_router, prefix="/api/v1")
+    app.include_router(error_events_router, prefix="/api/v1")
     app.include_router(comparisons_router, prefix="/api/v1")
     if cfg.app_env == "test":
         app.include_router(test_support_router, prefix="/api/v1")

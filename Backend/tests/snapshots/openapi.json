@@ -5111,6 +5111,138 @@
         }
       }
     },
+    "/api/v1/ingest/error-events": {
+      "post": {
+        "tags": [
+          "error-events"
+        ],
+        "summary": "Ingest Error Event",
+        "description": "Ingest a redacted application exception/stack trace using a scoped project deploy token.",
+        "operationId": "ingest_error_event_api_v1_ingest_error_events_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorEventIngestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_ErrorEventRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/error-events": {
+      "get": {
+        "tags": [
+          "error-events"
+        ],
+        "summary": "List Project Error Events",
+        "description": "List ingested application error events for a project.",
+        "operationId": "list_project_error_events_api_v1_projects__project_id__error_events_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ErrorEventRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/deployments/{deployment_id}/comparisons": {
       "get": {
         "tags": [
@@ -7485,6 +7617,260 @@
         "title": "DiffLine",
         "description": "Single line inside a unified diff hunk."
       },
+      "ErrorEventIngestRequest": {
+        "properties": {
+          "exception_type": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Exception Type"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "stacktrace": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stacktrace"
+          },
+          "frames": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorFrameInput"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Frames"
+          },
+          "environment": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Environment",
+            "default": "production"
+          },
+          "release_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Sha"
+          },
+          "request_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Path"
+          },
+          "tags": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Tags"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exception_type",
+          "message"
+        ],
+        "title": "ErrorEventIngestRequest",
+        "description": "Deploy-token authenticated error-event payload ingested from customer apps."
+      },
+      "ErrorEventRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "release_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Sha"
+          },
+          "exception_type": {
+            "type": "string",
+            "title": "Exception Type"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "stacktrace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stacktrace"
+          },
+          "frames": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Frames"
+          },
+          "tags": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Tags"
+          },
+          "request_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Path"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization_id",
+          "project_id",
+          "environment",
+          "release_sha",
+          "exception_type",
+          "message",
+          "stacktrace",
+          "frames",
+          "tags",
+          "request_path",
+          "fingerprint",
+          "occurred_at",
+          "created_at"
+        ],
+        "title": "ErrorEventRead",
+        "description": "Sanitized representation of a persisted application error event."
+      },
+      "ErrorFrameInput": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Filename"
+          },
+          "function": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function"
+          },
+          "lineno": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lineno"
+          },
+          "context_line": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename"
+        ],
+        "title": "ErrorFrameInput",
+        "description": "Single stack-trace frame attached to an error event."
+      },
       "EvidenceItem": {
         "properties": {
           "id": {
@@ -9636,6 +10022,33 @@
         ],
         "title": "Page[DeploymentRead]"
       },
+      "Page_ErrorEventRead_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorEventRead"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Page[ErrorEventRead]"
+      },
       "Page_IncidentRead_": {
         "properties": {
           "data": {
@@ -11232,6 +11645,18 @@
           "data"
         ],
         "title": "SingleResponse[DeploymentRead]"
+      },
+      "SingleResponse_ErrorEventRead_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ErrorEventRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[ErrorEventRead]"
       },
       "SingleResponse_GithubInstallUrlRead_": {
         "properties": {

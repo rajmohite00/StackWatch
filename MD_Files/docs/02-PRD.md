@@ -37,6 +37,7 @@ Every feature has an ID (`F-xx`). Requirements use the IDs `FR-xx.y` (functional
 | F-24 | Organizations, members and roles | 1 | Must (supports F-01 and data isolation) |
 | F-25 | Audit log | 1 (backend), 10 (UI) | Must (security rule) |
 | F-26 | Public status pages per project | 11 | Post-v1.0 |
+| F-27 | Error-event ingestion API (stack traces for AI) | 11 | Post-v1.0 |
 
 ## 2. Roles and permissions
 
@@ -274,6 +275,11 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-26.1 Project owners/admins can enable or disable a public read-only status page for a project (`/status/{slug}`), customize its unique `public_status_slug`, `public_status_title`, and `public_status_description`, and inspect audit log entries (`project.public_status_updated`) on toggle.
 - FR-26.2 Public status pages expose only sanitized service health (`status`, monitor display names/states, 24 h / 7 d / 30 d uptime percentages, 90-day uptime bars, and recent incident titles/severities/timestamps over the past 14 days). Target monitor URLs, request headers, assertions, internal notes, repository names, and AI analyses are never exposed.
 - AC-26.1 Given a project with `public_status_enabled = true` and slug `my-service`, when an unauthenticated request hits `GET /api/v1/public/status/my-service`, then `200` returns sanitized status, monitors, 90-day uptime bars, and recent incidents without leaking private URLs or headers; when disabled or unknown, then `404 not_found`.
+
+### F-27 Error-event ingestion API (Phase 11.5)
+- FR-27.1 Applications can ingest redacted exception & stack-trace events to `POST /api/v1/ingest/error-events` using a project deploy token (`Authorization: Bearer swd_...`), scoped strictly to that project's organization with PostgreSQL RLS isolation.
+- FR-27.2 Secret tokens, credentials, and PII in error messages, stack traces, frames, tags, and request paths are redacted before persistence, and recent project error events are automatically included in AI incident analysis evidence bundles (`error_events` kind) and source-file relevance ranking.
+- AC-27.1 Given an ingested error event carrying a secret token and stack frames, `POST /api/v1/ingest/error-events` returns `201` with redacted fields persisted, `GET /api/v1/projects/{project_id}/error-events` isolates tenants (`404` cross-org), and `build_evidence_bundle` includes the `error_events` item in AI evidence.
 
 ## 5. Non-functional requirements
 

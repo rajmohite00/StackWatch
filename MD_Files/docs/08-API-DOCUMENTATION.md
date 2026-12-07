@@ -313,6 +313,13 @@ CSV rules: UTF-8 with header row; values beginning with `=`, `+`, `-`, `@` are p
 |---|---|---|---|
 | `GET /public/status/{slug}` | anonymous (rate limited) | `?tz=<IANA zone>` (default `UTC`) | `200 {data: {slug, title, description, environment, status, uptime, uptime_days, monitors: [{id, name, type, current_state}], recent_incidents: [{id, title, severity, status, opened_at, resolved_at}], generated_at}}` · `404 not_found` |
 
+### 5.16 Error events (stack traces)
+
+| Method & path | Auth/Role | Request | Response |
+|---|---|---|---|
+| `POST /ingest/error-events` | `Bearer <deploy_token>` | `{exception_type, message, stacktrace?, frames?, environment?, release_sha?, request_path?, tags?, occurred_at?}` | `201 {data: ErrorEvent}` · `401 invalid_deploy_token` |
+| `GET /projects/{project_id}/error-events` | viewer | `?limit&cursor` | `200 {data: [ErrorEvent], next_cursor}` |
+
 ## 6. Example: create monitor
 
 ```http

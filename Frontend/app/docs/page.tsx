@@ -72,7 +72,9 @@ export default function DocsPage() {
         </h2>
         <p className="text-sm text-muted">
           Generate a scoped project deploy token (`swd_...`) in Project Settings and call{" "}
-          <code>/api/v1/ingest/deployments</code> from GitHub Actions or any CI pipeline:
+          <code>/api/v1/ingest/deployments</code> from GitHub Actions or any CI pipeline (or{" "}
+          <code>POST /api/v1/ingest/error-events</code> from application middleware to feed redacted
+          stack traces into AI incident analysis):
         </p>
         <pre className="overflow-x-auto rounded-xl border border-border bg-surface p-4 font-mono text-xs text-text">
           <code>{CI_SNIPPET}</code>

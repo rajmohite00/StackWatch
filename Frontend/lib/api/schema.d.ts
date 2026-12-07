@@ -1692,6 +1692,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ingest/error-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest Error Event
+         * @description Ingest a redacted application exception/stack trace using a scoped project deploy token.
+         */
+        post: operations["ingest_error_event_api_v1_ingest_error_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/error-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Error Events
+         * @description List ingested application error events for a project.
+         */
+        get: operations["list_project_error_events_api_v1_projects__project_id__error_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/deployments/{deployment_id}/comparisons": {
         parameters: {
             query?: never;
@@ -2638,6 +2678,102 @@ export interface components {
             text: string;
         };
         /**
+         * ErrorEventIngestRequest
+         * @description Deploy-token authenticated error-event payload ingested from customer apps.
+         */
+        ErrorEventIngestRequest: {
+            /** Exception Type */
+            exception_type: string;
+            /** Message */
+            message: string;
+            /** Stacktrace */
+            stacktrace?: string | null;
+            /** Frames */
+            frames?: components["schemas"]["ErrorFrameInput"][];
+            /**
+             * Environment
+             * @default production
+             */
+            environment: string;
+            /** Release Sha */
+            release_sha?: string | null;
+            /** Request Path */
+            request_path?: string | null;
+            /** Tags */
+            tags?: {
+                [key: string]: unknown;
+            };
+            /** Occurred At */
+            occurred_at?: string | null;
+        };
+        /**
+         * ErrorEventRead
+         * @description Sanitized representation of a persisted application error event.
+         */
+        ErrorEventRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Environment */
+            environment: string;
+            /** Release Sha */
+            release_sha: string | null;
+            /** Exception Type */
+            exception_type: string;
+            /** Message */
+            message: string;
+            /** Stacktrace */
+            stacktrace: string | null;
+            /** Frames */
+            frames: {
+                [key: string]: unknown;
+            }[];
+            /** Tags */
+            tags: {
+                [key: string]: unknown;
+            };
+            /** Request Path */
+            request_path: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ErrorFrameInput
+         * @description Single stack-trace frame attached to an error event.
+         */
+        ErrorFrameInput: {
+            /** Filename */
+            filename: string;
+            /** Function */
+            function?: string | null;
+            /** Lineno */
+            lineno?: number | null;
+            /** Context Line */
+            context_line?: string | null;
+        };
+        /**
          * EvidenceItem
          * @description Single piece of redacted incident evidence passed to the LLM.
          */
@@ -3500,6 +3636,13 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[ErrorEventRead] */
+        Page_ErrorEventRead_: {
+            /** Data */
+            data: components["schemas"]["ErrorEventRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[IncidentRead] */
         Page_IncidentRead_: {
             /** Data */
@@ -4135,6 +4278,10 @@ export interface components {
         /** SingleResponse[DeploymentRead] */
         SingleResponse_DeploymentRead_: {
             data: components["schemas"]["DeploymentRead"];
+        };
+        /** SingleResponse[ErrorEventRead] */
+        SingleResponse_ErrorEventRead_: {
+            data: components["schemas"]["ErrorEventRead"];
         };
         /** SingleResponse[GithubInstallUrlRead] */
         SingleResponse_GithubInstallUrlRead_: {
@@ -7804,6 +7951,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_DeploymentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_error_event_api_v1_ingest_error_events_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErrorEventIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_ErrorEventRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_error_events_api_v1_projects__project_id__error_events_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ErrorEventRead_"];
                 };
             };
             /** @description Validation Error */

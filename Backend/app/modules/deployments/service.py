@@ -13,8 +13,7 @@ from sqlalchemy import column, select, table
 from sqlalchemy.orm import Session
 
 from app.core.db import after_commit
-from app.core.errors import UnauthenticatedError
-from app.core.security import constant_time_compare, hash_token
+from app.core.security import hash_token
 from app.core.time import utcnow
 from app.modules.deployments.enums import DeploymentSource, DeploymentStatus
 from app.modules.deployments.models import Deployment
@@ -25,9 +24,12 @@ from app.modules.github.models import Repository
 from app.modules.github.webhooks import MappedDeploymentEvent, map_deployment_webhook
 from app.modules.incidents import service as incidents_service
 from app.modules.incidents.enums import IncidentSeverity, IncidentType
-from app.modules.organizations.models import Organization
 from app.modules.projects.enums import DeploymentSourceMode
-from app.modules.projects.models import Project, ProjectDeployToken
+from app.modules.projects.models import Project
+from app.modules.projects.service import (
+    authenticate_deploy_token,
+    parse_deploy_token_prefix,
+)
 from app.workers.celery_app import celery_app
 
 _TERMINAL_STATUSES = frozenset(
@@ -40,56 +42,7 @@ _TERMINAL_STATUSES = frozenset(
 )
 _IDEMPOTENCY_TTL_SECONDS = 24 * 3600
 
-
-def parse_deploy_token_prefix(raw_token: str) -> str | None:
-    """Extract the 8-character prefix from a swd_<prefix>_<secret> deploy token."""
-    cleaned = raw_token.strip()
-    if not cleaned.startswith("swd_"):
-        return None
-    parts = cleaned.split("_", 2)
-    if len(parts) != 3 or len(parts[1]) != 8 or not parts[2]:
-        return None
-    return parts[1]
-
-
-def authenticate_deploy_token(db: Session, raw_token: str) -> tuple[ProjectDeployToken, Project]:
-    """Authenticate Bearer deploy token in constant time and verify active project/org."""
-    prefix = parse_deploy_token_prefix(raw_token)
-    if prefix is None:
-        raise UnauthenticatedError(
-            code="invalid_deploy_token",
-            message="Invalid or revoked deploy token.",
-        )
-
-    token_row = db.scalar(
-        select(ProjectDeployToken).where(ProjectDeployToken.token_prefix == prefix)
-    )
-    if (
-        token_row is None
-        or token_row.revoked_at is not None
-        or not constant_time_compare(hash_token(raw_token.strip()), token_row.token_hash)
-    ):
-        raise UnauthenticatedError(
-            code="invalid_deploy_token",
-            message="Invalid or revoked deploy token.",
-        )
-
-    project = db.get(Project, token_row.project_id)
-    org = db.get(Organization, token_row.organization_id)
-    if (
-        project is None
-        or project.deleted_at is not None
-        or org is None
-        or org.deleted_at is not None
-    ):
-        raise UnauthenticatedError(
-            code="invalid_deploy_token",
-            message="Deploy token project is no longer active.",
-        )
-
-    token_row.last_used_at = utcnow()
-    db.flush()
-    return token_row, project
+__all__ = ["authenticate_deploy_token", "parse_deploy_token_prefix"]
 
 
 _FINAL_VERDICT_PRIORITY: dict[str, int] = {

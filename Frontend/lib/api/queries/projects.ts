@@ -10,6 +10,7 @@ export type OrganizationOverviewRead = components["schemas"]["OrganizationOvervi
 export type DeployTokenRead = components["schemas"]["DeployTokenRead"];
 export type DeployTokenCreatedRead = components["schemas"]["DeployTokenCreatedRead"];
 export type PublicProjectStatusRead = components["schemas"]["PublicProjectStatusRead"];
+export type ErrorEventRead = components["schemas"]["ErrorEventRead"];
 
 export const projectKeys = {
   overview: (orgId: string) => ["org", orgId, "overview"] as const,
@@ -17,6 +18,7 @@ export const projectKeys = {
   detail: (projectId: string) => ["project", projectId] as const,
   summary: (projectId: string, tz: string) => ["project", projectId, "summary", tz] as const,
   deployTokens: (projectId: string) => ["project", projectId, "deploy-tokens"] as const,
+  errorEvents: (projectId: string) => ["project", projectId, "error-events"] as const,
   publicStatus: (slug: string, tz: string) => ["public", "status", slug, tz] as const,
 };
 
@@ -73,6 +75,15 @@ export const deployTokensQueryOptions = (projectId: string) =>
       apiFetch<{ data: DeployTokenRead[] }>(`/projects/${projectId}/deploy-tokens`).then(
         (r) => r.data
       ),
+  });
+
+export const projectErrorEventsQueryOptions = (projectId: string, limit = 10) =>
+  queryOptions({
+    queryKey: projectKeys.errorEvents(projectId),
+    queryFn: () =>
+      apiFetch<{ data: ErrorEventRead[]; next_cursor: string | null }>(
+        `/projects/${projectId}/error-events?limit=${limit}`
+      ).then((r) => r.data),
   });
 
 export async function createProject(orgId: string, input: ProjectCreateInput): Promise<ProjectRead> {

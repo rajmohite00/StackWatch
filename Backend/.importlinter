@@ -38,6 +38,7 @@ layers =
     app.modules.comparisons
     app.modules.reports
     app.modules.deployments
+    app.modules.error_events
     app.modules.checks
     app.modules.monitors
     app.modules.incidents
@@ -58,6 +59,7 @@ ignore_imports =
     app.modules.checks.router -> app.core.deps
     app.modules.comparisons.router -> app.core.deps
     app.modules.deployments.router -> app.core.deps
+    app.modules.error_events.router -> app.core.deps
     app.modules.github.router -> app.core.deps
     app.modules.incidents.router -> app.core.deps
     app.modules.ai.router -> app.core.deps
