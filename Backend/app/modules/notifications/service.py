@@ -35,7 +35,9 @@ from app.modules.notifications.discord import (
     send_discord_webhook,
 )
 from app.modules.notifications.email import (
+    build_confirm_recipient_email_html,
     build_incident_email_body,
+    build_incident_email_html,
     build_incident_email_subject,
     format_email_preview,
     get_confirmed_emails,
@@ -898,8 +900,9 @@ def deliver_notification(
                 return
             subject = build_incident_email_subject(payload)
             body = build_incident_email_body(payload)
+            html_body = build_incident_email_html(payload)
             db.commit()
-            send_smtp_emails(confirmed, subject=subject, body=body)
+            send_smtp_emails(confirmed, subject=subject, body=body, html_body=html_body)
         elif channel.type == ChannelType.DISCORD:
             webhook_url = str(config.get("webhook_url", ""))
             embed = build_discord_embed_payload(payload)
@@ -959,7 +962,8 @@ def deliver_fallback_email(*, recipients: list[str], payload_data: dict[str, Any
     )
     subject = build_incident_email_subject(payload)
     body = build_incident_email_body(payload)
-    send_smtp_emails(recipients, subject=subject, body=body)
+    html_body = build_incident_email_html(payload)
+    send_smtp_emails(recipients, subject=subject, body=body, html_body=html_body)
 
 
 def send_recipient_confirmation_email(
@@ -977,6 +981,17 @@ def send_recipient_confirmation_email(
             "channel_name": channel_name,
             "confirm_url": confirm_url,
         },
+    )
+    html_body = build_confirm_recipient_email_html(
+        organization_name=organization_name,
+        channel_name=channel_name,
+        confirm_url=confirm_url,
+    )
+    send_smtp_emails(
+        [to_email],
+        subject=f"[StackWatch] Confirm alert notifications for {organization_name}",
+        body=body,
+        html_body=html_body,
     )
     send_smtp_emails(
         [to_email],

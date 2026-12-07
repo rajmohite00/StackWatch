@@ -10,6 +10,7 @@ from string import Template
 import structlog
 
 from app.core.config import get_settings
+from app.core.email_layout import render_email_html
 from app.core.errors import ExternalServiceError
 from app.workers.celery_app import celery_app
 
@@ -38,6 +39,58 @@ def render_email_body(template_name: str, context: dict[str, str]) -> str:
     return Template(raw).safe_substitute(context)
 
 
+def render_email_html_body(template_name: str, context: dict[str, str]) -> str:
+    """Render a branded HTML version of an auth/invitation email."""
+    if template_name == "verify_email":
+        return render_email_html(
+            badge_text="VERIFY EMAIL",
+            badge_tone="info",
+            title="Verify your email address",
+            intro=(
+                "Welcome to StackWatch! Click the button below to confirm your email "
+                "and unlock monitor creation and GitHub integrations."
+            ),
+            cta_label="Verify Email Address",
+            cta_url=context.get("verify_url"),
+            footer_note="This verification link expires in 48 hours.",
+        )
+    if template_name == "invitation":
+        org_name = context.get("org_name", "a workspace")
+        return render_email_html(
+            badge_text="INVITATION",
+            badge_tone="info",
+            title=f"You're invited to {org_name}",
+            intro=f"You have been invited to collaborate inside {org_name} on StackWatch.",
+            details=[("Workspace", org_name), ("Valid for", "7 days")],
+            cta_label="Accept Invitation",
+            cta_url=context.get("invite_url"),
+            footer_note="If you did not expect this invitation, you can safely ignore this email.",
+        )
+    if template_name == "reset_password":
+        return render_email_html(
+            badge_text="PASSWORD RESET",
+            badge_tone="warning",
+            title="Reset your StackWatch password",
+            intro=(
+                "We received a request to reset your password. Click below to choose a new "
+                "password within 30 minutes."
+            ),
+            cta_label="Reset Password",
+            cta_url=context.get("reset_url"),
+            footer_note="If you did not request a password reset, no action is needed.",
+        )
+    return render_email_html(
+        badge_text="SECURITY NOTICE",
+        badge_tone="critical",
+        title="Multiple failed sign-in attempts detected",
+        intro=(
+            "Sign-in to your StackWatch account was temporarily paused for 15 minutes after "
+            "repeated failed attempts. If this was not you, consider resetting your password."
+        ),
+        footer_note="Security alert from StackWatch authentication protection.",
+    )
+
+
 @celery_app.task(
     name="auth.send_email",
     queue="notifications",
@@ -57,6 +110,7 @@ def send_email_task(template_name: str, to_email: str, context: dict[str, str]) 
     msg["To"] = to_email
     msg["Subject"] = _SUBJECTS.get(template_name, "StackWatch notification")
     msg.set_content(render_email_body(template_name, context))
+    msg.add_alternative(render_email_html_body(template_name, context), subtype="html")
 
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:

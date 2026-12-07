@@ -11,6 +11,7 @@ from typing import Any
 import structlog
 
 from app.core.config import get_settings
+from app.core.email_layout import render_email_html
 from app.core.errors import ExternalServiceError
 from app.modules.notifications.schemas import NotificationPayload
 
@@ -88,7 +89,78 @@ def build_incident_email_body(payload: NotificationPayload) -> str:
     )
 
 
-def send_smtp_emails(to_emails: list[str], *, subject: str, body: str) -> None:
+def build_incident_email_html(payload: NotificationPayload) -> str:
+    """Render branded HTML incident alert card alongside plain-text fallback."""
+    is_resolved = payload.event_type == "incident.resolved" or payload.status == "resolved"
+    if is_resolved:
+        badge_text = "RESOLVED"
+        badge_tone = "resolved"
+    elif payload.severity.lower() == "critical":
+        badge_text = "CRITICAL"
+        badge_tone = "critical"
+    elif payload.severity.lower() in ("major", "warning"):
+        badge_text = payload.severity.upper()
+        badge_tone = "warning"
+    else:
+        badge_text = payload.severity.upper()
+        badge_tone = "info"
+
+    intro = (
+        f"Monitor {payload.monitor_name} in {payload.project_name} has recovered."
+        if is_resolved
+        else f"Alert triggered in {payload.project_name} ({payload.organization_name})."
+    )
+    return render_email_html(
+        badge_text=badge_text,
+        badge_tone=badge_tone,
+        title=payload.title,
+        intro=intro,
+        details=[
+            ("Workspace", payload.organization_name),
+            ("Project", payload.project_name),
+            ("Monitor", payload.monitor_name),
+            ("Event", payload.event_type),
+            ("Status", payload.status),
+            ("Occurred at", payload.occurred_at),
+        ],
+        summary_text=payload.summary,
+        cta_label="View Incident Details",
+        cta_url=payload.incident_url,
+    )
+
+
+def build_confirm_recipient_email_html(
+    *,
+    organization_name: str,
+    channel_name: str,
+    confirm_url: str,
+) -> str:
+    """Render branded HTML opt-in confirmation email for notification recipients."""
+    return render_email_html(
+        badge_text="CONFIRM ALERTS",
+        badge_tone="info",
+        title="Confirm your alert subscription",
+        intro=(
+            f"You were added to notification channel '{channel_name}' for "
+            f"{organization_name} on StackWatch."
+        ),
+        details=[
+            ("Workspace", organization_name),
+            ("Channel", channel_name),
+        ],
+        cta_label="Confirm Email Alerts",
+        cta_url=confirm_url,
+        footer_note="This confirmation link expires in 7 days.",
+    )
+
+
+def send_smtp_emails(
+    to_emails: list[str],
+    *,
+    subject: str,
+    body: str,
+    html_body: str | None = None,
+) -> None:
     """Send an individual email to each confirmed recipient via configured SMTP."""
     if not to_emails:
         raise ValueError("No confirmed recipients available for email delivery.")
@@ -108,6 +180,8 @@ def send_smtp_emails(to_emails: list[str], *, subject: str, body: str) -> None:
                 msg["To"] = recipient
                 msg["Subject"] = subject
                 msg.set_content(body)
+                if html_body:
+                    msg.add_alternative(html_body, subtype="html")
                 smtp.send_message(msg)
     except OSError as exc:
         logger.warning("notifications.smtp_failed", error=str(exc))
