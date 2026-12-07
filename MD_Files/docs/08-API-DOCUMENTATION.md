@@ -281,8 +281,8 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 | Method & path | Role | Request | Response |
 |---|---|---|---|
 | `GET /organizations/{org_id}/notification-channels` | admin | — | `200 {data: [Channel]}` |
-| `POST /organizations/{org_id}/notification-channels` | admin | `{type, name, config: {recipients}\|{webhook_url}, events: [...], project_ids: [...]\|null, enabled}` | `201` · `422` (invalid Discord URL) |
-| `PATCH /notification-channels/{channel_id}` | admin | partial; `config` replaces entirely when present | `200` |
+| `POST /organizations/{org_id}/notification-channels` | admin | `{type: "email"\|"discord"\|"slack"\|"webhook", name, recipients?, webhook_url?, signing_secret?, events: [...], project_ids: [...]\|null, enabled}` | `201` · `422` (invalid channel config / SSRF target) |
+| `PATCH /notification-channels/{channel_id}` | admin | partial; updating `recipients`, `webhook_url`, or `signing_secret` replaces channel config | `200` |
 | `DELETE /notification-channels/{channel_id}` | admin | — | `204` |
 | `POST /notification-channels/{channel_id}/test` | admin | — | `202` · `429` |
 | `POST /notification-recipients/confirm` | public | `{token}` (from the opt-in email sent to non-member recipients) | `204` · `400 invalid_token` |

@@ -1902,7 +1902,7 @@ export interface components {
         };
         /**
          * ChannelCreate
-         * @description Payload to create an email or Discord notification channel.
+         * @description Payload to create an email, Discord, Slack, or generic webhook notification channel.
          */
         ChannelCreate: {
             type: components["schemas"]["ChannelType"];
@@ -1921,6 +1921,8 @@ export interface components {
             recipients?: string[] | null;
             /** Webhook Url */
             webhook_url?: string | null;
+            /** Signing Secret */
+            signing_secret?: string | null;
         };
         /**
          * ChannelRead
@@ -1966,7 +1968,7 @@ export interface components {
          * @description Supported notification channels.
          * @enum {string}
          */
-        ChannelType: "email" | "discord";
+        ChannelType: "email" | "discord" | "slack" | "webhook";
         /**
          * ChannelUpdate
          * @description Payload to update an existing notification channel.
@@ -1984,6 +1986,8 @@ export interface components {
             recipients?: string[] | null;
             /** Webhook Url */
             webhook_url?: string | null;
+            /** Signing Secret */
+            signing_secret?: string | null;
         };
         /**
          * CheckErrorKind

@@ -50,6 +50,15 @@ const EVENT_OPTIONS: { value: string; label: string; description: string }[] = [
 
 const DISCORD_WEBHOOK_REGEX =
   /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[\w-]+$/;
+const SLACK_WEBHOOK_REGEX =
+  /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9]+\/[A-Za-z0-9]+\/[A-Za-z0-9]+$/;
+
+const CHANNEL_TYPE_LABELS: Record<ChannelType, string> = {
+  email: "Email",
+  discord: "Discord",
+  slack: "Slack",
+  webhook: "Webhook",
+};
 
 export type ChannelFormProps = {
   mode: "create" | "edit";
@@ -72,6 +81,7 @@ export function ChannelForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [recipientsText, setRecipientsText] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [signingSecret, setSigningSecret] = useState("");
   const [events, setEvents] = useState<string[]>(
     initial?.events ?? ["incident.opened", "incident.resolved", "ssl.expiring"]
   );
@@ -134,19 +144,60 @@ export function ChannelForm({
         return;
       }
 
-      if (!DISCORD_WEBHOOK_REGEX.test(webhookUrl.trim())) {
-        setFormError(
-          "Discord webhook URL must match https://discord.com/api/webhooks/<id>/<token>."
-        );
+      if (type === "discord") {
+        if (!DISCORD_WEBHOOK_REGEX.test(webhookUrl.trim())) {
+          setFormError(
+            "Discord webhook URL must match https://discord.com/api/webhooks/<id>/<token>."
+          );
+          return;
+        }
+        await onSubmit({
+          type: "discord",
+          name: name.trim(),
+          events,
+          project_ids: projectIdsPayload,
+          enabled,
+          webhook_url: webhookUrl.trim(),
+        });
+        return;
+      }
+
+      if (type === "slack") {
+        if (!SLACK_WEBHOOK_REGEX.test(webhookUrl.trim())) {
+          setFormError(
+            "Slack webhook URL must match https://hooks.slack.com/services/<T>/<B>/<token>."
+          );
+          return;
+        }
+        await onSubmit({
+          type: "slack",
+          name: name.trim(),
+          events,
+          project_ids: projectIdsPayload,
+          enabled,
+          webhook_url: webhookUrl.trim(),
+        });
+        return;
+      }
+
+      const trimmedUrl = webhookUrl.trim();
+      if (!trimmedUrl.startsWith("https://")) {
+        setFormError("Generic webhook URL must start with https://.");
+        return;
+      }
+      const trimmedSecret = signingSecret.trim();
+      if (trimmedSecret && trimmedSecret.length < 8) {
+        setFormError("Signing secret must be at least 8 characters if provided.");
         return;
       }
       await onSubmit({
-        type: "discord",
+        type: "webhook",
         name: name.trim(),
         events,
         project_ids: projectIdsPayload,
         enabled,
-        webhook_url: webhookUrl.trim(),
+        webhook_url: trimmedUrl,
+        ...(trimmedSecret ? { signing_secret: trimmedSecret } : {}),
       });
       return;
     }
@@ -181,6 +232,33 @@ export function ChannelForm({
       updatePayload.webhook_url = webhookUrl.trim();
     }
 
+    if (type === "slack" && webhookUrl.trim()) {
+      if (!SLACK_WEBHOOK_REGEX.test(webhookUrl.trim())) {
+        setFormError(
+          "Slack webhook URL must match https://hooks.slack.com/services/<T>/<B>/<token>."
+        );
+        return;
+      }
+      updatePayload.webhook_url = webhookUrl.trim();
+    }
+
+    if (type === "webhook") {
+      if (webhookUrl.trim()) {
+        if (!webhookUrl.trim().startsWith("https://")) {
+          setFormError("Generic webhook URL must start with https://.");
+          return;
+        }
+        updatePayload.webhook_url = webhookUrl.trim();
+      }
+      if (signingSecret.trim()) {
+        if (signingSecret.trim().length < 8) {
+          setFormError("Signing secret must be at least 8 characters.");
+          return;
+        }
+        updatePayload.signing_secret = signingSecret.trim();
+      }
+    }
+
     await onSubmit(updatePayload);
   }
 
@@ -189,8 +267,8 @@ export function ChannelForm({
       {mode === "create" && (
         <div className="space-y-1.5">
           <Label>Channel type</Label>
-          <div className="grid grid-cols-2 gap-2">
-            {(["email", "discord"] as const).map((option) => (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {(["email", "discord", "slack", "webhook"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
@@ -201,7 +279,7 @@ export function ChannelForm({
                     : "border-border bg-background text-muted hover:text-text"
                 }`}
               >
-                {option === "email" ? "Email" : "Discord Webhook"}
+                {CHANNEL_TYPE_LABELS[option]}
               </button>
             ))}
           </div>
@@ -214,7 +292,13 @@ export function ChannelForm({
           id="channel-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={type === "email" ? "On-Call Engineering" : "#ops-alerts"}
+          placeholder={
+            type === "email"
+              ? "On-Call Engineering"
+              : type === "webhook"
+                ? "PagerDuty / Custom Endpoint"
+                : "#ops-alerts"
+          }
           maxLength={80}
           required
         />
@@ -240,19 +324,51 @@ export function ChannelForm({
           </p>
         </div>
       ) : (
-        <div className="space-y-1.5">
-          <Label htmlFor="channel-webhook">
-            {mode === "edit" ? "Replace webhook URL (leave blank to keep current)" : "Discord webhook URL"}
-          </Label>
-          <Input
-            id="channel-webhook"
-            type="url"
-            value={webhookUrl}
-            onChange={(e) => setWebhookUrl(e.target.value)}
-            placeholder="https://discord.com/api/webhooks/1234567890/..."
-          />
-          {mode === "edit" && initial && (
-            <p className="font-mono text-xs text-muted">Current: {initial.config_preview}</p>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="channel-webhook">
+              {mode === "edit"
+                ? "Replace webhook URL (leave blank to keep current)"
+                : `${CHANNEL_TYPE_LABELS[type]} webhook URL`}
+            </Label>
+            <Input
+              id="channel-webhook"
+              type="url"
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              placeholder={
+                type === "slack"
+                  ? "https://hooks.slack.com/services/T000/B000/xxxx"
+                  : type === "webhook"
+                    ? "https://api.example.com/webhooks/stackwatch"
+                    : "https://discord.com/api/webhooks/1234567890/..."
+              }
+            />
+            {mode === "edit" && initial && (
+              <p className="font-mono text-xs text-muted">Current: {initial.config_preview}</p>
+            )}
+          </div>
+
+          {type === "webhook" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="channel-signing-secret">
+                {mode === "edit"
+                  ? "Replace signing secret (optional, min 8 chars)"
+                  : "HMAC signing secret (optional, min 8 chars)"}
+              </Label>
+              <Input
+                id="channel-signing-secret"
+                type="password"
+                value={signingSecret}
+                onChange={(e) => setSigningSecret(e.target.value)}
+                placeholder="Shared secret for X-StackWatch-Signature"
+                maxLength={256}
+              />
+              <p className="text-xs text-muted">
+                Signed requests include <code>X-StackWatch-Timestamp</code> and{" "}
+                <code>X-StackWatch-Signature: v1=&lt;hmac-sha256&gt;</code>.
+              </p>
+            </div>
           )}
         </div>
       )}

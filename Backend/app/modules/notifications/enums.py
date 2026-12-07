@@ -10,6 +10,8 @@ class ChannelType(StrEnum):
 
     EMAIL = "email"
     DISCORD = "discord"
+    SLACK = "slack"
+    WEBHOOK = "webhook"
 
 
 class DeliveryStatus(StrEnum):

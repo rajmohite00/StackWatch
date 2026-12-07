@@ -5,13 +5,20 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.config import get_settings
+from app.core.errors import BlockedTargetError, ValidationFailedError
+from app.core.netguard import validate_url
 from app.modules.notifications.enums import ChannelType, DeliveryStatus
 
 DISCORD_WEBHOOK_RE = re.compile(r"^https://(discord\.com|discordapp\.com)/api/webhooks/\d+/[\w-]+$")
+SLACK_WEBHOOK_RE = re.compile(
+    r"^https://hooks\.slack\.com/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9]+$"
+)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 ALLOWED_NOTIFICATION_EVENTS: frozenset[str] = frozenset(
@@ -39,6 +46,25 @@ THROTTLE_WINDOW_SECONDS = 15 * 60
 def is_valid_discord_webhook_url(url: str) -> bool:
     """Return True if url matches the strict Discord webhook URL pattern."""
     return bool(DISCORD_WEBHOOK_RE.fullmatch(url.strip()))
+
+
+def is_valid_slack_webhook_url(url: str) -> bool:
+    """Return True if url matches the strict Slack incoming webhook URL pattern."""
+    return bool(SLACK_WEBHOOK_RE.fullmatch(url.strip()))
+
+
+def normalize_generic_webhook_url(url: str) -> str:
+    """Validate an external webhook URL against scheme and SSRF allow/block rules."""
+    cleaned = url.strip()
+    parts = urlsplit(cleaned)
+    allow_private = get_settings().check_allow_private_targets
+    if parts.scheme != "https" and not (allow_private and parts.scheme == "http"):
+        raise ValueError("Webhook URL must use https://.")
+    try:
+        validate_url(cleaned, allow_private=allow_private)
+    except (BlockedTargetError, ValidationFailedError) as exc:
+        raise ValueError(exc.message) from exc
+    return cleaned
 
 
 def normalize_emails(raw_emails: list[str]) -> list[str]:
@@ -92,7 +118,7 @@ class NotificationPayload:
 
 
 class ChannelCreate(BaseModel):
-    """Payload to create an email or Discord notification channel."""
+    """Payload to create an email, Discord, Slack, or generic webhook notification channel."""
 
     type: ChannelType
     name: str = Field(min_length=1, max_length=80)
@@ -101,6 +127,7 @@ class ChannelCreate(BaseModel):
     enabled: bool = True
     recipients: list[str] | None = None
     webhook_url: str | None = Field(default=None, max_length=500)
+    signing_secret: str | None = Field(default=None, min_length=8, max_length=256)
 
     @field_validator("name")
     @classmethod
@@ -122,7 +149,9 @@ class ChannelCreate(BaseModel):
                 raise ValueError("Email channels require 1 to 10 recipients.")
             self.recipients = normalize_emails(self.recipients)
             if self.webhook_url:
-                raise ValueError("webhook_url is only valid for Discord channels.")
+                raise ValueError("webhook_url is not valid for email channels.")
+            if self.signing_secret:
+                raise ValueError("signing_secret is only valid for generic webhook channels.")
         elif self.type == ChannelType.DISCORD:
             if not self.webhook_url or not is_valid_discord_webhook_url(self.webhook_url):
                 raise ValueError(
@@ -131,6 +160,29 @@ class ChannelCreate(BaseModel):
             self.webhook_url = self.webhook_url.strip()
             if self.recipients:
                 raise ValueError("recipients is only valid for email channels.")
+            if self.signing_secret:
+                raise ValueError("signing_secret is only valid for generic webhook channels.")
+        elif self.type == ChannelType.SLACK:
+            if not self.webhook_url or not is_valid_slack_webhook_url(self.webhook_url):
+                raise ValueError(
+                    "Slack webhook_url must match https://hooks.slack.com/services/<T>/<B>/<token>."
+                )
+            self.webhook_url = self.webhook_url.strip()
+            if self.recipients:
+                raise ValueError("recipients is only valid for email channels.")
+            if self.signing_secret:
+                raise ValueError("signing_secret is only valid for generic webhook channels.")
+        elif self.type == ChannelType.WEBHOOK:
+            if not self.webhook_url:
+                raise ValueError("Generic webhook channels require a webhook_url.")
+            self.webhook_url = normalize_generic_webhook_url(self.webhook_url)
+            if self.recipients:
+                raise ValueError("recipients is only valid for email channels.")
+            if self.signing_secret is not None:
+                cleaned_secret = self.signing_secret.strip()
+                if len(cleaned_secret) < 8:
+                    raise ValueError("signing_secret must be at least 8 characters.")
+                self.signing_secret = cleaned_secret
         return self
 
 
@@ -143,6 +195,7 @@ class ChannelUpdate(BaseModel):
     enabled: bool | None = None
     recipients: list[str] | None = None
     webhook_url: str | None = Field(default=None, max_length=500)
+    signing_secret: str | None = Field(default=None, max_length=256)
 
     @field_validator("name")
     @classmethod
@@ -174,10 +227,20 @@ class ChannelUpdate(BaseModel):
         if v is None:
             return None
         cleaned = v.strip()
-        if not is_valid_discord_webhook_url(cleaned):
-            raise ValueError(
-                "Discord webhook_url must match https://discord.com/api/webhooks/<id>/<token>."
-            )
+        if not cleaned.startswith(("https://", "http://")):
+            raise ValueError("webhook_url must start with https:// or http://.")
+        return cleaned
+
+    @field_validator("signing_secret")
+    @classmethod
+    def validate_signing_secret(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        if len(cleaned) < 8:
+            raise ValueError("signing_secret must be at least 8 characters.")
         return cleaned
 
 

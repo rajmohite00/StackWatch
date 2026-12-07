@@ -5672,6 +5672,19 @@
               }
             ],
             "title": "Webhook Url"
+          },
+          "signing_secret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Secret"
           }
         },
         "type": "object",
@@ -5681,7 +5694,7 @@
           "events"
         ],
         "title": "ChannelCreate",
-        "description": "Payload to create an email or Discord notification channel."
+        "description": "Payload to create an email, Discord, Slack, or generic webhook notification channel."
       },
       "ChannelRead": {
         "properties": {
@@ -5776,7 +5789,9 @@
         "type": "string",
         "enum": [
           "email",
-          "discord"
+          "discord",
+          "slack",
+          "webhook"
         ],
         "title": "ChannelType",
         "description": "Supported notification channels."
@@ -5864,6 +5879,18 @@
               }
             ],
             "title": "Webhook Url"
+          },
+          "signing_secret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Secret"
           }
         },
         "type": "object",

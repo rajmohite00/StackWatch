@@ -51,6 +51,19 @@ from app.modules.notifications.schemas import (
     ConfirmRecipientResponse,
     DeliveryRead,
     NotificationPayload,
+    is_valid_discord_webhook_url,
+    is_valid_slack_webhook_url,
+    normalize_generic_webhook_url,
+)
+from app.modules.notifications.slack import (
+    build_slack_payload,
+    mask_slack_webhook_url,
+    send_slack_webhook,
+)
+from app.modules.notifications.webhook import (
+    build_webhook_payload,
+    mask_webhook_url,
+    send_generic_webhook,
 )
 from app.modules.organizations.models import Membership, Organization
 from app.modules.projects.models import Project
@@ -264,10 +277,22 @@ def create_channel(
         )
         config_dict: dict[str, Any] = {"recipients": entries}
         preview = format_email_preview(entries)
-    else:
+    elif data.type == ChannelType.DISCORD:
         webhook_url = data.webhook_url or ""
         config_dict = {"webhook_url": webhook_url}
         preview = mask_discord_webhook_url(webhook_url)
+    elif data.type == ChannelType.SLACK:
+        webhook_url = data.webhook_url or ""
+        config_dict = {"webhook_url": webhook_url}
+        preview = mask_slack_webhook_url(webhook_url)
+    else:
+        webhook_url = data.webhook_url or ""
+        config_dict = {"webhook_url": webhook_url}
+        if data.signing_secret:
+            config_dict["signing_secret"] = data.signing_secret
+        preview = mask_webhook_url(webhook_url)
+        if data.signing_secret:
+            preview = f"{preview} [signed]"[:200]
 
     channel = NotificationChannel(
         id=channel_id,
@@ -343,16 +368,82 @@ def update_channel(
         channel.config_encrypted = encrypt_json({"recipients": entries})
         channel.config_preview = format_email_preview(entries)
 
-    if data.webhook_url is not None:
-        if channel.type != ChannelType.DISCORD:
+    if data.webhook_url is not None or data.signing_secret is not None:
+        if channel.type == ChannelType.EMAIL:
             raise ValidationFailedError(
-                message="webhook_url can only be updated on Discord channels.",
+                message="webhook_url and signing_secret are not valid on email channels.",
                 details={
                     "fields": [{"field": "webhook_url", "message": "Invalid for channel type."}]
                 },
             )
-        channel.config_encrypted = encrypt_json({"webhook_url": data.webhook_url})
-        channel.config_preview = mask_discord_webhook_url(data.webhook_url)
+        if data.signing_secret is not None and channel.type != ChannelType.WEBHOOK:
+            raise ValidationFailedError(
+                message="signing_secret is only valid on generic webhook channels.",
+                details={
+                    "fields": [{"field": "signing_secret", "message": "Invalid for channel type."}]
+                },
+            )
+
+        existing_raw = decrypt_json(channel.config_encrypted)
+        existing_cfg = dict(existing_raw) if isinstance(existing_raw, dict) else {}
+        next_url = str(existing_cfg.get("webhook_url", ""))
+        if data.webhook_url is not None:
+            if channel.type == ChannelType.DISCORD:
+                if not is_valid_discord_webhook_url(data.webhook_url):
+                    raise ValidationFailedError(
+                        message=(
+                            "Discord webhook_url must match "
+                            "https://discord.com/api/webhooks/<id>/<token>."
+                        ),
+                        details={
+                            "fields": [
+                                {"field": "webhook_url", "message": "Invalid Discord webhook URL."}
+                            ]
+                        },
+                    )
+                next_url = data.webhook_url
+            elif channel.type == ChannelType.SLACK:
+                if not is_valid_slack_webhook_url(data.webhook_url):
+                    raise ValidationFailedError(
+                        message=(
+                            "Slack webhook_url must match "
+                            "https://hooks.slack.com/services/<T>/<B>/<token>."
+                        ),
+                        details={
+                            "fields": [
+                                {"field": "webhook_url", "message": "Invalid Slack webhook URL."}
+                            ]
+                        },
+                    )
+                next_url = data.webhook_url
+            else:
+                try:
+                    next_url = normalize_generic_webhook_url(data.webhook_url)
+                except ValueError as exc:
+                    raise ValidationFailedError(
+                        message=str(exc),
+                        details={"fields": [{"field": "webhook_url", "message": str(exc)}]},
+                    ) from exc
+
+        updated_cfg: dict[str, Any] = {"webhook_url": next_url}
+        if channel.type == ChannelType.WEBHOOK:
+            secret_val = (
+                data.signing_secret
+                if data.signing_secret is not None
+                else existing_cfg.get("signing_secret")
+            )
+            if secret_val:
+                updated_cfg["signing_secret"] = str(secret_val)
+            preview = mask_webhook_url(next_url)
+            channel.config_preview = (
+                f"{preview} [signed]"[:200] if updated_cfg.get("signing_secret") else preview
+            )
+        elif channel.type == ChannelType.SLACK:
+            channel.config_preview = mask_slack_webhook_url(next_url)
+        else:
+            channel.config_preview = mask_discord_webhook_url(next_url)
+
+        channel.config_encrypted = encrypt_json(updated_cfg)
 
     db.flush()
 
@@ -689,6 +780,24 @@ def deliver_notification(
             embed = build_discord_embed_payload(payload)
             db.commit()
             send_discord_webhook(webhook_url, embed)
+        elif channel.type == ChannelType.SLACK:
+            webhook_url = str(config.get("webhook_url", ""))
+            slack_body = build_slack_payload(payload)
+            db.commit()
+            send_slack_webhook(webhook_url, slack_body)
+        elif channel.type == ChannelType.WEBHOOK:
+            webhook_url = str(config.get("webhook_url", ""))
+            raw_secret = config.get("signing_secret")
+            signing_secret = str(raw_secret) if raw_secret else None
+            wh_body = build_webhook_payload(payload)
+            allow_private = get_settings().check_allow_private_targets
+            db.commit()
+            send_generic_webhook(
+                webhook_url,
+                wh_body,
+                signing_secret=signing_secret,
+                allow_private=allow_private,
+            )
     except ExternalServiceError as exc:
         delivery = db.get(NotificationDelivery, delivery_id)
         if delivery is not None:

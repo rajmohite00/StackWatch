@@ -521,10 +521,10 @@ Index: `ix_pr_proposals_repo_number (github_pr_number)` plus lookup by `head_sha
 |---|---|---|
 | id | uuid | PK |
 | organization_id | uuid | FK → organizations.id CASCADE, NN |
-| type | enum `channel_type` (`email`,`discord`) | NN |
+| type | enum `channel_type` (`email`,`discord`,`slack`,`webhook`) | NN |
 | name | varchar(80) | NN |
-| config_encrypted | bytea | NN (email: `{recipients: [{email, confirmed_at, confirm_token_hash}]}` — members are auto-confirmed; discord: `{webhook_url}`) |
-| config_preview | varchar(200) | NN (masked, e.g. `a***@example.com +2` or `discord.com/api/webhooks/…/****`) |
+| config_encrypted | bytea | NN (email: `{recipients: [{email, confirmed_at, confirm_token_hash}]}` — members auto-confirmed; discord/slack: `{webhook_url}`; webhook: `{webhook_url, signing_secret?}`) |
+| config_preview | varchar(200) | NN (masked, e.g. `a***@example.com +2`, `discord.com/api/webhooks/…/****`, `hooks.slack.com/services/…/****`, or `https://example.com/webhooks/…`) |
 | events | text[] | NN |
 | project_ids | uuid[] | NULL = all projects |
 | enabled | boolean | NN default true |

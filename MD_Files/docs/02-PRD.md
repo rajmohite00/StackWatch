@@ -249,13 +249,14 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - AC-21.1 Given the PR is closed without merge, then verification is `inconclusive` with reason `pr_closed`.
 
 ### F-22 Notifications
-- FR-22.1 Channels: `email` (1–10 recipients; recipients who are not members of the organization must confirm an opt-in email before they receive notifications, so StackWatch cannot be used to send mail to arbitrary addresses) and `discord` (webhook URL; only `https://discord.com/api/webhooks/...` or `https://discordapp.com/api/webhooks/...`).
+- FR-22.1 Channels: `email` (1–10 recipients; recipients who are not members of the organization must confirm an opt-in email before they receive notifications, so StackWatch cannot be used to send mail to arbitrary addresses), `discord` (webhook URL; only `https://discord.com/api/webhooks/...` or `https://discordapp.com/api/webhooks/...`), `slack` (incoming webhook URL `https://hooks.slack.com/services/...`), and `webhook` (generic SSRF-guarded HTTPS webhook with optional HMAC-SHA256 signing header `X-StackWatch-Signature`).
 - FR-22.2 Events: `incident.opened`, `incident.acknowledged`, `incident.resolved`, `regression.detected`, `ssl.expiring`, `analysis.completed`, `pull_request.created`, `verification.completed`.
 - FR-22.3 Channels can be scoped to all projects or selected projects and to selected events.
 - FR-22.4 Delivery retries 3 times with exponential backoff; failures are visible in the delivery log.
 - FR-22.5 Throttling: max 1 notification per incident per channel per 15 minutes, except `opened` and `resolved`.
 - FR-22.6 Notifications never contain secrets, headers or response bodies; they contain titles, statuses, timestamps and links.
 - AC-22.1 Given a test message request, then a message is delivered and recorded with status `sent` or `failed` with the error.
+- AC-22.2 Given a `slack` or `webhook` channel, invalid or private SSRF target URLs fail validation with `422 validation_error`, and valid deliveries emit Slack payloads or signed HMAC-SHA256 webhook JSON requests recorded in `notification_deliveries`.
 
 ### F-23 Monitoring history and reports
 - FR-23.1 Check history is browsable per monitor with filters (time range, success/failure) and cursor pagination.

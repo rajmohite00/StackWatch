@@ -163,7 +163,7 @@ export default function NotificationSettingsPage() {
           <div>
             <CardTitle>Notification channels</CardTitle>
             <CardDescription>
-              Configure email and Discord alert destinations for incidents and SSL warnings.
+              Configure email, Discord, Slack, and signed webhook alert destinations.
             </CardDescription>
           </div>
           {canManage && (
