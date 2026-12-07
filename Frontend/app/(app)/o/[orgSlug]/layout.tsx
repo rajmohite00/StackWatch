@@ -1,8 +1,9 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -12,11 +13,29 @@ import { cn } from "@/lib/utils";
 
 export default function OrgWorkspaceLayout({ children }: { children: React.ReactNode }) {
   const params = useParams<{ orgSlug: string }>();
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const isFetching = useIsFetching();
   const { user, organizations } = useCurrentUser();
   const { org } = useActiveOrg();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function handleRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await queryClient.invalidateQueries();
+      await queryClient.refetchQueries({ type: "active" });
+      router.refresh();
+      toast.success("Workspace data refreshed.");
+    } catch {
+      toast.error("Unable to refresh workspace data.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -52,7 +71,8 @@ export default function OrgWorkspaceLayout({ children }: { children: React.React
           orgSlug={params.orgSlug}
           user={user}
           onOpenMobileMenu={() => setMobileOpen(true)}
-          onRefresh={() => void queryClient.invalidateQueries()}
+          onRefresh={() => void handleRefresh()}
+          refreshing={refreshing || isFetching > 0}
         />
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 lg:p-6">{children}</main>
       </div>

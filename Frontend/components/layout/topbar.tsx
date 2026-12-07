@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Button } from "@/components/ui/button";
 import type { UserRead } from "@/lib/api/queries/auth";
+import { cn } from "@/lib/utils";
 
 export type TopbarProps = {
   orgName: string;
@@ -13,6 +14,7 @@ export type TopbarProps = {
   user: UserRead | null;
   onOpenMobileMenu: () => void;
   onRefresh: () => void;
+  refreshing?: boolean;
 };
 
 export function Topbar({
@@ -21,6 +23,7 @@ export function Topbar({
   user,
   onOpenMobileMenu,
   onRefresh,
+  refreshing = false,
 }: TopbarProps) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 lg:px-6">
@@ -47,11 +50,12 @@ export function Topbar({
           type="button"
           variant="outline"
           size="sm"
+          disabled={refreshing}
           onClick={onRefresh}
           aria-label="Refresh workspace data"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Refresh</span>
+          <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+          <span className="hidden sm:inline">{refreshing ? "Refreshing…" : "Refresh"}</span>
         </Button>
         <ThemeToggle />
         <UserMenu user={user} />

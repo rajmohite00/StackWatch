@@ -20,6 +20,7 @@ export default defineConfig({
       "tests/components/theme-toggle.test.tsx",
       "tests/components/overview-empty-state.test.tsx",
       "tests/components/bulk-monitor-dialog.test.tsx",
+      "tests/components/topbar.test.tsx",
     ],
   },
   resolve: {
