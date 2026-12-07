@@ -175,13 +175,12 @@ def test_project_burst_cooldown_groups_simultaneous_incident_alerts(
     mon2 = make_monitor(db_session, project=proj, name="Menu", url="https://cafe.example.com/menu")
     channel: NotificationChannel = make_notification_channel(
         db_session,
-        organization=org,
+        org=org,
         channel_type=ChannelType.EMAIL,
-        events=["incident.opened", "incident.resolved"],
     )
     db_session.flush()
 
-    inc1 = incidents_service.open_or_update(
+    inc1, _ = incidents_service.open_or_update(
         db_session,
         organization_id=org.id,
         project_id=proj.id,
@@ -194,7 +193,7 @@ def test_project_burst_cooldown_groups_simultaneous_incident_alerts(
         dedup_key=f"monitor_down:{mon1.id}",
         monitor_name=mon1.name,
     )
-    inc2 = incidents_service.open_or_update(
+    inc2, _ = incidents_service.open_or_update(
         db_session,
         organization_id=org.id,
         project_id=proj.id,
