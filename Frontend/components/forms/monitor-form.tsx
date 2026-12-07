@@ -8,6 +8,7 @@ import { HeaderEditor } from "@/components/forms/header-editor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +23,14 @@ import {
   type MonitorRead,
 } from "@/lib/api/queries/monitors";
 import { formatDurationMs } from "@/lib/format/duration";
+
+const REGION_OPTIONS = [
+  { id: "us-east", label: "US East (Virginia)" },
+  { id: "us-west", label: "US West (Oregon)" },
+  { id: "eu-west", label: "EU West (Ireland)" },
+  { id: "ap-south", label: "AP South (Mumbai)" },
+  { id: "ap-northeast", label: "AP Northeast (Tokyo)" },
+] as const;
 
 export type MonitorFormProps = {
   projectId: string;
@@ -69,6 +78,18 @@ export function MonitorForm({
   );
   const [followRedirects, setFollowRedirects] = useState(initial?.follow_redirects ?? true);
   const [sslCheckEnabled, setSslCheckEnabled] = useState(initial?.ssl_check_enabled ?? true);
+  const [regions, setRegions] = useState<string[]>(
+    initial?.regions && initial.regions.length > 0 ? initial.regions : ["us-east"]
+  );
+
+  function toggleRegion(regionId: string) {
+    setRegions((prev) => {
+      if (prev.includes(regionId)) {
+        return prev.length > 1 ? prev.filter((item) => item !== regionId) : prev;
+      }
+      return [...prev, regionId];
+    });
+  }
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -92,6 +113,7 @@ export function MonitorForm({
       latency_threshold_ms: latencyThresholdMs ? Number(latencyThresholdMs) : null,
       follow_redirects: followRedirects,
       ssl_check_enabled: sslCheckEnabled,
+      regions,
     };
   }
 
@@ -290,6 +312,28 @@ export function MonitorForm({
               <Switch checked={sslCheckEnabled} onCheckedChange={setSslCheckEnabled} />
               <span>SSL certificate check</span>
             </label>
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-4">
+            <Label>Probe worker regions (select 1–5)</Label>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {REGION_OPTIONS.map((reg) => {
+                const checked = regions.includes(reg.id);
+                return (
+                  <label
+                    key={reg.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={() => toggleRegion(reg.id)}
+                    />
+                    <span className="font-mono text-text">{reg.id}</span>
+                    <span className="truncate text-muted">{reg.label}</span>
+                  </label>
+                );
+              })}
+            </div>
           </div>
 
           {type === "api" && (

@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     # Monitoring & Rate limiting
     check_allow_private_targets: bool = False
     check_user_agent: str = "StackWatch-Monitor/1.0 (+https://stackwatch.example.com/bot)"
+    check_worker_region: str = "us-east"
     rate_limit_enabled: bool = True
 
     # Default organization limits (PRD §6)

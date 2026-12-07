@@ -11,6 +11,27 @@ from pydantic import BaseModel, Field, model_validator
 from app.modules.monitors.enums import HttpMethod, MonitorState, MonitorStatus, MonitorType
 
 ALLOWED_INTERVALS = frozenset({60, 300, 900, 1800, 3600})
+DEFAULT_CHECK_REGION = "us-east"
+ALLOWED_CHECK_REGIONS = ("us-east", "us-west", "eu-west", "ap-south", "ap-northeast")
+_ALLOWED_REGIONS_SET = frozenset(ALLOWED_CHECK_REGIONS)
+
+
+def normalize_check_regions(regions: list[str]) -> list[str]:
+    """Validate and deduplicate 1..5 probe worker regions."""
+    if not regions or len(regions) > 5:
+        raise ValueError("Select between 1 and 5 check worker regions.")
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in regions:
+        val = raw.strip().lower()
+        if val not in _ALLOWED_REGIONS_SET:
+            raise ValueError(
+                f"Unsupported region '{raw}'. Allowed: {', '.join(ALLOWED_CHECK_REGIONS)}."
+            )
+        if val not in seen:
+            seen.add(val)
+            cleaned.append(val)
+    return cleaned
 
 
 def _validate_status_codes_expr(expr: str) -> None:
@@ -101,9 +122,13 @@ class MonitorCreate(BaseModel):
     latency_threshold_ms: int | None = Field(default=None, ge=1, le=60000)
     follow_redirects: bool = True
     ssl_check_enabled: bool = True
+    regions: list[str] = Field(
+        default_factory=lambda: [DEFAULT_CHECK_REGION], min_length=1, max_length=5
+    )
 
     @model_validator(mode="after")
     def validate_monitor_rules(self) -> MonitorCreate:
+        self.regions = normalize_check_regions(self.regions)
         if self.interval_seconds not in ALLOWED_INTERVALS:
             raise ValueError("interval_seconds must be one of 60, 300, 900, 1800, 3600.")
         if self.type == MonitorType.HTTP and self.method not in (HttpMethod.GET, HttpMethod.HEAD):
@@ -135,9 +160,12 @@ class MonitorUpdate(BaseModel):
     latency_threshold_ms: int | None = Field(default=None, ge=1, le=60000)
     follow_redirects: bool | None = None
     ssl_check_enabled: bool | None = None
+    regions: list[str] | None = Field(default=None, min_length=1, max_length=5)
 
     @model_validator(mode="after")
     def validate_partial(self) -> MonitorUpdate:
+        if self.regions is not None:
+            self.regions = normalize_check_regions(self.regions)
         if self.interval_seconds is not None and self.interval_seconds not in ALLOWED_INTERVALS:
             raise ValueError("interval_seconds must be one of 60, 300, 900, 1800, 3600.")
         if self.expected_status_codes is not None:
@@ -164,6 +192,7 @@ class MonitorRead(BaseModel):
     latency_threshold_ms: int | None
     follow_redirects: bool
     ssl_check_enabled: bool
+    regions: list[str] = Field(default_factory=lambda: [DEFAULT_CHECK_REGION])
     status: MonitorStatus
     current_state: MonitorState
     last_checked_at: datetime | None

@@ -25,6 +25,7 @@ class CheckResultRead(BaseModel):
 
     id: int
     checked_at: datetime
+    region: str = "us-east"
     attempt: int
     success: bool
     status_code: int | None = None
@@ -65,6 +66,19 @@ class MonitorMetricsRead(BaseModel):
     points: list[MetricPointRead]
     uptime_pct: float | None = None
     deployments: list[DeploymentMarkerRead] = Field(default_factory=list)
+
+
+class MonitorRegionSummaryRead(BaseModel):
+    """Per-region health and 24-hour latency summary for a monitor."""
+
+    region: str
+    latest_checked_at: datetime | None = None
+    latest_success: bool | None = None
+    latest_status_code: int | None = None
+    latest_response_time_ms: int | None = None
+    uptime_24h: float | None = None
+    avg_response_ms_24h: int | None = None
+    total_checks_24h: int = 0
 
 
 class SslCheckRead(BaseModel):

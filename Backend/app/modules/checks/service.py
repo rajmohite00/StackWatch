@@ -30,6 +30,7 @@ from app.modules.checks.schemas import (
     CheckTimingsRead,
     DeploymentMarkerRead,
     MonitorMetricsRead,
+    MonitorRegionSummaryRead,
     SslCheckRead,
 )
 from app.modules.checks.ssl import (
@@ -467,14 +468,14 @@ def test_configuration(data: MonitorCreate) -> CheckResultRead:
 
 
 def dispatch_due_checks(db: Session) -> int:
-    """Claim due active monitors via FOR UPDATE SKIP LOCKED and enqueue checks.run_check."""
+    """Claim due active monitors via FOR UPDATE SKIP LOCKED and enqueue regional checks."""
     total_dispatched = 0
     for _ in range(10):
         now = utcnow()
         rows = db.execute(
             text(
                 """
-                SELECT id, next_check_at, interval_seconds
+                SELECT id, next_check_at, interval_seconds, regions
                 FROM monitors
                 WHERE status = 'active' AND deleted_at IS NULL AND next_check_at <= :now
                 ORDER BY next_check_at ASC
@@ -488,8 +489,8 @@ def dispatch_due_checks(db: Session) -> int:
         if not rows:
             break
 
-        to_enqueue: list[tuple[str, str]] = []
-        for monitor_id, scheduled_at, interval_s in rows:
+        to_enqueue: list[tuple[str, str, str]] = []
+        for monitor_id, scheduled_at, interval_s, regions in rows:
             next_due = scheduled_at + timedelta(seconds=int(interval_s))
             if next_due <= now:
                 next_due = now + timedelta(seconds=int(interval_s))
@@ -497,11 +498,18 @@ def dispatch_due_checks(db: Session) -> int:
                 text("UPDATE monitors SET next_check_at = :next_due WHERE id = :id"),
                 {"next_due": next_due, "id": monitor_id},
             )
-            to_enqueue.append((str(monitor_id), scheduled_at.isoformat()))
+            region_list = [str(r) for r in (regions or ["us-east"])] or ["us-east"]
+            for reg in region_list:
+                to_enqueue.append((str(monitor_id), scheduled_at.isoformat(), reg))
 
         db.commit()
-        for mid, sched_iso in to_enqueue:
-            celery_app.send_task("checks.run_check", args=[mid, sched_iso, 1], queue="checks")
+        for mid, sched_iso, reg in to_enqueue:
+            queue_name = "checks" if reg == "us-east" else f"checks.{reg}"
+            celery_app.send_task(
+                "checks.run_check",
+                args=[mid, sched_iso, 1, reg],
+                queue=queue_name,
+            )
         total_dispatched += len(to_enqueue)
 
         if len(rows) < 500:
@@ -510,11 +518,21 @@ def dispatch_due_checks(db: Session) -> int:
     return total_dispatched
 
 
-def run_check(db: Session, monitor_id: UUID, scheduled_at: datetime, attempt: int = 1) -> None:
-    """Execute a scheduled monitor check, persist result, and update state."""
+def run_check(
+    db: Session,
+    monitor_id: UUID,
+    scheduled_at: datetime,
+    attempt: int = 1,
+    *,
+    region: str | None = None,
+) -> None:
+    """Execute a scheduled monitor check for a worker region, persist result, and update state."""
     monitor = db.get(Monitor, monitor_id)
     if monitor is None or monitor.deleted_at is not None or monitor.status != MonitorStatus.ACTIVE:
         return
+
+    settings = get_settings()
+    resolved_region = (region or settings.check_worker_region).strip() or "us-east"
 
     now = utcnow()
     if (now - scheduled_at).total_seconds() > monitor.interval_seconds:
@@ -522,6 +540,7 @@ def run_check(db: Session, monitor_id: UUID, scheduled_at: datetime, attempt: in
             "checks.late",
             monitor_id=str(monitor.id),
             organization_id=str(monitor.organization_id),
+            region=resolved_region,
             delay_seconds=round((now - scheduled_at).total_seconds(), 1),
         )
 
@@ -536,7 +555,6 @@ def run_check(db: Session, monitor_id: UUID, scheduled_at: datetime, attempt: in
     # Release DB connection/transaction before performing outbound network I/O
     db.commit()
 
-    settings = get_settings()
     outcome = execute_http_check(
         url=url,
         method=method,
@@ -560,6 +578,7 @@ def run_check(db: Session, monitor_id: UUID, scheduled_at: datetime, attempt: in
             monitor_id=monitor.id,
             organization_id=monitor.organization_id,
             scheduled_at=scheduled_at,
+            region=resolved_region,
             attempt=attempt,
             success=outcome.success,
             status_code=outcome.status_code,
@@ -1050,10 +1069,12 @@ def _list_deployments_for_summary(
     return items
 
 
-def get_metrics(db: Session, monitor: Monitor, *, range_key: str) -> MonitorMetricsRead:
+def get_metrics(
+    db: Session, monitor: Monitor, *, range_key: str, region: str | None = None
+) -> MonitorMetricsRead:
     """Return time-series latency and uptime metrics for a monitor."""
     bucket_seconds, points, uptime_pct = check_queries.get_monitor_metrics(
-        db, monitor_id=monitor.id, range_key=range_key
+        db, monitor_id=monitor.id, range_key=range_key, region=region
     )
     markers = _list_deployment_markers(db, project_id=monitor.project_id, range_key=range_key)
     return MonitorMetricsRead(
@@ -1062,6 +1083,11 @@ def get_metrics(db: Session, monitor: Monitor, *, range_key: str) -> MonitorMetr
         uptime_pct=uptime_pct,
         deployments=markers,
     )
+
+
+def get_monitor_regions(db: Session, monitor: Monitor) -> list[MonitorRegionSummaryRead]:
+    """Return per-region status, latest probe result, and 24-hour uptime/latency stats."""
+    return check_queries.list_monitor_region_summaries(db, monitor)
 
 
 def get_project_summary_live(

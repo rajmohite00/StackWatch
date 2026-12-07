@@ -166,8 +166,10 @@ The backend is the single source of truth for these permissions (see [06-BACKEND
 - FR-06.2 Users can run a one-off **Test** of a monitor configuration before saving (rate limited to 10 per minute per user).
 - FR-06.3 URLs must pass SSRF validation at save time and at every check (see [12-SECURITY](12-SECURITY.md) §5).
 - FR-06.4 Default limit: 50 monitors per organization (configurable per org by operators).
+- FR-06.5 Monitors support selecting 1–5 probe worker regions (`us-east`, `us-west`, `eu-west`, `ap-south`, `ap-northeast`; default `us-east`), recording `region` per `CheckResult`, filtering check history/metrics by region, and querying per-region summaries (`GET /monitors/{monitor_id}/regions`).
 - AC-06.1 Given URL `http://169.254.169.254/latest/meta-data`, when I save, then `422 blocked_target`.
 - AC-06.2 Given a monitor with interval 60 s, then consecutive successful checks are on average 60 s ± 10 s apart.
+- AC-06.3 Given a monitor configured with `["us-east", "eu-west"]`, `dispatch_due_checks` schedules one task per region, regional executions record distinct `CheckResult.region` values, and `GET /monitors/{monitor_id}/regions` + `?region=` filtering isolate per-region results cleanly.
 - AC-07.1 Given assertion `json_path_equals $.status == "ok"` and response `{"status":"degraded"}`, then the check fails with error kind `assertion_failed` and the failing assertion is shown.
 
 ### F-09 SSL certificate monitoring

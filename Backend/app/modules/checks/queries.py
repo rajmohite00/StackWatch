@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.time import utcnow
 from app.modules.checks.enums import CheckErrorKind
 from app.modules.checks.models import CheckResult, CheckRollupHourly, SslCheck
-from app.modules.checks.schemas import MetricPointRead
+from app.modules.checks.schemas import MetricPointRead, MonitorRegionSummaryRead
 from app.modules.monitors.enums import MonitorState, MonitorStatus
 from app.modules.monitors.models import Monitor
 
@@ -25,6 +25,7 @@ def list_checks_for_monitor(
     from_dt: datetime | None = None,
     to_dt: datetime | None = None,
     success: bool | None = None,
+    region: str | None = None,
     limit: int = 25,
     before_checked_at: datetime | None = None,
 ) -> list[CheckResult]:
@@ -36,6 +37,8 @@ def list_checks_for_monitor(
         stmt = stmt.where(CheckResult.checked_at <= to_dt)
     if success is not None:
         stmt = stmt.where(CheckResult.success.is_(success))
+    if region is not None:
+        stmt = stmt.where(CheckResult.region == region)
     if before_checked_at is not None:
         stmt = stmt.where(CheckResult.checked_at < before_checked_at)
     stmt = stmt.order_by(CheckResult.checked_at.desc(), CheckResult.id.desc()).limit(limit + 1)
@@ -43,7 +46,12 @@ def list_checks_for_monitor(
 
 
 def compute_uptime_pct(
-    db: Session, *, monitor_id: UUID, since: datetime, until: datetime | None = None
+    db: Session,
+    *,
+    monitor_id: UUID,
+    since: datetime,
+    until: datetime | None = None,
+    region: str | None = None,
 ) -> float | None:
     """Compute sample-based uptime % excluding internal_error checks."""
     end = until or utcnow()
@@ -56,6 +64,8 @@ def compute_uptime_pct(
         CheckResult.checked_at <= end,
         CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
     )
+    if region is not None:
+        stmt = stmt.where(CheckResult.region == region)
     row = db.execute(stmt).first()
     if row is None or not row[0]:
         return None
@@ -138,17 +148,25 @@ def get_90d_uptime_days(
 
 
 def get_monitor_metrics(
-    db: Session, *, monitor_id: UUID, range_key: str
+    db: Session, *, monitor_id: UUID, range_key: str, region: str | None = None
 ) -> tuple[int, list[MetricPointRead], float | None]:
-    """Return (bucket_seconds, points, uptime_pct) for 24h|7d|30d|90d."""
+    """Return (bucket_seconds, points, uptime_pct) for 24h|7d|30d|90d with optional region."""
     now = utcnow()
-    if range_key == "24h":
-        bucket_seconds = 300
-        since = now - timedelta(hours=24)
+    if range_key == "24h" or region is not None:
+        range_map = {
+            "24h": (timedelta(hours=24), 300),
+            "7d": (timedelta(days=7), 3600),
+            "30d": (timedelta(days=30), 21600),
+            "90d": (timedelta(days=90), 86400),
+        }
+        delta, bucket_seconds = range_map.get(range_key, (timedelta(hours=24), 300))
+        since = now - delta
         sql = text(
             """
             SELECT
-                to_timestamp(floor(extract(epoch from checked_at) / 300) * 300) AS bucket,
+                to_timestamp(
+                    floor(extract(epoch from checked_at) / :bucket_s) * :bucket_s
+                ) AS bucket,
                 count(*) FILTER (WHERE error_kind IS DISTINCT FROM 'internal_error') AS total_count,
                 count(*) FILTER (
                     WHERE success = true AND error_kind IS DISTINCT FROM 'internal_error'
@@ -159,12 +177,20 @@ def get_monitor_metrics(
                 round(percentile_cont(0.95) WITHIN GROUP (ORDER BY response_time_ms)
                     FILTER (WHERE success = true))::int AS p95_ms
             FROM check_results
-            WHERE monitor_id = :monitor_id AND checked_at >= :since
+            WHERE monitor_id = :monitor_id
+              AND checked_at >= :since
+              AND (CAST(:region AS varchar) IS NULL OR region = :region)
             GROUP BY 1
             ORDER BY 1 ASC
             """
         )
-        rows = db.execute(sql, {"monitor_id": monitor_id, "since": since}).all()
+        params: dict[str, Any] = {
+            "monitor_id": monitor_id,
+            "since": since,
+            "bucket_s": bucket_seconds,
+            "region": region,
+        }
+        rows = db.execute(sql, params).all()
         points = [
             MetricPointRead(
                 t=row[0],
@@ -176,7 +202,9 @@ def get_monitor_metrics(
             )
             for row in rows
         ]
-        uptime = compute_uptime_pct(db, monitor_id=monitor_id, since=since, until=now)
+        uptime = compute_uptime_pct(
+            db, monitor_id=monitor_id, since=since, until=now, region=region
+        )
         return bucket_seconds, points, uptime
 
     days_map = {"7d": (7, 3600), "30d": (30, 21600), "90d": (90, 86400)}
@@ -219,6 +247,51 @@ def get_monitor_metrics(
     ok_all = sum(p.success_count for p in points)
     uptime = round((ok_all / total_all) * 100.0, 2) if total_all > 0 else None
     return bucket_seconds, points, uptime
+
+
+def list_monitor_region_summaries(db: Session, monitor: Monitor) -> list[MonitorRegionSummaryRead]:
+    """Return latest status and 24-hour uptime/latency stats broken down per probe region."""
+    since = utcnow() - timedelta(hours=24)
+    recent_rows = list(
+        db.scalars(
+            select(CheckResult)
+            .where(CheckResult.monitor_id == monitor.id, CheckResult.checked_at >= since)
+            .order_by(CheckResult.checked_at.desc(), CheckResult.id.desc())
+        ).all()
+    )
+
+    ordered_regions: list[str] = list(dict.fromkeys(monitor.regions or ["us-east"]))
+    for row in recent_rows:
+        if row.region not in ordered_regions:
+            ordered_regions.append(row.region)
+
+    grouped: dict[str, list[CheckResult]] = {reg: [] for reg in ordered_regions}
+    for row in recent_rows:
+        grouped.setdefault(row.region, []).append(row)
+
+    summaries: list[MonitorRegionSummaryRead] = []
+    for reg in ordered_regions:
+        samples = grouped.get(reg, [])
+        latest = samples[0] if samples else None
+        valid = [s for s in samples if s.error_kind != CheckErrorKind.INTERNAL_ERROR]
+        total = len(valid)
+        ok_count = sum(1 for s in valid if s.success)
+        latencies = [
+            s.response_time_ms for s in valid if s.success and s.response_time_ms is not None
+        ]
+        summaries.append(
+            MonitorRegionSummaryRead(
+                region=reg,
+                latest_checked_at=latest.checked_at if latest else None,
+                latest_success=latest.success if latest else None,
+                latest_status_code=latest.status_code if latest else None,
+                latest_response_time_ms=latest.response_time_ms if latest else None,
+                uptime_24h=round((ok_count / total) * 100.0, 2) if total > 0 else None,
+                avg_response_ms_24h=round(sum(latencies) / len(latencies)) if latencies else None,
+                total_checks_24h=total,
+            )
+        )
+    return summaries
 
 
 def derive_project_status(monitors: list[Monitor]) -> str:

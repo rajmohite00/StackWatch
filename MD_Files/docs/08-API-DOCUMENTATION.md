@@ -174,8 +174,9 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
 | `PATCH /monitors/{monitor_id}` | member | partial `MonitorCreate` | `200` |
 | `DELETE /monitors/{monitor_id}` | member | — | `204` |
 | `POST /monitors/{monitor_id}/pause` / `/resume` | member | — | `200 {data: Monitor}` |
-| `GET /monitors/{monitor_id}/checks` | viewer | `?from&to&success=&limit&cursor` | `200 {data: [CheckResult], next_cursor}` |
-| `GET /monitors/{monitor_id}/metrics` | viewer | `?range=24h\|7d\|30d\|90d&tz=<IANA zone>` | `200 {data: {bucket_seconds, points: [{t, avg_ms, p50_ms, p95_ms, success_count, total_count}], uptime_pct, deployments: [DeploymentMarker]}}` |
+| `GET /monitors/{monitor_id}/checks` | viewer | `?from&to&success=&region=&limit&cursor` | `200 {data: [CheckResult], next_cursor}` |
+| `GET /monitors/{monitor_id}/metrics` | viewer | `?range=24h\|7d\|30d\|90d&tz=<IANA zone>&region=` | `200 {data: {bucket_seconds, points: [{t, avg_ms, p50_ms, p95_ms, success_count, total_count}], uptime_pct, deployments: [DeploymentMarker]}}` |
+| `GET /monitors/{monitor_id}/regions` | viewer | — | `200 {data: [{region, latest_checked_at, latest_success, latest_status_code, latest_response_time_ms, uptime_24h, avg_response_ms_24h, total_checks_24h}]}` |
 | `GET /monitors/{monitor_id}/ssl` | viewer | — | `200 {data: SslCheck\|null}` |
 
 `MonitorCreate`:
@@ -198,7 +199,8 @@ Notation: **Auth**: `session` / `token` / `signature` / `public`. **Role**: mini
   "recovery_threshold": 2,
   "latency_threshold_ms": 1000,
   "follow_redirects": true,
-  "ssl_check_enabled": true
+  "ssl_check_enabled": true,
+  "regions": ["us-east", "eu-west"]
 }
 ```
 

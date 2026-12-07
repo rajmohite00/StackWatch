@@ -27,6 +27,7 @@ import {
   monitorDetailQueryOptions,
   monitorKeys,
   monitorMetricsQueryOptions,
+  monitorRegionsQueryOptions,
   monitorSslQueryOptions,
   pauseMonitor,
   resumeMonitor,
@@ -45,19 +46,27 @@ export default function MonitorDetailPage() {
   const { org } = useActiveOrg();
 
   const [range, setRange] = useState<MetricsRange>("24h");
+  const [regionFilter, setRegionFilter] = useState<string>("");
   const [successFilter, setSuccessFilter] = useState<boolean | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const monitorQuery = useQuery(monitorDetailQueryOptions(params.monitorId));
-  const metricsQuery = useQuery(monitorMetricsQueryOptions(params.monitorId, range));
+  const metricsQuery = useQuery(
+    monitorMetricsQueryOptions(params.monitorId, range, regionFilter || null)
+  );
+  const regionsQuery = useQuery(monitorRegionsQueryOptions(params.monitorId));
   const sslQuery = useQuery({
     ...monitorSslQueryOptions(params.monitorId),
     enabled: Boolean(monitorQuery.data?.url.toLowerCase().startsWith("https://")),
   });
   const checksQuery = useQuery(
-    monitorChecksQueryOptions(params.monitorId, { success: successFilter, cursor })
+    monitorChecksQueryOptions(params.monitorId, {
+      success: successFilter,
+      region: regionFilter || null,
+      cursor,
+    })
   );
 
   if (monitorQuery.isLoading) {
@@ -309,21 +318,105 @@ export default function MonitorDetailPage() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle>Per-region probe results (24h)</CardTitle>
+          {regionFilter && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setCursor(null);
+                setRegionFilter("");
+              }}
+            >
+              Show all regions
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(regionsQuery.data ?? []).map((item) => {
+              const selected = regionFilter === item.region;
+              return (
+                <button
+                  key={item.region}
+                  type="button"
+                  onClick={() => {
+                    setCursor(null);
+                    setRegionFilter(selected ? "" : item.region);
+                  }}
+                  className={`rounded-lg border p-3 text-left transition-colors ${
+                    selected
+                      ? "border-primary bg-primary/10"
+                      : "border-border bg-background hover:border-border-strong"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-semibold text-text">
+                      {item.region}
+                    </span>
+                    <Badge
+                      variant={
+                        item.latest_success === null || item.latest_success === undefined
+                          ? "secondary"
+                          : item.latest_success
+                            ? "success"
+                            : "destructive"
+                      }
+                    >
+                      {item.latest_success === null || item.latest_success === undefined
+                        ? "Pending"
+                        : item.latest_success
+                          ? "Up"
+                          : "Down"}
+                    </Badge>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-xs text-muted">
+                    <span>Uptime: {formatUptimePct(item.uptime_24h)}</span>
+                    <span className="font-mono">{formatDurationMs(item.avg_response_ms_24h)}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle>Check history</CardTitle>
-          <select
-            aria-label="Filter check results"
-            value={successFilter === null ? "all" : successFilter ? "ok" : "fail"}
-            onChange={(e) => {
-              setCursor(null);
-              const val = e.target.value;
-              setSuccessFilter(val === "all" ? null : val === "ok");
-            }}
-            className="h-8 rounded-md border border-border-strong bg-surface px-2.5 text-xs"
-          >
-            <option value="all">All checks</option>
-            <option value="ok">Passing only</option>
-            <option value="fail">Failures only</option>
-          </select>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Filter by region"
+              value={regionFilter}
+              onChange={(e) => {
+                setCursor(null);
+                setRegionFilter(e.target.value);
+              }}
+              className="h-8 rounded-md border border-border-strong bg-surface px-2.5 text-xs"
+            >
+              <option value="">All regions</option>
+              {(monitor.regions ?? ["us-east"]).map((reg) => (
+                <option key={reg} value={reg}>
+                  {reg}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter check results"
+              value={successFilter === null ? "all" : successFilter ? "ok" : "fail"}
+              onChange={(e) => {
+                setCursor(null);
+                const val = e.target.value;
+                setSuccessFilter(val === "all" ? null : val === "ok");
+              }}
+              className="h-8 rounded-md border border-border-strong bg-surface px-2.5 text-xs"
+            >
+              <option value="all">All checks</option>
+              <option value="ok">Passing only</option>
+              <option value="fail">Failures only</option>
+            </select>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {checksQuery.error ? (
@@ -340,6 +433,15 @@ export default function MonitorDetailPage() {
                   render: (row) => (
                     <Badge variant={row.success ? "success" : "destructive"}>
                       {row.success ? "Pass" : row.error_kind || "Fail"}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: "region",
+                  header: "Region",
+                  render: (row) => (
+                    <Badge variant="secondary" className="font-mono text-[11px]">
+                      {row.region || "us-east"}
                     </Badge>
                   ),
                 },

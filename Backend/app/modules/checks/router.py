@@ -26,6 +26,7 @@ from app.modules.checks.schemas import (
     CheckResultRead,
     CheckTimingsRead,
     MonitorMetricsRead,
+    MonitorRegionSummaryRead,
     SslCheckRead,
 )
 from app.modules.monitors.schemas import MonitorCreate
@@ -104,6 +105,7 @@ def list_monitor_checks(
     from_dt: datetime | None = Query(default=None, alias="from"),
     to_dt: datetime | None = Query(default=None, alias="to"),
     success: bool | None = Query(default=None),
+    region: str | None = Query(default=None, max_length=32),
     limit: int = Query(default=25, ge=1, le=100),
     cursor: str | None = Query(default=None),
     ctx: MonitorContext = Depends(load_monitor_for_user(MembershipRole.VIEWER)),
@@ -117,6 +119,7 @@ def list_monitor_checks(
         from_dt=from_dt,
         to_dt=to_dt,
         success=success,
+        region=region,
         limit=limit,
         before_checked_at=before_checked_at,
     )
@@ -135,6 +138,7 @@ def list_monitor_checks(
             CheckResultRead(
                 id=r.id,
                 checked_at=r.checked_at,
+                region=r.region,
                 attempt=r.attempt,
                 success=r.success,
                 status_code=r.status_code,
@@ -161,12 +165,27 @@ def list_monitor_checks(
 def get_monitor_metrics(
     range: Literal["24h", "7d", "30d", "90d"] = Query(default="24h"),
     tz: str = Query(default="UTC", max_length=64),
+    region: str | None = Query(default=None, max_length=32),
     ctx: MonitorContext = Depends(load_monitor_for_user(MembershipRole.VIEWER)),
     db: Session = Depends(get_db),
 ) -> SingleResponse[MonitorMetricsRead]:
     """Return response time buckets and uptime percentage for a monitor."""
     _ = tz
-    return SingleResponse(data=checks_service.get_metrics(db, ctx.monitor, range_key=range))
+    return SingleResponse(
+        data=checks_service.get_metrics(db, ctx.monitor, range_key=range, region=region)
+    )
+
+
+@router.get(
+    "/monitors/{monitor_id}/regions",
+    response_model=SingleResponse[list[MonitorRegionSummaryRead]],
+)
+def get_monitor_regions(
+    ctx: MonitorContext = Depends(load_monitor_for_user(MembershipRole.VIEWER)),
+    db: Session = Depends(get_db),
+) -> SingleResponse[list[MonitorRegionSummaryRead]]:
+    """Return per-region probe status and 24-hour uptime/latency summaries."""
+    return SingleResponse(data=checks_service.get_monitor_regions(db, ctx.monitor))
 
 
 @router.get("/monitors/{monitor_id}/ssl", response_model=SingleResponse[SslCheckRead | None])

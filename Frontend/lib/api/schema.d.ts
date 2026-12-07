@@ -920,6 +920,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/monitors/{monitor_id}/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Monitor Regions
+         * @description Return per-region probe status and 24-hour uptime/latency summaries.
+         */
+        get: operations["get_monitor_regions_api_v1_monitors__monitor_id__regions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/monitors/{monitor_id}/ssl": {
         parameters: {
             query?: never;
@@ -2047,6 +2067,11 @@ export interface components {
              * Format: date-time
              */
             checked_at: string;
+            /**
+             * Region
+             * @default us-east
+             */
+            region: string;
             /** Attempt */
             attempt: number;
             /** Success */
@@ -3349,6 +3374,8 @@ export interface components {
              * @default true
              */
             ssl_check_enabled: boolean;
+            /** Regions */
+            regions?: string[];
         };
         /**
          * MonitorHeaderInput
@@ -3428,6 +3455,8 @@ export interface components {
             follow_redirects: boolean;
             /** Ssl Check Enabled */
             ssl_check_enabled: boolean;
+            /** Regions */
+            regions?: string[];
             status: components["schemas"]["MonitorStatus"];
             current_state: components["schemas"]["MonitorState"];
             /** Last Checked At */
@@ -3442,6 +3471,31 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * MonitorRegionSummaryRead
+         * @description Per-region health and 24-hour latency summary for a monitor.
+         */
+        MonitorRegionSummaryRead: {
+            /** Region */
+            region: string;
+            /** Latest Checked At */
+            latest_checked_at?: string | null;
+            /** Latest Success */
+            latest_success?: boolean | null;
+            /** Latest Status Code */
+            latest_status_code?: number | null;
+            /** Latest Response Time Ms */
+            latest_response_time_ms?: number | null;
+            /** Uptime 24H */
+            uptime_24h?: number | null;
+            /** Avg Response Ms 24H */
+            avg_response_ms_24h?: number | null;
+            /**
+             * Total Checks 24H
+             * @default 0
+             */
+            total_checks_24h: number;
         };
         /**
          * MonitorState
@@ -3494,6 +3548,8 @@ export interface components {
             follow_redirects?: boolean | null;
             /** Ssl Check Enabled */
             ssl_check_enabled?: boolean | null;
+            /** Regions */
+            regions?: string[] | null;
         };
         /**
          * OrgWithRoleRead
@@ -4444,6 +4500,11 @@ export interface components {
         SingleResponse_list_MonitorRead__: {
             /** Data */
             data: components["schemas"]["MonitorRead"][];
+        };
+        /** SingleResponse[list[MonitorRegionSummaryRead]] */
+        SingleResponse_list_MonitorRegionSummaryRead__: {
+            /** Data */
+            data: components["schemas"]["MonitorRegionSummaryRead"][];
         };
         /** SingleResponse[list[OrgWithRoleRead]] */
         SingleResponse_list_OrgWithRoleRead__: {
@@ -6414,6 +6475,7 @@ export interface operations {
                 from?: string | null;
                 to?: string | null;
                 success?: boolean | null;
+                region?: string | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -6450,6 +6512,7 @@ export interface operations {
             query?: {
                 range?: "24h" | "7d" | "30d" | "90d";
                 tz?: string;
+                region?: string | null;
             };
             header?: never;
             path: {
@@ -6466,6 +6529,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SingleResponse_MonitorMetricsRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_monitor_regions_api_v1_monitors__monitor_id__regions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleResponse_list_MonitorRegionSummaryRead__"];
                 };
             };
             /** @description Validation Error */

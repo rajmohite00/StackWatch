@@ -2309,6 +2309,23 @@
             }
           },
           {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -2406,6 +2423,23 @@
               "default": "UTC",
               "title": "Tz"
             }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
           }
         ],
         "responses": {
@@ -2415,6 +2449,50 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SingleResponse_MonitorMetricsRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitors/{monitor_id}/regions": {
+      "get": {
+        "tags": [
+          "checks"
+        ],
+        "summary": "Get Monitor Regions",
+        "description": "Return per-region probe status and 24-hour uptime/latency summaries.",
+        "operationId": "get_monitor_regions_api_v1_monitors__monitor_id__regions_get",
+        "parameters": [
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Monitor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleResponse_list_MonitorRegionSummaryRead__"
                 }
               }
             }
@@ -6058,6 +6136,11 @@
             "format": "date-time",
             "title": "Checked At"
           },
+          "region": {
+            "type": "string",
+            "title": "Region",
+            "default": "us-east"
+          },
           "attempt": {
             "type": "integer",
             "title": "Attempt"
@@ -9225,6 +9308,15 @@
             "type": "boolean",
             "title": "Ssl Check Enabled",
             "default": true
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Regions"
           }
         },
         "type": "object",
@@ -9401,6 +9493,13 @@
             "type": "boolean",
             "title": "Ssl Check Enabled"
           },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
           "status": {
             "$ref": "#/components/schemas/MonitorStatus"
           },
@@ -9456,6 +9555,92 @@
         ],
         "title": "MonitorRead",
         "description": "Monitor details returned by the API (headers masked, body omitted)."
+      },
+      "MonitorRegionSummaryRead": {
+        "properties": {
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "latest_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Checked At"
+          },
+          "latest_success": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Success"
+          },
+          "latest_status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Status Code"
+          },
+          "latest_response_time_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Response Time Ms"
+          },
+          "uptime_24h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uptime 24H"
+          },
+          "avg_response_ms_24h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Response Ms 24H"
+          },
+          "total_checks_24h": {
+            "type": "integer",
+            "title": "Total Checks 24H",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "region"
+        ],
+        "title": "MonitorRegionSummaryRead",
+        "description": "Per-region health and 24-hour latency summary for a monitor."
       },
       "MonitorState": {
         "type": "string",
@@ -9672,6 +9857,22 @@
               }
             ],
             "title": "Ssl Check Enabled"
+          },
+          "regions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 5,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regions"
           }
         },
         "type": "object",
@@ -12167,6 +12368,22 @@
           "data"
         ],
         "title": "SingleResponse[list[MonitorRead]]"
+      },
+      "SingleResponse_list_MonitorRegionSummaryRead__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorRegionSummaryRead"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SingleResponse[list[MonitorRegionSummaryRead]]"
       },
       "SingleResponse_list_OrgWithRoleRead__": {
         "properties": {

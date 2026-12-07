@@ -9,6 +9,7 @@ export type MonitorAssertion = components["schemas"]["MonitorAssertion"];
 export type MonitorHeaderInput = components["schemas"]["MonitorHeaderInput"];
 export type CheckResultRead = components["schemas"]["CheckResultRead"];
 export type MonitorMetricsRead = components["schemas"]["MonitorMetricsRead"];
+export type MonitorRegionSummaryRead = components["schemas"]["MonitorRegionSummaryRead"];
 export type SslCheckRead = components["schemas"]["SslCheckRead"];
 export type MetricsRange = "24h" | "7d" | "30d" | "90d";
 
@@ -16,8 +17,9 @@ export const monitorKeys = {
   list: (projectId: string) => ["project", projectId, "monitors"] as const,
   detail: (monitorId: string) => ["monitor", monitorId] as const,
   ssl: (monitorId: string) => ["monitor", monitorId, "ssl"] as const,
-  metrics: (monitorId: string, range: MetricsRange) =>
-    ["monitor", monitorId, "metrics", range] as const,
+  regions: (monitorId: string) => ["monitor", monitorId, "regions"] as const,
+  metrics: (monitorId: string, range: MetricsRange, region = "") =>
+    ["monitor", monitorId, "metrics", range, region] as const,
   checks: (monitorId: string, filterKey: string) =>
     ["monitor", monitorId, "checks", filterKey] as const,
 };
@@ -45,11 +47,29 @@ export const monitorSslQueryOptions = (monitorId: string) =>
     refetchInterval: 60_000,
   });
 
-export const monitorMetricsQueryOptions = (monitorId: string, range: MetricsRange) =>
-  queryOptions({
-    queryKey: monitorKeys.metrics(monitorId, range),
+export const monitorMetricsQueryOptions = (
+  monitorId: string,
+  range: MetricsRange,
+  region?: string | null
+) => {
+  const cleanRegion = region?.trim() || "";
+  const qs = new URLSearchParams({ range });
+  if (cleanRegion) qs.set("region", cleanRegion);
+  return queryOptions({
+    queryKey: monitorKeys.metrics(monitorId, range, cleanRegion),
     queryFn: () =>
-      apiFetch<{ data: MonitorMetricsRead }>(`/monitors/${monitorId}/metrics?range=${range}`).then(
+      apiFetch<{ data: MonitorMetricsRead }>(`/monitors/${monitorId}/metrics?${qs.toString()}`).then(
+        (r) => r.data
+      ),
+    refetchInterval: 30_000,
+  });
+};
+
+export const monitorRegionsQueryOptions = (monitorId: string) =>
+  queryOptions({
+    queryKey: monitorKeys.regions(monitorId),
+    queryFn: () =>
+      apiFetch<{ data: MonitorRegionSummaryRead[] }>(`/monitors/${monitorId}/regions`).then(
         (r) => r.data
       ),
     refetchInterval: 30_000,
@@ -57,11 +77,14 @@ export const monitorMetricsQueryOptions = (monitorId: string, range: MetricsRang
 
 export const monitorChecksQueryOptions = (
   monitorId: string,
-  params: { success?: boolean | null; cursor?: string | null } = {}
+  params: { success?: boolean | null; region?: string | null; cursor?: string | null } = {}
 ) => {
   const qs = new URLSearchParams();
   if (params.success !== null && params.success !== undefined) {
     qs.set("success", String(params.success));
+  }
+  if (params.region) {
+    qs.set("region", params.region);
   }
   if (params.cursor) {
     qs.set("cursor", params.cursor);

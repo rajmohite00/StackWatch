@@ -35,14 +35,25 @@ def dispatch_due_task() -> int:
     soft_time_limit=40,
     time_limit=45,
 )
-def run_check_task(monitor_id: str, scheduled_at: str, attempt: int = 1) -> None:
+def run_check_task(
+    monitor_id: str,
+    scheduled_at: str,
+    attempt: int = 1,
+    region: str = "us-east",
+) -> None:
     """Execute one scheduled HTTP/API monitor check."""
     logger.info(
-        "task.started", task_name="checks.run_check", monitor_id=monitor_id, attempt=attempt
+        "task.started",
+        task_name="checks.run_check",
+        monitor_id=monitor_id,
+        attempt=attempt,
+        region=region,
     )
     with session_scope() as db:
-        checks_service.run_check(db, UUID(monitor_id), parse_dt(scheduled_at), attempt)
-    logger.info("task.finished", task_name="checks.run_check", monitor_id=monitor_id)
+        checks_service.run_check(
+            db, UUID(monitor_id), parse_dt(scheduled_at), attempt, region=region
+        )
+    logger.info("task.finished", task_name="checks.run_check", monitor_id=monitor_id, region=region)
 
 
 @celery_app.task(

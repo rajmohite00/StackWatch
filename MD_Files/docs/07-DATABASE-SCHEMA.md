@@ -275,6 +275,7 @@ Index: `ux_code_access_grants_active (project_id) WHERE revoked_at IS NULL` — 
 | latency_threshold_ms | integer | | `degraded` above this |
 | follow_redirects | boolean | NN default true | Max 5 hops |
 | ssl_check_enabled | boolean | NN default true | |
+| regions | text[] | NN default `{us-east}` | Phase 11.6 configured check worker regions |
 | status | enum `monitor_status` (`active`,`paused`) | NN default `active` | |
 | current_state | enum `monitor_state` (`up`,`down`,`degraded`,`unknown`) | NN default `unknown` | |
 | consecutive_failures | integer | NN default 0 | |
@@ -297,6 +298,7 @@ Indexes: `ix_monitors_due (next_check_at) WHERE status='active' AND deleted_at I
 | monitor_id | uuid | NN, FK → monitors.id CASCADE | FKs from partitioned tables are supported in PG16 |
 | organization_id | uuid | NN | Denormalized (no FK, for speed) |
 | scheduled_at | timestamptz | NN | |
+| region | varchar(32) | NN default `us-east` | Worker region executing this probe |
 | attempt | smallint | NN default 1 | 1 = scheduled, 2+ = confirmation |
 | success | boolean | NN | |
 | status_code | smallint | | |
@@ -309,7 +311,7 @@ Indexes: `ix_monitors_due (next_check_at) WHERE status='active' AND deleted_at I
 | assertion_failures | jsonb | | List of failed assertions |
 | response_snippet | text | | ≤ 2 KB, redacted, only on failure |
 
-PK: `(id, checked_at)`. Index: `ix_check_results_monitor_time (monitor_id, checked_at DESC)` (created per partition automatically).
+PK: `(id, checked_at)`. Indexes: `ix_check_results_monitor_time (monitor_id, checked_at DESC)`, `ix_check_results_monitor_region_time (monitor_id, region, checked_at DESC)` (created per partition automatically).
 
 #### `check_rollups_hourly`
 | Column | Type | Constraints |

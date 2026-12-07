@@ -91,6 +91,7 @@ def to_monitor_read(monitor: Monitor) -> MonitorRead:
         latency_threshold_ms=monitor.latency_threshold_ms,
         follow_redirects=monitor.follow_redirects,
         ssl_check_enabled=monitor.ssl_check_enabled,
+        regions=list(monitor.regions or ["us-east"]),
         status=monitor.status,
         current_state=monitor.current_state,
         last_checked_at=monitor.last_checked_at,
@@ -155,6 +156,7 @@ def create_monitor(
         latency_threshold_ms=data.latency_threshold_ms,
         follow_redirects=data.follow_redirects,
         ssl_check_enabled=data.ssl_check_enabled,
+        regions=list(data.regions),
         next_check_at=now + timedelta(seconds=jitter_s),
         next_ssl_check_at=now if data.url.lower().startswith("https://") else None,
     )
@@ -243,6 +245,9 @@ def update_monitor(
     if data.ssl_check_enabled is not None:
         monitor.ssl_check_enabled = data.ssl_check_enabled
         changed_fields.append("ssl_check_enabled")
+    if data.regions is not None:
+        monitor.regions = list(data.regions)
+        changed_fields.append("regions")
 
     db.flush()
     if changed_fields:

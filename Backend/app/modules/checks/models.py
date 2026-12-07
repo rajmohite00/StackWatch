@@ -39,6 +39,9 @@ class CheckResult(Base):
     )
     organization_id: Mapped[UUID] = mapped_column(nullable=False)
     scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    region: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="us-east", server_default=text("'us-east'")
+    )
     attempt: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=1, server_default=text("1")
     )
@@ -67,6 +70,12 @@ class CheckResult(Base):
 
     __table_args__ = (
         Index("ix_check_results_monitor_time", "monitor_id", text("checked_at DESC")),
+        Index(
+            "ix_check_results_monitor_region_time",
+            "monitor_id",
+            "region",
+            text("checked_at DESC"),
+        ),
         {"postgresql_partition_by": "RANGE (checked_at)"},
     )
 

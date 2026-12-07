@@ -19,7 +19,7 @@ from sqlalchemy import (
     String,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
@@ -76,6 +76,12 @@ class Monitor(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     )
     ssl_check_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    regions: Mapped[list[str]] = mapped_column(
+        ARRAY(String(32)).with_variant(String, "sqlite"),
+        nullable=False,
+        default=lambda: ["us-east"],
+        server_default=text("'{us-east}'"),
     )
     status: Mapped[MonitorStatus] = mapped_column(
         Enum(MonitorStatus, name="monitor_status", values_callable=lambda e: [m.value for m in e]),
