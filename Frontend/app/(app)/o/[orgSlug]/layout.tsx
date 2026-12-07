@@ -1,8 +1,8 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useState } from "react";
-import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
@@ -13,9 +13,7 @@ import { cn } from "@/lib/utils";
 
 export default function OrgWorkspaceLayout({ children }: { children: React.ReactNode }) {
   const params = useParams<{ orgSlug: string }>();
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const isFetching = useIsFetching();
   const { user, organizations } = useCurrentUser();
   const { org } = useActiveOrg();
   const [collapsed, setCollapsed] = useState(false);
@@ -26,9 +24,7 @@ export default function OrgWorkspaceLayout({ children }: { children: React.React
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await queryClient.invalidateQueries();
-      await queryClient.refetchQueries({ type: "active" });
-      router.refresh();
+      await queryClient.invalidateQueries({ refetchType: "active" });
       toast.success("Workspace data refreshed.");
     } catch {
       toast.error("Unable to refresh workspace data.");
@@ -72,7 +68,7 @@ export default function OrgWorkspaceLayout({ children }: { children: React.React
           user={user}
           onOpenMobileMenu={() => setMobileOpen(true)}
           onRefresh={() => void handleRefresh()}
-          refreshing={refreshing || isFetching > 0}
+          refreshing={refreshing}
         />
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 lg:p-6">{children}</main>
       </div>

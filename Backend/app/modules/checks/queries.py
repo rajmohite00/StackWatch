@@ -77,75 +77,92 @@ def compute_uptime_pct(
 def compute_project_uptime_windows(
     db: Session, *, monitor_ids: list[UUID]
 ) -> tuple[float | None, float | None, float | None]:
-    """Return weighted mean (24h, 7d, 30d) uptime across monitors."""
+    """Return weighted mean (24h, 7d, 30d) uptime across monitors using 2 aggregated SQL queries."""
     if not monitor_ids:
         return None, None, None
     now = utcnow()
-    latest_rollup = db.scalar(
-        select(func.max(CheckRollupHourly.bucket_start)).where(
-            CheckRollupHourly.monitor_id.in_(monitor_ids)
+    since_24h = now - timedelta(hours=24)
+    since_7d = now - timedelta(days=7)
+    since_30d = now - timedelta(days=30)
+
+    rollup_row = db.execute(
+        select(
+            func.max(CheckRollupHourly.bucket_start),
+            func.coalesce(
+                func.sum(CheckRollupHourly.total_count).filter(
+                    CheckRollupHourly.bucket_start >= since_7d
+                ),
+                0,
+            ),
+            func.coalesce(
+                func.sum(CheckRollupHourly.success_count).filter(
+                    CheckRollupHourly.bucket_start >= since_7d
+                ),
+                0,
+            ),
+            func.coalesce(func.sum(CheckRollupHourly.total_count), 0),
+            func.coalesce(func.sum(CheckRollupHourly.success_count), 0),
+        ).where(
+            CheckRollupHourly.monitor_id.in_(monitor_ids),
+            CheckRollupHourly.bucket_start >= since_30d,
         )
+    ).first()
+
+    latest_rollup: datetime | None = rollup_row[0] if rollup_row is not None else None
+    total_7d = int(rollup_row[1] or 0) if rollup_row is not None else 0
+    ok_7d = int(rollup_row[2] or 0) if rollup_row is not None else 0
+    total_30d = int(rollup_row[3] or 0) if rollup_row is not None else 0
+    ok_30d = int(rollup_row[4] or 0) if rollup_row is not None else 0
+
+    raw_since_7d = max(since_7d, latest_rollup + timedelta(hours=1)) if latest_rollup else since_7d
+    raw_since_30d = (
+        max(since_30d, latest_rollup + timedelta(hours=1)) if latest_rollup else since_30d
     )
-    results: list[float | None] = []
-    for delta in (timedelta(hours=24), timedelta(days=7), timedelta(days=30)):
-        since = now - delta
-        if delta <= timedelta(hours=24):
-            row = db.execute(
-                select(
-                    func.count().label("total"),
-                    func.count().filter(CheckResult.success.is_(True)).label("ok"),
-                ).where(
-                    CheckResult.monitor_id.in_(monitor_ids),
-                    CheckResult.checked_at >= since,
-                    CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
-                    CheckResult.in_maintenance.is_(False),
-                )
-            ).first()
-            total = int(row[0] or 0) if row is not None else 0
-            ok = int(row[1] or 0) if row is not None else 0
-        else:
-            rollup_row = db.execute(
-                select(
-                    func.coalesce(func.sum(CheckRollupHourly.total_count), 0),
-                    func.coalesce(func.sum(CheckRollupHourly.success_count), 0),
-                ).where(
-                    CheckRollupHourly.monitor_id.in_(monitor_ids),
-                    CheckRollupHourly.bucket_start >= since,
-                )
-            ).first()
-            total = int(rollup_row[0] or 0) if rollup_row is not None else 0
-            ok = int(rollup_row[1] or 0) if rollup_row is not None else 0
+    min_raw_since = min(since_24h, raw_since_7d, raw_since_30d)
 
-            # Include recent unrolled CheckResult samples after the latest hourly rollup bucket
-            # (or all retained checks in the window when no rollups have been produced yet).
-            raw_since = max(since, latest_rollup + timedelta(hours=1)) if latest_rollup else since
-            raw_row = db.execute(
-                select(
-                    func.count().label("total"),
-                    func.count().filter(CheckResult.success.is_(True)).label("ok"),
-                ).where(
-                    CheckResult.monitor_id.in_(monitor_ids),
-                    CheckResult.checked_at >= raw_since,
-                    CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
-                    CheckResult.in_maintenance.is_(False),
-                )
-            ).first()
-            if raw_row is not None:
-                total += int(raw_row[0] or 0)
-                ok += int(raw_row[1] or 0)
+    raw_row = db.execute(
+        select(
+            func.count().filter(CheckResult.checked_at >= since_24h),
+            func.count().filter(CheckResult.checked_at >= since_24h, CheckResult.success.is_(True)),
+            func.count().filter(CheckResult.checked_at >= raw_since_7d),
+            func.count().filter(
+                CheckResult.checked_at >= raw_since_7d, CheckResult.success.is_(True)
+            ),
+            func.count().filter(CheckResult.checked_at >= raw_since_30d),
+            func.count().filter(
+                CheckResult.checked_at >= raw_since_30d, CheckResult.success.is_(True)
+            ),
+        ).where(
+            CheckResult.monitor_id.in_(monitor_ids),
+            CheckResult.checked_at >= min_raw_since,
+            CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
+            CheckResult.in_maintenance.is_(False),
+        )
+    ).first()
 
-        results.append(round((ok / total) * 100.0, 2) if total > 0 else None)
-    return results[0], results[1], results[2]
+    total_24h = int(raw_row[0] or 0) if raw_row is not None else 0
+    ok_24h = int(raw_row[1] or 0) if raw_row is not None else 0
+    total_7d += int(raw_row[2] or 0) if raw_row is not None else 0
+    ok_7d += int(raw_row[3] or 0) if raw_row is not None else 0
+    total_30d += int(raw_row[4] or 0) if raw_row is not None else 0
+    ok_30d += int(raw_row[5] or 0) if raw_row is not None else 0
+
+    def _pct(ok: int, total: int) -> float | None:
+        return round((ok / total) * 100.0, 2) if total > 0 else None
+
+    return _pct(ok_24h, total_24h), _pct(ok_7d, total_7d), _pct(ok_30d, total_30d)
 
 
 def get_90d_uptime_days(
     db: Session, *, monitor_ids: list[UUID], tz_name: str = "UTC"
 ) -> list[dict[str, Any]]:
-    """Aggregate daily uptime % for the past 90 days in the client's timezone."""
+    """Aggregate daily uptime % for the past 90 days in the client's timezone via SQL GROUP BY."""
     try:
         tz = ZoneInfo(tz_name)
+        valid_tz = tz_name
     except ZoneInfoNotFoundError:
         tz = ZoneInfo("UTC")
+        valid_tz = "UTC"
 
     now_local = utcnow().astimezone(tz)
     today_local = now_local.date()
@@ -153,35 +170,53 @@ def get_90d_uptime_days(
 
     buckets: dict[str, tuple[int, int]] = {}
     if monitor_ids:
-        rows = db.scalars(
-            select(CheckRollupHourly).where(
+        rollup_day_expr = func.date(func.timezone(valid_tz, CheckRollupHourly.bucket_start))
+        rollup_rows = db.execute(
+            select(
+                rollup_day_expr.label("day"),
+                func.coalesce(func.sum(CheckRollupHourly.total_count), 0),
+                func.coalesce(func.sum(CheckRollupHourly.success_count), 0),
+                func.max(CheckRollupHourly.bucket_start),
+            )
+            .where(
                 CheckRollupHourly.monitor_id.in_(monitor_ids),
                 CheckRollupHourly.bucket_start >= start_utc,
             )
+            .group_by(rollup_day_expr)
         ).all()
+
         latest_rollup: datetime | None = None
-        for row in rows:
-            if latest_rollup is None or row.bucket_start > latest_rollup:
-                latest_rollup = row.bucket_start
-            day_key = row.bucket_start.astimezone(tz).date().isoformat()
-            prev_total, prev_ok = buckets.get(day_key, (0, 0))
-            buckets[day_key] = (prev_total + row.total_count, prev_ok + row.success_count)
+        for day_val, r_total, r_ok, max_b in rollup_rows:
+            if max_b is not None and (latest_rollup is None or max_b > latest_rollup):
+                latest_rollup = max_b
+            if day_val is not None:
+                day_key = day_val.isoformat() if hasattr(day_val, "isoformat") else str(day_val)
+                prev_total, prev_ok = buckets.get(day_key, (0, 0))
+                buckets[day_key] = (prev_total + int(r_total or 0), prev_ok + int(r_ok or 0))
 
         raw_since = (
             latest_rollup + timedelta(hours=1) if latest_rollup else utcnow() - timedelta(days=30)
         )
-        raw_checks = db.execute(
-            select(CheckResult.checked_at, CheckResult.success).where(
+        raw_day_expr = func.date(func.timezone(valid_tz, CheckResult.checked_at))
+        raw_rows = db.execute(
+            select(
+                raw_day_expr.label("day"),
+                func.count(),
+                func.count().filter(CheckResult.success.is_(True)),
+            )
+            .where(
                 CheckResult.monitor_id.in_(monitor_ids),
                 CheckResult.checked_at >= raw_since,
                 CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
                 CheckResult.in_maintenance.is_(False),
             )
+            .group_by(raw_day_expr)
         ).all()
-        for checked_at, success in raw_checks:
-            day_key = checked_at.astimezone(tz).date().isoformat()
-            prev_total, prev_ok = buckets.get(day_key, (0, 0))
-            buckets[day_key] = (prev_total + 1, prev_ok + (1 if success else 0))
+        for day_val, c_total, c_ok in raw_rows:
+            if day_val is not None:
+                day_key = day_val.isoformat() if hasattr(day_val, "isoformat") else str(day_val)
+                prev_total, prev_ok = buckets.get(day_key, (0, 0))
+                buckets[day_key] = (prev_total + int(c_total or 0), prev_ok + int(c_ok or 0))
 
     days: list[dict[str, Any]] = []
     for offset in range(89, -1, -1):
