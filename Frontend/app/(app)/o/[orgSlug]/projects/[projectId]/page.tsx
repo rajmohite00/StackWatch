@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, GitBranch, Plus } from "lucide-react";
 import { ResponseTimeChart } from "@/components/charts/response-time-chart";
@@ -35,11 +36,14 @@ export default function ProjectOverviewPage() {
   const summaryQuery = useQuery(projectSummaryQueryOptions(params.projectId, tz));
   const errorEventsQuery = useQuery(projectErrorEventsQueryOptions(params.projectId, 10));
   const monitors = (summaryQuery.data?.monitors ?? []) as unknown as MonitorRead[];
-  const firstMonitorId = monitors[0]?.id ?? "";
+  const [selectedMonitorId, setSelectedMonitorId] = useState("");
+  const activeMonitor =
+    monitors.find((m) => m.id === selectedMonitorId) ?? monitors[0] ?? null;
+  const activeMonitorId = activeMonitor?.id ?? "";
 
   const metricsQuery = useQuery({
-    ...monitorMetricsQueryOptions(firstMonitorId, "24h"),
-    enabled: Boolean(firstMonitorId),
+    ...monitorMetricsQueryOptions(activeMonitorId, "24h"),
+    enabled: Boolean(activeMonitorId),
   });
 
   if (summaryQuery.isLoading) {
@@ -104,10 +108,33 @@ export default function ProjectOverviewPage() {
         </CardContent>
       </Card>
 
-      {firstMonitorId && (
+      {activeMonitorId && activeMonitor && (
         <Card>
-          <CardHeader>
-            <CardTitle>Response time (24 h — {monitors[0]?.name})</CardTitle>
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <CardTitle>Response time (24 h — {activeMonitor.name})</CardTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              {monitors.length > 1 && (
+                <select
+                  aria-label="Select monitor for response time chart"
+                  value={activeMonitorId}
+                  onChange={(e) => setSelectedMonitorId(e.target.value)}
+                  className="h-8 rounded-lg border border-border-strong bg-surface px-2.5 text-xs text-text"
+                >
+                  {monitors.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <Button asChild size="sm" variant="outline">
+                <Link
+                  href={`/o/${params.orgSlug}/projects/${params.projectId}/monitors/${activeMonitorId}`}
+                >
+                  Full metrics
+                </Link>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {metricsQuery.error ? (
@@ -117,7 +144,7 @@ export default function ProjectOverviewPage() {
                 points={metricsQuery.data?.points ?? []}
                 deployments={metricsQuery.data?.deployments ?? []}
                 range="24h"
-                thresholdMs={monitors[0]?.latency_threshold_ms}
+                thresholdMs={activeMonitor.latency_threshold_ms}
               />
             )}
           </CardContent>

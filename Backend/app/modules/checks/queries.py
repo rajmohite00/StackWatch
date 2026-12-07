@@ -81,6 +81,11 @@ def compute_project_uptime_windows(
     if not monitor_ids:
         return None, None, None
     now = utcnow()
+    latest_rollup = db.scalar(
+        select(func.max(CheckRollupHourly.bucket_start)).where(
+            CheckRollupHourly.monitor_id.in_(monitor_ids)
+        )
+    )
     results: list[float | None] = []
     for delta in (timedelta(hours=24), timedelta(days=7), timedelta(days=30)):
         since = now - delta
@@ -96,8 +101,10 @@ def compute_project_uptime_windows(
                     CheckResult.in_maintenance.is_(False),
                 )
             ).first()
+            total = int(row[0] or 0) if row is not None else 0
+            ok = int(row[1] or 0) if row is not None else 0
         else:
-            row = db.execute(
+            rollup_row = db.execute(
                 select(
                     func.coalesce(func.sum(CheckRollupHourly.total_count), 0),
                     func.coalesce(func.sum(CheckRollupHourly.success_count), 0),
@@ -106,11 +113,28 @@ def compute_project_uptime_windows(
                     CheckRollupHourly.bucket_start >= since,
                 )
             ).first()
-        if row is None or not row[0]:
-            results.append(None)
-        else:
-            total, ok = int(row[0]), int(row[1])
-            results.append(round((ok / total) * 100.0, 2) if total > 0 else None)
+            total = int(rollup_row[0] or 0) if rollup_row is not None else 0
+            ok = int(rollup_row[1] or 0) if rollup_row is not None else 0
+
+            # Include recent unrolled CheckResult samples after the latest hourly rollup bucket
+            # (or all retained checks in the window when no rollups have been produced yet).
+            raw_since = max(since, latest_rollup + timedelta(hours=1)) if latest_rollup else since
+            raw_row = db.execute(
+                select(
+                    func.count().label("total"),
+                    func.count().filter(CheckResult.success.is_(True)).label("ok"),
+                ).where(
+                    CheckResult.monitor_id.in_(monitor_ids),
+                    CheckResult.checked_at >= raw_since,
+                    CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
+                    CheckResult.in_maintenance.is_(False),
+                )
+            ).first()
+            if raw_row is not None:
+                total += int(raw_row[0] or 0)
+                ok += int(raw_row[1] or 0)
+
+        results.append(round((ok / total) * 100.0, 2) if total > 0 else None)
     return results[0], results[1], results[2]
 
 
@@ -135,10 +159,27 @@ def get_90d_uptime_days(
                 CheckRollupHourly.bucket_start >= start_utc,
             )
         ).all()
+        latest_rollup: datetime | None = None
         for row in rows:
+            if latest_rollup is None or row.bucket_start > latest_rollup:
+                latest_rollup = row.bucket_start
             day_key = row.bucket_start.astimezone(tz).date().isoformat()
             prev_total, prev_ok = buckets.get(day_key, (0, 0))
             buckets[day_key] = (prev_total + row.total_count, prev_ok + row.success_count)
+
+        raw_since = latest_rollup + timedelta(hours=1) if latest_rollup else utcnow() - timedelta(days=30)
+        raw_checks = db.execute(
+            select(CheckResult.checked_at, CheckResult.success).where(
+                CheckResult.monitor_id.in_(monitor_ids),
+                CheckResult.checked_at >= raw_since,
+                CheckResult.error_kind.is_distinct_from(CheckErrorKind.INTERNAL_ERROR),
+                CheckResult.in_maintenance.is_(False),
+            )
+        ).all()
+        for checked_at, success in raw_checks:
+            day_key = checked_at.astimezone(tz).date().isoformat()
+            prev_total, prev_ok = buckets.get(day_key, (0, 0))
+            buckets[day_key] = (prev_total + 1, prev_ok + (1 if success else 0))
 
     days: list[dict[str, Any]] = []
     for offset in range(89, -1, -1):
