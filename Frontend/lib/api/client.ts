@@ -1,6 +1,7 @@
 import { ApiError, type ApiErrorBody } from "./errors";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const API_BASE_URL = "https://stackwatch-api-vp3h.onrender.com";
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") {
@@ -31,7 +32,8 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
     }
   }
 
-  const url = path.startsWith("/api/") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+  const basePath = path.startsWith("/api/") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+  const url = `${API_BASE_URL}${basePath}`;
 
   const response = await fetch(url, {
     ...options,
