@@ -4,11 +4,6 @@
   "devCommand": "npm run dev",
   "installCommand": "npm install",
   "outputDirectory": ".next",
-  "env": {
-    "API_INTERNAL_URL": "@api_internal_url",
-    "NEXT_PUBLIC_APP_NAME": "StackWatch",
-    "NEXT_PUBLIC_DOCS_URL": "@next_public_docs_url"
-  },
   "headers": [
     {
       "source": "/(.*)",
