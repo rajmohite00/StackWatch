@@ -58,6 +58,18 @@ class SoftDeleteMixin:
 def get_engine() -> Engine:
     """Return the cached synchronous SQLAlchemy engine."""
     settings = get_settings()
+    
+    # For SQLite, use check_same_thread=False for multi-threaded Render environment
+    if "sqlite" in settings.database_url:
+        return create_engine(
+            settings.database_url,
+            connect_args={"check_same_thread": False},
+            pool_size=1,
+            max_overflow=5,
+            future=True,
+        )
+    
+    # For PostgreSQL
     return create_engine(
         settings.database_url,
         pool_size=10,

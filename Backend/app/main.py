@@ -124,15 +124,20 @@ class ResponseCacheMiddleware(BaseHTTPMiddleware):
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
-    try:
-        redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
-        # Test the connection
-        redis_client.ping()
-        app.state.redis = redis_client
-        logger.info("Redis connection established successfully")
-    except Exception as e:
-        logger.error("Failed to connect to Redis", error=str(e), redis_url_host=settings.redis_url.split("@")[-1] if "@" in settings.redis_url else "unknown")
-        # Set redis to None so rate limiting fails open instead of closed
+    
+    # Only try to connect to Redis if URL is provided
+    if settings.redis_url and settings.redis_url.strip():
+        try:
+            redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+            # Test the connection
+            redis_client.ping()
+            app.state.redis = redis_client
+            logger.info("Redis connection established successfully")
+        except Exception as e:
+            logger.warning("Failed to connect to Redis (continuing without it)", error=str(e))
+            app.state.redis = None
+    else:
+        logger.info("Redis URL not configured (skipping)")
         app.state.redis = None
     
     # Run database migrations on startup

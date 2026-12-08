@@ -26,6 +26,9 @@ RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* && rm -
 
 COPY --chown=appuser:appuser . .
 
+# Create /data directory for SQLite database
+RUN mkdir -p /data && chown -R appuser:appuser /data
+
 # Make the all-in-one startup script executable
 RUN chmod +x scripts/start_all.sh
 

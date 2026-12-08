@@ -39,3 +39,6 @@ Frontend/test-results/
 Thumbs.db
 .vscode/
 .idea/
+
+.vercel
+.env*

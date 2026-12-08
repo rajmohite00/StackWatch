@@ -27,6 +27,12 @@ services:
 
     plan: free
     healthCheckPath: /api/v1/health/live
+    
+    # Persistent disk for SQLite database
+    disk:
+      - name: data
+        path: /data
+        sizeGB: 1
 
     envVars:
       # ── Core ──────────────────────────────────────────────────────────────────
@@ -39,16 +45,17 @@ services:
       - key: LOG_LEVEL
         value: INFO
 
-      # ── Database (Supabase Direct Connection - IPv4 compatible) ──────────────────
+      # ── Database (SQLite - No external dependency) ────────────────────────────────
       - key: DATABASE_URL
-        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require
+        value: sqlite:////data/stackwatch.db
 
       # ── Redis (Upstash free tier) ─────────────────────────────────────────────
+      # Temporarily disabled - will reconnect when needed
       - key: REDIS_URL
-        value: rediss://default:gQAAAAAAAar1AAIgcDE4NTNiYWZmMGEzZTA0YmFiYmYzMTM3N2Y2OGI4NTJhMg@cosmic-lionfish-109301.upstash.io:6379
+        value: ""
 
       - key: CELERY_BROKER_URL
-        value: rediss://default:gQAAAAAAAar1AAIgcDE4NTNiYWZmMGEzZTA0YmFiYmYzMTM3N2Y2OGI4NTJhMg@cosmic-lionfish-109301.upstash.io:6379?ssl_cert_reqs=CERT_REQUIRED
+        value: ""
 
       # ── Security ──────────────────────────────────────────────────────────────
       - key: SECRET_KEY
