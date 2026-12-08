@@ -151,18 +151,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.info("Redis URL not configured (skipping)")
         app.state.redis = None
     
-    # Run database migrations on startup
-    logger.info("Running database migrations...")
-    try:
-        from alembic import command
-        from alembic.config import Config as AlembicConfig
-        
-        alembic_cfg = AlembicConfig("alembic.ini")
-        alembic_cfg.set_main_option("sqlalchemy.url", settings.database_url)
-        command.upgrade(alembic_cfg, "head")
-        logger.info("Database migrations completed successfully")
-    except Exception as e:
-        logger.warning("Database migrations failed or already applied", error=str(e))
+    # Run database migrations on startup (skip for now - manual migration needed)
+    logger.info("Skipping database migrations on startup")
     
     logger.info("api.started", app_env=settings.app_env)
     try:

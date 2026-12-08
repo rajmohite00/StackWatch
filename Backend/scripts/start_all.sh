@@ -13,6 +13,9 @@
 
 set -e
 
+echo "[start_all] Initializing SQLite database..."
+python scripts/init_sqlite_db.py
+
 echo "[start_all] Starting Celery worker..."
 celery -A app.workers.celery_app worker \
     --loglevel=info \
