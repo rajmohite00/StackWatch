@@ -1,7 +1,7 @@
 import { ApiError, type ApiErrorBody } from "./errors";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const API_BASE_URL = "https://stackwatch-api-vp3h.onrender.com";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://stackwatch-api-vp3h.onrender.com";
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") {
