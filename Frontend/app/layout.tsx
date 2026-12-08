@@ -22,9 +22,6 @@ export const metadata: Metadata = {
   description: "AI-assisted deployment intelligence and application monitoring",
 };
 
-// Enable streaming for faster TTFB
-export const dynamic = "force-dynamic";
-
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const headerStore = await headers();
   const nonce = headerStore.get("x-nonce") ?? undefined;

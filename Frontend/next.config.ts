@@ -8,7 +8,6 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   
   // Performance optimizations
-  swcMinify: true,
   productionBrowserSourceMaps: false,
   compress: true,
   generateEtags: true,
