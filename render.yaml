@@ -40,9 +40,8 @@ services:
         value: INFO
 
       # ── Database (Supabase free tier) ─────────────────────────────────────────
-      # Force IPv4 only - Render doesn't support IPv6
       - key: DATABASE_URL
-        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require&ipv6=0
+        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require
 
       # ── Redis (Upstash free tier) ─────────────────────────────────────────────
       - key: REDIS_URL
