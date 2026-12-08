@@ -28,9 +28,6 @@ services:
     plan: free
     healthCheckPath: /api/v1/health/live
     
-    # Force rebuild on every deploy
-    autoDeploy: false
-    
     # Persistent disk for SQLite database
     disk:
       - name: data

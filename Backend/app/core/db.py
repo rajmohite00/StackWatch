@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime
-from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
@@ -54,36 +53,59 @@ class SoftDeleteMixin:
     )
 
 
-@lru_cache(maxsize=1)
+# Global engine - no caching to allow environment changes
+_engine: Engine | None = None
+
+
 def get_engine() -> Engine:
-    """Return the cached synchronous SQLAlchemy engine."""
-    settings = get_settings()
+    """Return the SQLAlchemy engine, creating fresh if needed."""
+    global _engine
     
-    # For SQLite, use check_same_thread=False for multi-threaded Render environment
+    # If engine exists and database URL hasn't changed, reuse it
+    settings = get_settings()
+    if _engine is not None:
+        # Verify it's using the right database
+        url = str(_engine.url)
+        if url == settings.database_url:
+            return _engine
+        else:
+            # Database URL changed, dispose old engine
+            _engine.dispose()
+            _engine = None
+    
+    # Create new engine with current settings
     if "sqlite" in settings.database_url:
-        return create_engine(
+        _engine = create_engine(
             settings.database_url,
             connect_args={"check_same_thread": False},
             pool_size=1,
             max_overflow=5,
             future=True,
         )
+    else:
+        _engine = create_engine(
+            settings.database_url,
+            pool_size=10,
+            max_overflow=10,
+            pool_timeout=10,
+            pool_pre_ping=True,
+            future=True,
+        )
     
-    # For PostgreSQL
-    return create_engine(
-        settings.database_url,
-        pool_size=10,
-        max_overflow=10,
-        pool_timeout=10,
-        pool_pre_ping=True,
-        future=True,
-    )
+    return _engine
 
 
-@lru_cache(maxsize=1)
+# Global session factory - no caching
+_session_factory: sessionmaker[Session] | None = None
+
+
 def get_session_factory() -> sessionmaker[Session]:
-    """Return the cached sessionmaker bound to the engine."""
-    return sessionmaker(bind=get_engine(), expire_on_commit=False, autoflush=False)
+    """Return the sessionmaker bound to the current engine."""
+    global _session_factory
+    
+    engine = get_engine()
+    _session_factory = sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
+    return _session_factory
 
 
 def after_commit(db: Session, callback: Callable[[], Any]) -> None:
