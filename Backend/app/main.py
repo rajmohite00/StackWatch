@@ -162,18 +162,24 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         from app.core.db import Base, get_engine
         engine = get_engine()
         logger.info("Database backend", dialect=engine.dialect.name)
+        
+        # Only create PostgreSQL extensions if using PostgreSQL
         if engine.dialect.name == "postgresql":
             # users.email uses CITEXT; gen_random_uuid() needs pgcrypto on older PG.
             for ext in ("citext", "pgcrypto"):
                 try:
                     with engine.begin() as conn:
                         conn.execute(sa_text(f"CREATE EXTENSION IF NOT EXISTS {ext}"))
-                except Exception as ext_err:
-                    logger.warning("Could not ensure extension", ext=ext, error=str(ext_err))
+                except Exception as e:
+                    logger.warning(f"Failed to create extension {ext}", error=str(e))
+        
+        # Create all tables
         Base.metadata.create_all(engine)
         logger.info("Database tables ready")
     except Exception as e:
-        logger.warning("Table creation skipped", error=str(e))
+        logger.warning("Table creation skipped (will create on first request)", error=str(e))
+        import traceback
+        logger.warning("Table creation traceback", traceback=traceback.format_exc())
     
     logger.info("api.started", app_env=settings.app_env)
     try:
