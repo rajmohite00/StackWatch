@@ -23,9 +23,15 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
+_BROKER_URL = (settings.celery_broker_url or "").strip()
+
+# No broker configured (Render free tier without Redis): run tasks inside the API
+# process instead. See app/workers/local_runner.py for why "memory://" was broken.
+LOCAL_MODE = not _BROKER_URL
+
 celery_app = Celery(
     "stackwatch",
-    broker=settings.celery_broker_url or "memory://",  # Fallback to memory if Redis not available
+    broker=_BROKER_URL or "memory://",
     include=["app.workers.tasks", "app.workers.maintenance"],
 )
 
@@ -99,3 +105,10 @@ celery_app.conf.update(
         },
     },
 )
+
+if LOCAL_MODE:
+    from app.workers.local_runner import install_local_send_task
+
+    celery_app.conf.task_always_eager = True
+    celery_app.conf.task_eager_propagates = False
+    install_local_send_task(celery_app)

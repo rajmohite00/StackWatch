@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     smtp_password: SecretStr = SecretStr("")
     smtp_use_tls: bool = False
     email_from: str = "StackWatch <noreply@stackwatch.example.com>"
+    # "auto" = Brevo HTTPS API when BREVO_API_KEY is set, otherwise SMTP.
+    # Render FREE web services block SMTP ports 25/465/587, so use Brevo there.
+    email_provider: Literal["auto", "brevo", "smtp"] = "auto"
+    brevo_api_key: SecretStr = SecretStr("")
 
     # Feature flags
     feature_github: bool = True

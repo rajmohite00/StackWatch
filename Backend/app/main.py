@@ -61,78 +61,80 @@ logger = structlog.get_logger(__name__)
 
 
 class ResponseCacheMiddleware(BaseHTTPMiddleware):
-    """Cache GET requests for 5 seconds to reduce database load."""
-    
+    """Cache GET responses in Redis for 5 seconds to reduce database load.
+
+    Only active when Redis is connected. The previous version also ran with
+    Redis disabled (app.state.redis = None): it consumed the response body, then
+    failed on redis.setex and returned the ORIGINAL (now empty) response. Every GET
+    except /health and /auth went out with a Content-Length but no body, uvicorn
+    aborted the connection, Vercel's proxy answered with a 5xx page, and the site
+    showed "Backend API is unavailable".
+
+    The cache key also includes the session cookie now, so one user's cached
+    response can never be served to another user.
+    """
+
     async def dispatch(self, request: Request, call_next) -> Response:
-        # Only cache GET requests
-        if request.method != "GET":
+        redis_client = getattr(request.app.state, "redis", None)
+        if redis_client is None or request.method != "GET":
             return await call_next(request)
-        
-        # Don't cache health checks or auth endpoints
+
+        # Don't cache health checks, auth endpoints or docs
         path = request.url.path
         if any(skip in path for skip in ["/health", "/auth/", "/docs", "/redoc"]):
             return await call_next(request)
-        
-        # Create cache key from path + query params
-        cache_key = f"api_cache:{path}:{request.url.query}"
-        cache_key_hash = hashlib.md5(cache_key.encode()).hexdigest()
-        
-        # Try to get from cache
+
+        session_part = request.cookies.get("sw_session", "") + request.headers.get(
+            "authorization", ""
+        )
+        cache_key = f"api_cache:{path}:{request.url.query}:{session_part}"
+        cache_key_hash = hashlib.sha256(cache_key.encode()).hexdigest()
+
         try:
-            if hasattr(request.app.state, "redis"):
-                cached = request.app.state.redis.get(f"response:{cache_key_hash}")
-                if cached:
-                    cached_data = json.loads(cached)
-                    # Add cache header
-                    headers = dict(cached_data.get("headers", {}))
-                    headers["X-Cache"] = "HIT"
-                    return Response(
-                        content=cached_data["content"],
-                        status_code=cached_data.get("status_code", 200),
-                        headers=headers,
-                        media_type=cached_data.get("media_type", "application/json"),
-                    )
-        except Exception as e:
-            pass  # Cache miss, continue
-        
-        # Get actual response
-        response = await call_next(request)
-        
-        # Cache successful GET responses for 5 seconds
-        if response.status_code == 200:
-            try:
-                # Read response body
-                body = b""
-                async for chunk in response.body_iterator:
-                    body += chunk
-                
-                if hasattr(request.app.state, "redis"):
-                    cache_data = {
-                        "content": body.decode("utf-8"),
-                        "status_code": response.status_code,
-                        "headers": {k: v for k, v in response.headers.items() if k.lower() not in ["content-length"]},
-                        "media_type": response.media_type,
-                    }
-                    request.app.state.redis.setex(
-                        f"response:{cache_key_hash}",
-                        5,  # 5 second cache
-                        json.dumps(cache_data)
-                    )
-                
-                # Return response with cache indicator
-                headers = dict(response.headers)
-                headers["X-Cache"] = "MISS"
+            cached = redis_client.get(f"response:{cache_key_hash}")
+            if cached:
+                cached_data = json.loads(cached)
+                headers = dict(cached_data.get("headers", {}))
+                headers["X-Cache"] = "HIT"
                 return Response(
-                    content=body,
-                    status_code=response.status_code,
+                    content=cached_data["content"],
+                    status_code=cached_data.get("status_code", 200),
                     headers=headers,
-                    media_type=response.media_type,
+                    media_type=cached_data.get("media_type", "application/json"),
                 )
-            except Exception as e:
-                # Cache failed, return response as-is
-                return response
-        
-        return response
+        except Exception:
+            pass  # cache miss / Redis hiccup -> serve normally
+
+        response = await call_next(request)
+        if response.status_code != 200:
+            return response
+
+        # Read the body once and ALWAYS return a fresh Response built from it.
+        body = b""
+        async for chunk in response.body_iterator:
+            body += chunk if isinstance(chunk, bytes) else chunk.encode("utf-8")
+
+        headers = {
+            k: v for k, v in response.headers.items() if k.lower() != "content-length"
+        }
+        try:
+            cache_data = {
+                "content": body.decode("utf-8"),
+                "status_code": response.status_code,
+                "headers": headers,
+                "media_type": response.media_type,
+            }
+            redis_client.setex(f"response:{cache_key_hash}", 5, json.dumps(cache_data))
+        except Exception:
+            pass  # caching is best-effort
+
+        headers["X-Cache"] = "MISS"
+        return Response(
+            content=body,
+            status_code=response.status_code,
+            headers=headers,
+            media_type=response.media_type,
+        )
 
 
 @asynccontextmanager
@@ -181,10 +183,27 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         import traceback
         logger.warning("Table creation traceback", traceback=traceback.format_exc())
     
-    logger.info("api.started", app_env=settings.app_env)
+    # Without Redis there is no Celery beat/worker: run the periodic schedule
+    # (monitor checks, SSL checks, rollups, cleanup) inside this process instead.
+    local_beat = None
+    from app.workers.celery_app import LOCAL_MODE, celery_app
+
+    if (
+        LOCAL_MODE
+        and settings.app_env != "test"
+        and os.getenv("LOCAL_SCHEDULER", "true").lower() != "false"
+    ):
+        from app.workers.local_runner import LocalBeat
+
+        local_beat = LocalBeat(celery_app)
+        local_beat.start()
+
+    logger.info("api.started", app_env=settings.app_env, local_tasks=LOCAL_MODE)
     try:
         yield
     finally:
+        if local_beat is not None:
+            local_beat.stop()
         if app.state.redis:
             app.state.redis.close()
         logger.info("api.stopped")

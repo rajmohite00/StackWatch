@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import smtplib
-from email.message import EmailMessage
 from pathlib import Path
 from string import Template
 from typing import Any
 
 import structlog
 
-from app.core.config import get_settings
 from app.core.email_layout import render_email_html
-from app.core.errors import ExternalServiceError
+from app.core.mailer import OutgoingEmail, send_emails
 from app.modules.notifications.schemas import NotificationPayload
 
 logger = structlog.get_logger(__name__)
@@ -161,28 +158,17 @@ def send_smtp_emails(
     body: str,
     html_body: str | None = None,
 ) -> None:
-    """Send an individual email to each confirmed recipient via configured SMTP."""
+    """Send an individual email to each confirmed recipient (Brevo API or SMTP).
+
+    Name kept for backwards compatibility; the transport is chosen by app.core.mailer.
+    Raises ExternalServiceError when delivery fails.
+    """
     if not to_emails:
         raise ValueError("No confirmed recipients available for email delivery.")
 
-    settings = get_settings()
-    try:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
-            if settings.smtp_use_tls:
-                smtp.starttls()
-            username = settings.smtp_username.strip()
-            password = settings.smtp_password.get_secret_value()
-            if username:
-                smtp.login(username, password)
-            for recipient in to_emails:
-                msg = EmailMessage()
-                msg["From"] = settings.email_from
-                msg["To"] = recipient
-                msg["Subject"] = subject
-                msg.set_content(body)
-                if html_body:
-                    msg.add_alternative(html_body, subtype="html")
-                smtp.send_message(msg)
-    except OSError as exc:
-        logger.warning("notifications.smtp_failed", error=str(exc))
-        raise ExternalServiceError("SMTP notification delivery failed.") from exc
+    send_emails(
+        [
+            OutgoingEmail(to=recipient, subject=subject, text=body, html=html_body)
+            for recipient in to_emails
+        ]
+    )

@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import smtplib
-from email.message import EmailMessage
 from pathlib import Path
 from string import Template
 
 import structlog
 
-from app.core.config import get_settings
 from app.core.email_layout import render_email_html
 from app.core.errors import ExternalServiceError
+from app.core.mailer import OutgoingEmail, send_emails
 from app.workers.celery_app import celery_app
 
 logger = structlog.get_logger(__name__)
@@ -101,28 +99,22 @@ def render_email_html_body(template_name: str, context: dict[str, str]) -> str:
     max_retries=3,
 )
 def send_email_task(template_name: str, to_email: str, context: dict[str, str]) -> None:
-    """Send a transactional auth/invitation email via SMTP."""
-    settings = get_settings()
+    """Send a transactional auth/invitation email (Brevo API or SMTP)."""
     logger.info("task.started", task_name="auth.send_email", template=template_name)
 
-    msg = EmailMessage()
-    msg["From"] = settings.email_from
-    msg["To"] = to_email
-    msg["Subject"] = _SUBJECTS.get(template_name, "StackWatch notification")
-    msg.set_content(render_email_body(template_name, context))
-    msg.add_alternative(render_email_html_body(template_name, context), subtype="html")
-
     try:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
-            if settings.smtp_use_tls:
-                smtp.starttls()
-            username = settings.smtp_username.strip()
-            password = settings.smtp_password.get_secret_value()
-            if username:
-                smtp.login(username, password)
-            smtp.send_message(msg)
-    except OSError as exc:
-        logger.warning("auth.email_send_failed", template=template_name, error=str(exc))
-        raise ExternalServiceError("SMTP delivery failed.") from exc
+        send_emails(
+            [
+                OutgoingEmail(
+                    to=to_email,
+                    subject=_SUBJECTS.get(template_name, "StackWatch notification"),
+                    text=render_email_body(template_name, context),
+                    html=render_email_html_body(template_name, context),
+                )
+            ]
+        )
+    except ExternalServiceError:
+        logger.warning("auth.email_send_failed", template=template_name)
+        raise
 
     logger.info("task.finished", task_name="auth.send_email", template=template_name)
