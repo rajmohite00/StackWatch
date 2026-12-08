@@ -105,11 +105,11 @@ services:
         value: f58c2db3b8fbda2c28d8f2a2079a987dbd793f79
 
       - key: GITHUB_WEBHOOK_SECRET
-        value: change-me
+        value: stack-watch-webhook-secret-prod-2026
 
       # ── AI / LLM ─────────────────────────────────────────────────────────────
       - key: LLM_PROVIDER
-        value: fake
+        value: ""
 
       - key: LLM_API_KEY
         value: ""
