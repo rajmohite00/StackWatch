@@ -97,10 +97,10 @@ export function Sidebar({
               onClick={onNavigate}
               title={collapsed ? item.label : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",
+                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-all duration-100 active:scale-[0.98]",
                 active
-                  ? "bg-sidebar-active-bg text-sidebar-active-text"
-                  : "text-muted hover:bg-background hover:text-text"
+                  ? "bg-sidebar-active-bg text-sidebar-active-text shadow-sm"
+                  : "text-muted hover:bg-background hover:text-text hover:shadow-sm"
               )}
             >
               <Icon
@@ -125,10 +125,10 @@ export function Sidebar({
               onClick={onNavigate}
               title={collapsed ? item.label : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",
+                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-all duration-100 active:scale-[0.98]",
                 active
-                  ? "bg-sidebar-active-bg text-sidebar-active-text"
-                  : "text-muted hover:bg-background hover:text-text"
+                  ? "bg-sidebar-active-bg text-sidebar-active-text shadow-sm"
+                  : "text-muted hover:bg-background hover:text-text hover:shadow-sm"
               )}
             >
               <Icon
@@ -146,7 +146,7 @@ export function Sidebar({
         <Link
           href="/docs"
           onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted transition-colors hover:bg-background hover:text-text"
+          className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-muted transition-all duration-100 hover:bg-background hover:text-text hover:shadow-sm active:scale-[0.98]"
           title={collapsed ? "Docs & Help" : undefined}
         >
           <BookOpen className="h-4.5 w-4.5 shrink-0" strokeWidth={1.75} />

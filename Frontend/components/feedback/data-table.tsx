@@ -58,7 +58,7 @@ export function DataTable<T>({
             {rows.map((row) => (
               <TableRow
                 key={rowKey(row)}
-                className="border-border transition-colors hover:bg-surface-raised"
+                className="border-border transition-all duration-100 hover:bg-surface-raised hover:shadow-sm"
               >
                 {columns.map((col) => (
                   <TableCell key={col.key} className={col.className}>
