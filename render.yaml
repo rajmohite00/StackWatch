@@ -37,28 +37,28 @@ services:
         value: production
 
       - key: PUBLIC_APP_URL
-        sync: false          # Set to your Vercel frontend URL in Render dashboard
+        value: https://stackwatch.vercel.app
 
       - key: LOG_LEVEL
         value: INFO
 
       # ── Database (Supabase free tier) ─────────────────────────────────────────
       - key: DATABASE_URL
-        sync: false          # postgresql+psycopg://user:pass@host:5432/db
+        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require
 
       # ── Redis (Upstash free tier) ─────────────────────────────────────────────
       - key: REDIS_URL
-        sync: false          # rediss://user:pass@host:6380
+        value: rediss://default:gQAAAAAAAar1AAIgcDE4NTNiYWZmMGEzZTA0YmFiYmYzMTM3N2Y2OGI4NTJhMg@cosmic-lionfish-109301.upstash.io:6379
 
       - key: CELERY_BROKER_URL
-        sync: false          # Same Upstash URL (or redis://... for non-TLS)
+        value: rediss://default:gQAAAAAAAar1AAIgcDE4NTNiYWZmMGEzZTA0YmFiYmYzMTM3N2Y2OGI4NTJhMg@cosmic-lionfish-109301.upstash.io:6379?ssl_cert_reqs=CERT_REQUIRED
 
       # ── Security ──────────────────────────────────────────────────────────────
       - key: SECRET_KEY
-        generateValue: true  # Render auto-generates a secure random value
+        value: 03fe11a801e702c1a07a55c37263f3d14ffe8e633c2ce1d14b3660021dc35442
 
       - key: ENCRYPTION_KEYS
-        sync: false          # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+        value: Xamv_YiohT1axThYVoUwxhDS4_nkWtTMQirimIZrclQ=
 
       - key: SESSION_COOKIE_SECURE
         value: "true"
@@ -74,13 +74,13 @@ services:
         value: "true"
 
       - key: SMTP_USERNAME
-        sync: false          # your Gmail address
+        value: rm9054773@gmail.com
 
       - key: SMTP_PASSWORD
-        sync: false          # Gmail App Password (16 chars, not your login password)
+        value: gobayyrfwflxxmjm
 
       - key: EMAIL_FROM
-        sync: false          # e.g. "StackWatch <you@gmail.com>"
+        value: "StackWatch <rm9054773@gmail.com>"
 
       # ── GitHub App ────────────────────────────────────────────────────────────
       - key: FEATURE_GITHUB
@@ -96,29 +96,29 @@ services:
         value: https://github.com
 
       - key: GITHUB_APP_ID
-        sync: false
+        value: "6103316"
 
       - key: GITHUB_APP_SLUG
-        sync: false
+        value: stackwatch-raj-dev
 
       - key: GITHUB_APP_CLIENT_ID
-        sync: false
+        value: Iv23liUeW1cDm0CQx3P3
 
       - key: GITHUB_APP_CLIENT_SECRET
-        sync: false
+        value: f58c2db3b8fbda2c28d8f2a2079a987dbd793f79
 
       - key: GITHUB_WEBHOOK_SECRET
-        sync: false
+        value: change-me
 
       # ── AI / LLM ─────────────────────────────────────────────────────────────
       - key: LLM_PROVIDER
-        value: fake          # Change to "openai" / "anthropic" if you have a key
+        value: fake
 
       - key: LLM_API_KEY
-        sync: false
+        value: ""
 
       - key: LLM_MODEL
-        sync: false
+        value: ""
 
       # ── Monitoring ────────────────────────────────────────────────────────────
       - key: CHECK_ALLOW_PRIVATE_TARGETS
