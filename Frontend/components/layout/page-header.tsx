@@ -14,28 +14,28 @@ export type PageHeaderProps = {
 
 export function PageHeader({ title, description, breadcrumbs, actions }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0 space-y-1">
         {breadcrumbs && breadcrumbs.length > 0 && (
-          <nav aria-label="Page breadcrumbs" className="mb-1 flex items-center gap-1.5 text-xs text-muted">
+          <nav aria-label="Page breadcrumbs" className="flex items-center gap-1.5 text-xs text-muted">
             {breadcrumbs.map((crumb, idx) => (
               <span key={crumb.label} className="flex items-center gap-1.5">
-                {idx > 0 && <span>/</span>}
+                {idx > 0 && <span className="text-border-strong">/</span>}
                 {crumb.href ? (
-                  <Link href={crumb.href} className="hover:text-text">
+                  <Link href={crumb.href} className="hover:text-text transition-colors">
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span>{crumb.label}</span>
+                  <span className="font-medium">{crumb.label}</span>
                 )}
               </span>
             ))}
           </nav>
         )}
-        <h1 className="truncate text-xl font-semibold tracking-tight text-text">{title}</h1>
-        {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+        <h1 className="truncate text-2xl font-bold tracking-tight text-text">{title}</h1>
+        {description && <p className="text-sm text-muted leading-relaxed">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 items-center gap-2 pt-0.5">{actions}</div>}
     </div>
   );
 }

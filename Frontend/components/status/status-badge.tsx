@@ -4,23 +4,23 @@ import { cn } from "@/lib/utils";
 const STATUS_META: Record<MonitorStatusValue, { label: string; classes: string }> = {
   up: {
     label: "Operational",
-    classes: "border-status-up/30 bg-status-up/10 text-status-up",
+    classes: "border-status-up/20 bg-status-up-soft text-status-up",
   },
   degraded: {
     label: "Degraded",
-    classes: "border-status-degraded/30 bg-status-degraded/10 text-status-degraded",
+    classes: "border-status-degraded/20 bg-status-degraded-soft text-status-degraded",
   },
   down: {
     label: "Down",
-    classes: "border-status-down/30 bg-status-down/10 text-status-down",
+    classes: "border-status-down/20 bg-status-down-soft text-status-down",
   },
   paused: {
     label: "Paused",
-    classes: "border-border bg-background text-muted",
+    classes: "border-border bg-surface-raised text-muted",
   },
   unknown: {
     label: "No data",
-    classes: "border-border bg-background text-muted",
+    classes: "border-border bg-surface-raised text-muted",
   },
 };
 
@@ -34,7 +34,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
         meta.classes,
         className
       )}

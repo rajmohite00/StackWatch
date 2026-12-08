@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -30,7 +30,7 @@ export function ResponseTimeChart({
 }: ResponseTimeChartProps) {
   if (points.length === 0) {
     return (
-      <div className="flex h-[260px] items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted">
+      <div className="flex h-[260px] items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted">
         Not enough data for this range yet.
       </div>
     );
@@ -50,24 +50,48 @@ export function ResponseTimeChart({
     <div className="space-y-2">
       <div className="h-[260px] w-full lg:h-[320px]">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--text-muted)" }} minTickGap={24} />
-            <YAxis tick={{ fontSize: 12, fill: "var(--text-muted)" }} unit=" ms" width={64} />
+          <AreaChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id="p95-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.15} />
+                <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id="p50-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="var(--text-muted)" stopOpacity={0.08} />
+                <stop offset="95%" stopColor="var(--text-muted)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.6} />
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+              minTickGap={28}
+              axisLine={{ stroke: "var(--border)" }}
+              tickLine={false}
+            />
+            <YAxis
+              tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+              unit=" ms"
+              width={60}
+              axisLine={false}
+              tickLine={false}
+            />
             <Tooltip
               contentStyle={{
                 backgroundColor: "var(--surface)",
                 borderColor: "var(--border)",
-                borderRadius: "8px",
+                borderRadius: "10px",
                 fontSize: "12px",
+                boxShadow: "var(--shadow-elevated)",
               }}
+              labelStyle={{ color: "var(--text)", fontWeight: 600 }}
             />
             {thresholdMs && (
               <ReferenceLine
                 y={thresholdMs}
                 stroke="var(--status-degraded)"
                 strokeDasharray="4 4"
-                label={{ value: `${thresholdMs} ms`, position: "right", fontSize: 11 }}
+                label={{ value: `${thresholdMs} ms`, position: "right", fontSize: 11, fill: "var(--status-degraded)" }}
               />
             )}
             {deployments.map((dep) => (
@@ -79,28 +103,31 @@ export function ResponseTimeChart({
                 })}
                 stroke="var(--accent)"
                 strokeDasharray="3 3"
+                strokeOpacity={0.6}
               />
             ))}
-            <Line
+            <Area
               type="monotone"
               dataKey="p50_ms"
               name="p50"
               stroke="var(--text-muted)"
               strokeDasharray="4 4"
+              strokeWidth={1.5}
               dot={false}
-              strokeWidth={1.75}
               connectNulls
+              fill="url(#p50-fill)"
             />
-            <Line
+            <Area
               type="monotone"
               dataKey="p95_ms"
               name="p95"
               stroke="var(--accent)"
-              dot={false}
               strokeWidth={2}
+              dot={false}
               connectNulls
+              fill="url(#p95-fill)"
             />
-          </LineChart>
+          </AreaChart>
         </ResponsiveContainer>
       </div>
       {(range === "30d" || range === "90d") && (

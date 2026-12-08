@@ -63,8 +63,9 @@ export function Sidebar({
   ].filter((item) => item.visible);
 
   return (
-    <div className="flex h-full flex-col bg-surface">
-      <div className="flex items-center justify-between gap-2 p-3">
+    <div className="flex h-full flex-col bg-sidebar-bg">
+      {/* Brand + org switcher */}
+      <div className="flex items-center justify-between gap-2 px-3 py-3">
         <div className="min-w-0 flex-1">
           <OrgSwitcher organizations={organizations} activeSlug={orgSlug} collapsed={collapsed} />
         </div>
@@ -73,14 +74,17 @@ export function Sidebar({
             type="button"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={onToggleCollapse}
-            className="hidden rounded-md p-1.5 text-muted hover:bg-background hover:text-text lg:inline-flex"
+            className="hidden rounded-lg p-1.5 text-muted transition-colors hover:bg-background hover:text-text lg:inline-flex"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         )}
       </div>
 
-      <nav className="flex-1 space-y-1 px-2.5 py-2" aria-label="Workspace navigation">
+      <Separator />
+
+      {/* Primary nav */}
+      <nav className="flex-1 space-y-0.5 px-2 py-3" aria-label="Workspace navigation">
         {primaryItems.map((item) => {
           const Icon = item.icon;
           const active = item.exact
@@ -94,16 +98,21 @@ export function Sidebar({
               title={collapsed ? item.label : undefined}
               className={cn(
                 "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",
-                active ? "bg-background text-text" : "text-muted hover:bg-background hover:text-text"
+                active
+                  ? "bg-sidebar-active-bg text-sidebar-active-text"
+                  : "text-muted hover:bg-background hover:text-text"
               )}
             >
-              <Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <Icon
+                className={cn("h-4.5 w-4.5 shrink-0", active ? "text-sidebar-active-text" : "")}
+                strokeWidth={active ? 2.25 : 1.75}
+              />
               {!collapsed && <span>{item.label}</span>}
             </Link>
           );
         })}
 
-        {secondaryItems.length > 0 && <Separator className="my-2" />}
+        {secondaryItems.length > 0 && <div className="py-1"><Separator /></div>}
 
         {secondaryItems.map((item) => {
           const Icon = item.icon;
@@ -117,23 +126,30 @@ export function Sidebar({
               title={collapsed ? item.label : undefined}
               className={cn(
                 "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-150",
-                active ? "bg-background text-text" : "text-muted hover:bg-background hover:text-text"
+                active
+                  ? "bg-sidebar-active-bg text-sidebar-active-text"
+                  : "text-muted hover:bg-background hover:text-text"
               )}
             >
-              <Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <Icon
+                className={cn("h-4.5 w-4.5 shrink-0", active ? "text-sidebar-active-text" : "")}
+                strokeWidth={active ? 2.25 : 1.75}
+              />
               {!collapsed && <span>{item.label}</span>}
             </Link>
           );
         })}
       </nav>
 
-      <div className="border-t border-border p-2.5">
+      {/* Bottom help link */}
+      <div className="border-t border-border p-2">
         <Link
           href="/docs"
           onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted hover:bg-background hover:text-text"
+          className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted transition-colors hover:bg-background hover:text-text"
+          title={collapsed ? "Docs & Help" : undefined}
         >
-          <BookOpen className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+          <BookOpen className="h-4.5 w-4.5 shrink-0" strokeWidth={1.75} />
           {!collapsed && <span>Docs &amp; Help</span>}
         </Link>
       </div>

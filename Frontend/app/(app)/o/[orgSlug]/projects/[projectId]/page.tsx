@@ -93,10 +93,10 @@ export default function ProjectOverviewPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <MetricCard label="Uptime 24 h" value={formatUptimePct(summary.uptime.h24)} />
-        <MetricCard label="Uptime 7 d" value={formatUptimePct(summary.uptime.d7)} />
-        <MetricCard label="Uptime 30 d" value={formatUptimePct(summary.uptime.d30)} />
-        <MetricCard label="Monitors" value={monitors.length} />
+        <MetricCard label="Uptime 24 h" value={formatUptimePct(summary.uptime.h24)} icon={Activity} iconColor="green" />
+        <MetricCard label="Uptime 7 d" value={formatUptimePct(summary.uptime.d7)} icon={Activity} iconColor="blue" />
+        <MetricCard label="Uptime 30 d" value={formatUptimePct(summary.uptime.d30)} icon={Activity} iconColor="purple" />
+        <MetricCard label="Monitors" value={monitors.length} icon={Activity} iconColor="gray" />
       </div>
 
       <Card>

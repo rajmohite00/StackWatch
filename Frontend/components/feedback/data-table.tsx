@@ -39,29 +39,37 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {columns.map((col) => (
-              <TableHead key={col.key} className={col.className}>
-                {col.header}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={rowKey(row)}>
+    <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-border bg-surface-raised">
               {columns.map((col) => (
-                <TableCell key={col.key} className={col.className}>
-                  {col.render(row)}
-                </TableCell>
+                <TableHead
+                  key={col.key}
+                  className={`text-xs font-semibold uppercase tracking-wide text-muted ${col.className ?? ""}`}
+                >
+                  {col.header}
+                </TableHead>
               ))}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow
+                key={rowKey(row)}
+                className="border-border transition-colors hover:bg-surface-raised"
+              >
+                {columns.map((col) => (
+                  <TableCell key={col.key} className={col.className}>
+                    {col.render(row)}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

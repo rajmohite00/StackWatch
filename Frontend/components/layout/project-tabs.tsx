@@ -23,7 +23,7 @@ export function ProjectTabs({ orgSlug, projectId }: ProjectTabsProps) {
   return (
     <nav
       aria-label="Project navigation"
-      className="flex gap-1 overflow-x-auto border-b border-border"
+      className="flex gap-0.5 overflow-x-auto border-b border-border"
     >
       {tabs.map((tab) => {
         const active = tab.exact
@@ -34,13 +34,14 @@ export function ProjectTabs({ orgSlug, projectId }: ProjectTabsProps) {
             key={tab.href}
             href={tab.href}
             className={cn(
-              "whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors",
-              active
-                ? "border-primary text-text"
-                : "border-transparent text-muted hover:text-text"
+              "relative whitespace-nowrap px-3.5 py-2.5 text-sm font-medium transition-colors",
+              active ? "text-text" : "text-muted hover:text-text"
             )}
           >
             {tab.label}
+            {active && (
+              <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent" />
+            )}
           </Link>
         );
       })}

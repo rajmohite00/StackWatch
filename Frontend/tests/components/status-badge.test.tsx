@@ -26,6 +26,6 @@ describe("StatusBadge", () => {
     const label = within(container).getByText("Down");
     expect(label).toBeInTheDocument();
     expect(container.firstElementChild?.className).toContain("text-status-down");
-    expect(container.firstElementChild?.className).toContain("border-status-down/30");
+    expect(container.firstElementChild?.className).toContain("border-status-down");
   });
 });

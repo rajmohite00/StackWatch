@@ -35,23 +35,27 @@ export default function OrgWorkspaceLayout({ children }: { children: React.React
 
   return (
     <div className="flex min-h-screen bg-background">
+      {/* Desktop sidebar */}
       <aside
         className={cn(
-          "hidden shrink-0 border-r border-border bg-surface transition-all duration-150 lg:block",
-          collapsed ? "w-16" : "w-60"
+          "hidden shrink-0 border-r border-border bg-sidebar-bg transition-all duration-200 ease-in-out lg:block",
+          collapsed ? "w-[60px]" : "w-[232px]"
         )}
       >
-        <Sidebar
-          orgSlug={params.orgSlug}
-          role={org?.role}
-          organizations={organizations}
-          collapsed={collapsed}
-          onToggleCollapse={() => setCollapsed((prev) => !prev)}
-        />
+        <div className="sticky top-0 h-screen overflow-y-auto">
+          <Sidebar
+            orgSlug={params.orgSlug}
+            role={org?.role}
+            organizations={organizations}
+            collapsed={collapsed}
+            onToggleCollapse={() => setCollapsed((prev) => !prev)}
+          />
+        </div>
       </aside>
 
+      {/* Mobile drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent>
+        <SheetContent className="w-[232px] p-0">
           <Sidebar
             orgSlug={params.orgSlug}
             role={org?.role}
@@ -61,6 +65,7 @@ export default function OrgWorkspaceLayout({ children }: { children: React.React
         </SheetContent>
       </Sheet>
 
+      {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
           orgName={org?.name ?? params.orgSlug}
@@ -70,7 +75,9 @@ export default function OrgWorkspaceLayout({ children }: { children: React.React
           onRefresh={() => void handleRefresh()}
           refreshing={refreshing}
         />
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 lg:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 md:p-5 lg:p-6">
+          {children}
+        </main>
       </div>
     </div>
   );

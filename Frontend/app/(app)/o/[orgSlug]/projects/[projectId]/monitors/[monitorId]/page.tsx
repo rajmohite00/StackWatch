@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pause, Pencil, Play, ShieldCheck, ShieldAlert, Trash2 } from "lucide-react";
+import { Activity, Pause, Pencil, Play, ShieldCheck, ShieldAlert, Timer, Clock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ResponseTimeChart } from "@/components/charts/response-time-chart";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -177,17 +177,23 @@ export default function MonitorDetailPage() {
           label={`Uptime (${range})`}
           value={formatUptimePct(metricsQuery.data?.uptime_pct)}
           loading={metricsQuery.isLoading}
+          icon={Activity}
+          iconColor="green"
         />
         <MetricCard
           label="Latest p95"
           value={formatDurationMs(latestP95)}
           loading={metricsQuery.isLoading}
+          icon={Clock}
+          iconColor="blue"
         />
         <MetricCard
           label="Interval"
           value={formatDurationSeconds(monitor.interval_seconds)}
+          icon={Timer}
+          iconColor="purple"
         />
-        <MetricCard label="Timeout" value={formatDurationMs(monitor.timeout_ms)} />
+        <MetricCard label="Timeout" value={formatDurationMs(monitor.timeout_ms)} icon={ShieldCheck} iconColor="gray" />
       </div>
 
       <Card>
