@@ -8,8 +8,16 @@ from celery import Celery
 from celery.schedules import crontab
 from kombu import Queue  # type: ignore[attr-defined]
 
-# FORCE SQLite BEFORE importing settings
-os.environ["DATABASE_URL"] = "sqlite:////data/stackwatch.db" if os.getenv("APP_ENV") == "production" else "sqlite:///./stackwatch.db"
+# Use DATABASE_URL from the environment (Supabase on Render).
+# Earlier this line FORCED SQLite on import, which overwrote the Supabase URL for the
+# whole API too (this module is imported by the auth service before settings load).
+# SQLite is only a fallback when DATABASE_URL is not set at all.
+if not os.getenv("DATABASE_URL", "").strip():
+    os.environ["DATABASE_URL"] = (
+        "sqlite:////data/stackwatch.db"
+        if os.getenv("APP_ENV") == "production"
+        else "sqlite:///./stackwatch.db"
+    )
 
 from app.core.config import get_settings
 
