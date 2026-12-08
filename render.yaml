@@ -34,7 +34,7 @@ services:
         value: production
 
       - key: PUBLIC_APP_URL
-        value: https://stack-watch-5nvarxoitapi.vercel.app
+        value: https://stack-watch-n1.vercel.app
 
       - key: LOG_LEVEL
         value: INFO
