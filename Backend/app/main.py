@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,6 +15,16 @@ from starlette.requests import Request
 from starlette.responses import Response
 import hashlib
 import json
+
+# FORCE SQLite database for free tier - override any environment settings
+# This must happen BEFORE any imports that use get_settings()
+if os.getenv("APP_ENV") == "production":
+    # Production: Use SQLite from /data persistent disk
+    os.environ["DATABASE_URL"] = "sqlite:////data/stackwatch.db"
+else:
+    # Development: Use local SQLite
+    if not os.getenv("DATABASE_URL", "").startswith("sqlite"):
+        os.environ["DATABASE_URL"] = "sqlite:///./stackwatch.db"
 
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
