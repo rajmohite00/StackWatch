@@ -1,7 +1,26 @@
 import { ApiError, type ApiErrorBody } from "./errors";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://stackwatch-api.onrender.com";
+
+/**
+ * In the browser we call the API on the SAME origin (`/api/v1/...` on Vercel).
+ * next.config.ts rewrites those paths to the Render backend.
+ *
+ * Why: when the browser talked to onrender.com directly, the auth cookies
+ * (sw_session, sw_csrf) were stored on onrender.com. Then
+ *  - middleware.ts (runs on vercel.app) never saw sw_session → bounced back to /login,
+ *  - readCookie("sw_csrf") could not read the CSRF cookie → POSTs failed with 403.
+ * Through the proxy the cookies become first-party on the Vercel domain.
+ */
+const SERVER_API_BASE_URL = (
+  process.env.API_INTERNAL_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://stackwatch-api.onrender.com"
+).replace(/\/+$/, "");
+
+function apiBaseUrl(): string {
+  return typeof window === "undefined" ? SERVER_API_BASE_URL : "";
+}
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") {
@@ -33,7 +52,7 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
   }
 
   const basePath = path.startsWith("/api/") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
-  const url = `${API_BASE_URL}${basePath}`;
+  const url = `${apiBaseUrl()}${basePath}`;
 
   const response = await fetch(url, {
     ...options,

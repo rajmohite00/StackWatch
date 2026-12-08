@@ -70,11 +70,18 @@ def health_ready(
 
     try:
         redis_client = get_redis(request)
-        redis_client.ping()
-    except RedisError:
+        if redis_client is None:
+            redis_status = "disabled"
+        else:
+            redis_client.ping()
+    except (RedisError, ValueError):
         redis_status = "error"
 
-    all_ok = db_status == "ok" and redis_status == "ok" and migrations_status == "ok"
+    all_ok = (
+        db_status == "ok"
+        and redis_status in {"ok", "disabled"}
+        and migrations_status == "ok"
+    )
     if not all_ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 

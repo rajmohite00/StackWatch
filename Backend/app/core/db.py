@@ -6,7 +6,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, Engine, create_engine, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -23,6 +23,9 @@ class UUIDPrimaryKeyMixin:
 
     id: Mapped[UUID] = mapped_column(
         primary_key=True,
+        # Python-side default so inserts also work on the SQLite fallback,
+        # which has no gen_random_uuid() function.
+        default=uuid4,
         server_default=text("gen_random_uuid()"),
     )
 
@@ -55,26 +58,26 @@ class SoftDeleteMixin:
 
 # Global engine - no caching to allow environment changes
 _engine: Engine | None = None
+_engine_url: str | None = None
 
 
 def get_engine() -> Engine:
     """Return the SQLAlchemy engine, creating fresh if needed."""
-    global _engine
-    
-    # If engine exists and database URL hasn't changed, reuse it
+    global _engine, _engine_url
+
+    # If engine exists and database URL hasn't changed, reuse it.
+    # NOTE: compare against the raw URL string we created the engine with.
+    # str(engine.url) masks the password as "***", so for Postgres (Supabase) the old
+    # comparison never matched and a brand-new connection pool was built on every request.
     settings = get_settings()
     if _engine is not None:
-        # Verify it's using the right database
-        url = str(_engine.url)
-        if url == settings.database_url:
+        if _engine_url == settings.database_url:
             return _engine
-        else:
-            # Database URL changed, dispose old engine
-            _engine.dispose()
-            _engine = None
-    
+        _engine.dispose()
+        _engine = None
+
     # Create new engine with current settings
-    if "sqlite" in settings.database_url:
+    if settings.database_url.startswith("sqlite"):
         _engine = create_engine(
             settings.database_url,
             connect_args={"check_same_thread": False},
@@ -85,13 +88,18 @@ def get_engine() -> Engine:
     else:
         _engine = create_engine(
             settings.database_url,
-            pool_size=10,
-            max_overflow=10,
+            pool_size=5,
+            max_overflow=5,
             pool_timeout=10,
             pool_pre_ping=True,
+            pool_recycle=300,
+            # Supabase pooler (PgBouncer, port 6543) does not support psycopg's
+            # automatic server-side prepared statements.
+            connect_args={"prepare_threshold": None},
             future=True,
         )
-    
+    _engine_url = settings.database_url
+
     return _engine
 
 

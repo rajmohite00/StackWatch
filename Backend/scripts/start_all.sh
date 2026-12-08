@@ -10,8 +10,13 @@
 
 set -e
 
-# FORCE SQLite database
-export DATABASE_URL="sqlite:////data/stackwatch.db"
+# Database: use DATABASE_URL from Render env (Supabase Postgres).
+# Falls back to SQLite only if DATABASE_URL is not set.
+# (Earlier this line FORCED SQLite and ignored Supabase completely.)
+export DATABASE_URL="${DATABASE_URL:-sqlite:////data/stackwatch.db}"
+echo "[start_all] Database: $(echo "$DATABASE_URL" | cut -d: -f1)"
+
+# Redis stays disabled on free tier (API handles an empty REDIS_URL gracefully)
 export REDIS_URL=""
 export CELERY_BROKER_URL=""
 

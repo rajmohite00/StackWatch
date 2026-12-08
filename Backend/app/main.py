@@ -16,14 +16,17 @@ from starlette.responses import Response
 import hashlib
 import json
 
-# FORCE SQLite database for free tier - override any environment settings
-# This must happen BEFORE any imports that use get_settings()
-if os.getenv("APP_ENV") == "production":
-    # Production: Use SQLite from /data persistent disk
-    os.environ["DATABASE_URL"] = "sqlite:////data/stackwatch.db"
-else:
-    # Development: Use local SQLite
-    if not os.getenv("DATABASE_URL", "").startswith("sqlite"):
+# Database selection.
+# Use DATABASE_URL from the environment (Supabase PostgreSQL on Render).
+# Previously this block FORCED SQLite in production, silently ignoring Supabase:
+# on Render free tier the container disk is wiped on every restart/spin-down,
+# so every account disappeared and login always failed.
+# SQLite is now only a fallback when DATABASE_URL is not set at all.
+# This must happen BEFORE any imports that use get_settings().
+if not os.getenv("DATABASE_URL", "").strip():
+    if os.getenv("APP_ENV") == "production":
+        os.environ["DATABASE_URL"] = "sqlite:////data/stackwatch.db"
+    else:
         os.environ["DATABASE_URL"] = "sqlite:///./stackwatch.db"
 
 from app.core.config import Settings, get_settings
@@ -154,8 +157,19 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Run database migrations on startup (skip for now - manual migration needed)
     logger.info("Creating database tables if they don't exist...")
     try:
+        from sqlalchemy import text as sa_text
+
         from app.core.db import Base, get_engine
         engine = get_engine()
+        logger.info("Database backend", dialect=engine.dialect.name)
+        if engine.dialect.name == "postgresql":
+            # users.email uses CITEXT; gen_random_uuid() needs pgcrypto on older PG.
+            for ext in ("citext", "pgcrypto"):
+                try:
+                    with engine.begin() as conn:
+                        conn.execute(sa_text(f"CREATE EXTENSION IF NOT EXISTS {ext}"))
+                except Exception as ext_err:
+                    logger.warning("Could not ensure extension", ext=ext, error=str(ext_err))
         Base.metadata.create_all(engine)
         logger.info("Database tables ready")
     except Exception as e:

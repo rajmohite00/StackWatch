@@ -80,6 +80,11 @@ def rate_limit_dependency(
 
         redis_client: Redis | None = getattr(request.app.state, "redis", None)
         if redis_client is None:
+            # Redis not configured at all (e.g. Render free tier): skip limiting instead
+            # of blocking every login with 503. Fail closed only when Redis is configured
+            # but unreachable.
+            if not (effective_settings.redis_url or "").strip():
+                return
             if fail_closed:
                 raise ServiceUnavailableError("Rate limiter unavailable.")
             return

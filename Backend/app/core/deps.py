@@ -118,10 +118,23 @@ def get_redis_client() -> Redis:
     return Redis.from_url(settings.redis_url, decode_responses=True)
 
 
-def get_redis(request: Request) -> Redis:
-    """Return the application Redis client."""
+def get_redis(request: Request) -> Redis | None:
+    """Return the application Redis client, or None when Redis is not configured.
+
+    On Render free tier REDIS_URL is intentionally empty. Redis.from_url("") raises
+    ValueError, which crashed every endpoint depending on this (e.g. /auth/login)
+    with a 500 that had no CORS headers — the browser showed it as a CORS error.
+    Callers (auth service, rate limiter) already treat None as "Redis disabled".
+    """
     client: Redis | None = getattr(request.app.state, "redis", None)
-    return client if client is not None else get_redis_client()
+    if client is not None:
+        return client
+    if not (get_settings().redis_url or "").strip():
+        return None
+    try:
+        return get_redis_client()
+    except ValueError:
+        return None
 
 
 def get_app_settings() -> Settings:

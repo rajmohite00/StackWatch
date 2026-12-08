@@ -45,9 +45,12 @@ services:
       - key: LOG_LEVEL
         value: INFO
 
-      # ── Database (SQLite - No external dependency) ────────────────────────────────
+      # ── Database (Supabase PostgreSQL) ────────────────────────────────────────
+      # Set the real value in Render Dashboard → Environment (Supabase →
+      # Project Settings → Database → Connection string → URI).
+      # postgresql://... is fine — the app switches it to the psycopg driver itself.
       - key: DATABASE_URL
-        value: sqlite:////data/stackwatch.db
+        sync: false
 
       # ── Redis (Upstash free tier) ─────────────────────────────────────────────
       # Temporarily disabled - will reconnect when needed
