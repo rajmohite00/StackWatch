@@ -1,0 +1,29 @@
+name: One-off DB copy (Sydney -> Singapore)
+
+# Run manually once: Actions -> "One-off DB copy" -> Run workflow -> type COPY.
+# Needs repository secrets OLD_DATABASE_URL and NEW_DATABASE_URL.
+# Refuses to touch the new database if it already has tables, and verifies row counts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type COPY to copy the old database into the new (empty) one"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    if: ${{ inputs.confirm == 'COPY' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: postgres:17
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy database (public schema + data) and verify
+        env:
+          OLD_DB: ${{ secrets.OLD_DATABASE_URL }}
+          NEW_DB: ${{ secrets.NEW_DATABASE_URL }}
+        run: bash scripts/db_migrate.sh
