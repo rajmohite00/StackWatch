@@ -125,6 +125,20 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
     app.state.redis = redis_client
+    
+    # Run database migrations on startup
+    logger.info("Running database migrations...")
+    try:
+        from alembic import command
+        from alembic.config import Config as AlembicConfig
+        
+        alembic_cfg = AlembicConfig("alembic.ini")
+        alembic_cfg.set_main_option("sqlalchemy.url", settings.database_url)
+        command.upgrade(alembic_cfg, "head")
+        logger.info("Database migrations completed successfully")
+    except Exception as e:
+        logger.warning("Database migrations failed or already applied", error=str(e))
+    
     logger.info("api.started", app_env=settings.app_env)
     try:
         yield

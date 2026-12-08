@@ -13,9 +13,6 @@
 
 set -e
 
-echo "[start_all] Running Alembic migrations..."
-python -m alembic upgrade head
-
 echo "[start_all] Starting Celery worker..."
 celery -A app.workers.celery_app worker \
     --loglevel=info \

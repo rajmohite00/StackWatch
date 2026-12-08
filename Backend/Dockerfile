@@ -33,4 +33,5 @@ USER 10001
 EXPOSE 8000
 
 # Start all services: uvicorn + celery worker + celery beat in one container
+# Migrations will be attempted on first request (via lifespan event)
 CMD ["sh", "scripts/start_all.sh"]
