@@ -8,6 +8,11 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI
 from redis import Redis
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
+import hashlib
+import json
 
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
@@ -38,6 +43,81 @@ from app.modules.suggestions.router import router as suggestions_router
 from app.modules.users.router import router as users_router
 
 logger = structlog.get_logger(__name__)
+
+
+class ResponseCacheMiddleware(BaseHTTPMiddleware):
+    """Cache GET requests for 5 seconds to reduce database load."""
+    
+    async def dispatch(self, request: Request, call_next) -> Response:
+        # Only cache GET requests
+        if request.method != "GET":
+            return await call_next(request)
+        
+        # Don't cache health checks or auth endpoints
+        path = request.url.path
+        if any(skip in path for skip in ["/health", "/auth/", "/docs", "/redoc"]):
+            return await call_next(request)
+        
+        # Create cache key from path + query params
+        cache_key = f"api_cache:{path}:{request.url.query}"
+        cache_key_hash = hashlib.md5(cache_key.encode()).hexdigest()
+        
+        # Try to get from cache
+        try:
+            if hasattr(request.app.state, "redis"):
+                cached = request.app.state.redis.get(f"response:{cache_key_hash}")
+                if cached:
+                    cached_data = json.loads(cached)
+                    # Add cache header
+                    headers = dict(cached_data.get("headers", {}))
+                    headers["X-Cache"] = "HIT"
+                    return Response(
+                        content=cached_data["content"],
+                        status_code=cached_data.get("status_code", 200),
+                        headers=headers,
+                        media_type=cached_data.get("media_type", "application/json"),
+                    )
+        except Exception as e:
+            pass  # Cache miss, continue
+        
+        # Get actual response
+        response = await call_next(request)
+        
+        # Cache successful GET responses for 5 seconds
+        if response.status_code == 200:
+            try:
+                # Read response body
+                body = b""
+                async for chunk in response.body_iterator:
+                    body += chunk
+                
+                if hasattr(request.app.state, "redis"):
+                    cache_data = {
+                        "content": body.decode("utf-8"),
+                        "status_code": response.status_code,
+                        "headers": {k: v for k, v in response.headers.items() if k.lower() not in ["content-length"]},
+                        "media_type": response.media_type,
+                    }
+                    request.app.state.redis.setex(
+                        f"response:{cache_key_hash}",
+                        5,  # 5 second cache
+                        json.dumps(cache_data)
+                    )
+                
+                # Return response with cache indicator
+                headers = dict(response.headers)
+                headers["X-Cache"] = "MISS"
+                return Response(
+                    content=body,
+                    status_code=response.status_code,
+                    headers=headers,
+                    media_type=response.media_type,
+                )
+            except Exception as e:
+                # Cache failed, return response as-is
+                return response
+        
+        return response
 
 
 @asynccontextmanager
@@ -72,7 +152,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
 
     # Starlette executes middleware in reverse registration order:
-    # RequestContext -> SecurityHeaders -> CSRF -> route handler
+    # ResponseCache -> RequestContext -> SecurityHeaders -> CSRF -> route handler
+    app.add_middleware(ResponseCacheMiddleware)  # Cache GET responses
     app.add_middleware(CSRFMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware)
