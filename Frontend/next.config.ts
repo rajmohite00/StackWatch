@@ -1,8 +1,6 @@
 import path from "path";
 import type { NextConfig } from "next";
 
-const apiInternalUrl = process.env.API_INTERNAL_URL || "http://localhost:8000";
-
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname),
@@ -34,24 +32,6 @@ const nextConfig: NextConfig = {
             value: "IE=edge",
           },
         ],
-      },
-      {
-        source: "/api/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-cache, no-store, must-revalidate",
-          },
-        ],
-      },
-    ];
-  },
-
-  async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${apiInternalUrl}/api/:path*`,
       },
     ];
   },
