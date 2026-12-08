@@ -40,8 +40,9 @@ services:
         value: INFO
 
       # ── Database (Supabase free tier) ─────────────────────────────────────────
+      # Using Connection Pooler (pgbouncer) to force IPv4 and avoid Render IPv6 issues
       - key: DATABASE_URL
-        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require
+        value: postgresql+psycopg://postgres.difzjaejwlwrkqeybvij:rajmohite6969@aws-0-eu-central-1.pooler.supabase.com:6543/postgres?sslmode=require
 
       # ── Redis (Upstash free tier) ─────────────────────────────────────────────
       - key: REDIS_URL
