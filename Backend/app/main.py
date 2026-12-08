@@ -124,8 +124,16 @@ class ResponseCacheMiddleware(BaseHTTPMiddleware):
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
-    redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
-    app.state.redis = redis_client
+    try:
+        redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+        # Test the connection
+        redis_client.ping()
+        app.state.redis = redis_client
+        logger.info("Redis connection established successfully")
+    except Exception as e:
+        logger.error("Failed to connect to Redis", error=str(e), redis_url_host=settings.redis_url.split("@")[-1] if "@" in settings.redis_url else "unknown")
+        # Set redis to None so rate limiting fails open instead of closed
+        app.state.redis = None
     
     # Run database migrations on startup
     logger.info("Running database migrations...")
@@ -144,7 +152,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        redis_client.close()
+        if app.state.redis:
+            app.state.redis.close()
         logger.info("api.stopped")
 
 

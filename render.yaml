@@ -123,4 +123,4 @@ services:
         value: "false"
 
       - key: RATE_LIMIT_ENABLED
-        value: "true"
+        value: "false"
