@@ -191,7 +191,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Add CORS middleware to allow frontend requests
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[cfg.public_app_url, "https://stack-watch-n1.vercel.app"],
+        allow_origins=[cfg.public_app_url],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
