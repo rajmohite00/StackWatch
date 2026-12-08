@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     public_app_url: str = "http://localhost:3000"
     log_level: str = "INFO"
 
-    database_url: str = "postgresql+psycopg://stackwatch:stackwatch@localhost:5432/stackwatch"
+    database_url: str = "sqlite:////data/stackwatch.db"
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/1"
 
