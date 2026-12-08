@@ -42,7 +42,7 @@ services:
       # ── Database (Supabase free tier) ─────────────────────────────────────────
       # Using direct connection (IPv4 hostname lookup, not IPv6)
       - key: DATABASE_URL
-        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require&tcp_keepalives_idle=30
+        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require
 
       # ── Redis (Upstash free tier) ─────────────────────────────────────────────
       - key: REDIS_URL
