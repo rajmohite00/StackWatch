@@ -17,30 +17,22 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
     print(f"[init_sqlite_db] Using DATABASE_URL: {os.environ.get('DATABASE_URL')}")
     
-    # Import all models to register them with SQLAlchemy
-    print("[init_sqlite_db] Loading all models...")
+    # Import app to trigger model registration
+    print("[init_sqlite_db] Loading application models...")
+    import app.main  # This triggers all model imports through FastAPI
+    
     from app.core.db import Base, get_engine, session_scope
     from app.modules.users.models import User
-    from app.modules.organizations.models import Organization, OrganizationMember
-    from app.modules.projects.models import Project
-    from app.modules.monitors.models import Monitor
-    from app.modules.checks.models import Check, CheckResult
-    from app.modules.incidents.models import Incident
-    from app.modules.notifications.models import NotificationChannel
-    from app.modules.deployments.models import Deployment
-    from app.modules.error_events.models import ErrorEvent
-    from app.modules.audit.models import AuditLog
-    from app.modules.auth.models import UserSession
+    from argon2 import PasswordHasher
     
     engine = get_engine()
     
     print("[init_sqlite_db] Creating SQLite database tables...")
     Base.metadata.create_all(engine)
-    print("[init_sqlite_db] ✓ Tables created")
+    print("[init_sqlite_db] ✓ Tables created successfully")
     
     # Add seed user for testing
     print("[init_sqlite_db] Adding seed user...")
-    from argon2 import PasswordHasher
     with session_scope() as db:
         # Check if user exists
         existing_user = db.query(User).filter_by(email="test@example.com").first()
