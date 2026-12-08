@@ -22,6 +22,8 @@ function applySecurityHeaders(response: NextResponse, csp: string): NextResponse
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // Add cache headers for better performance
+  response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
   return response;
 }
 
