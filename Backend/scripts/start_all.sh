@@ -13,6 +13,11 @@
 
 set -e
 
+# FORCE SQLite database for free tier - override .env completely
+export DATABASE_URL="sqlite:////data/stackwatch.db"
+export REDIS_URL=""
+export CELERY_BROKER_URL=""
+
 echo "[start_all] APP_ENV=${APP_ENV}"
 echo "[start_all] DATABASE_URL=${DATABASE_URL}"
 
