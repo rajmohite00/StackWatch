@@ -32,6 +32,5 @@ RUN chmod +x scripts/start_all.sh
 USER 10001
 EXPOSE 8000
 
-# Default: API-only (used locally / in CI).
-# Render Free Tier override via startCommand in render.yaml: sh scripts/start_all.sh
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Start all services: uvicorn + celery worker + celery beat in one container
+CMD ["sh", "scripts/start_all.sh"]

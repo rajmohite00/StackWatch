@@ -25,9 +25,6 @@ services:
     dockerfilePath: ./Backend/Dockerfile
     dockerContext: ./Backend
 
-    # Override CMD to start uvicorn + worker + beat in one container
-    startCommand: sh scripts/start_all.sh
-
     plan: free
     healthCheckPath: /api/v1/health/live
 
