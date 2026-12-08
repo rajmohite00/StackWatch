@@ -5,10 +5,9 @@ from __future__ import annotations
 from uuid import UUID
 
 import structlog
-from redis import Redis
 
-from app.core.config import get_settings
 from app.core.db import session_scope
+from app.core.redis_fallback import optional_redis_client
 from app.modules.comparisons import service as comparisons_service
 from app.modules.comparisons.enums import ComparisonPhase
 from app.workers.celery_app import celery_app
@@ -71,11 +70,12 @@ def evaluate_deployment_task(deployment_id: str, phase: str) -> int:
 def compute_baselines_task() -> int:
     """Hourly task computing 7-day rolling baselines cached in Redis."""
     logger.info("task.started", task_name="comparisons.compute_baselines")
-    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    redis_client = optional_redis_client()
     try:
         with session_scope() as db:
             count = comparisons_service.compute_all_baselines(db, redis_client=redis_client)
     finally:
-        redis_client.close()
+        if redis_client is not None:
+            redis_client.close()
     logger.info("task.finished", task_name="comparisons.compute_baselines", monitors=count)
     return count

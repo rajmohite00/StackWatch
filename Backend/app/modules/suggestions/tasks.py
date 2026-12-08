@@ -6,11 +6,10 @@ from typing import Any
 from uuid import UUID
 
 import structlog
-from redis import Redis
 
-from app.core.config import get_settings
 from app.core.db import session_scope
 from app.core.errors import ExternalServiceError
+from app.core.redis_fallback import optional_redis_client
 from app.modules.suggestions import pr_service as suggestions_pr_service
 from app.modules.suggestions import service as suggestions_service
 from app.workers.celery_app import celery_app
@@ -28,7 +27,7 @@ logger = structlog.get_logger(__name__)
 def generate_suggestion_task(self: Any, suggestion_id: str) -> None:
     """Generate a validated code suggestion diff inside an isolated background worker."""
     parsed_id = UUID(suggestion_id)
-    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    redis_client = optional_redis_client()
     try:
         with session_scope() as db:
             suggestions_service.generate_code_suggestion(
@@ -55,7 +54,8 @@ def generate_suggestion_task(self: Any, suggestion_id: str) -> None:
         countdown = 15 * (2**retries)
         raise self.retry(exc=exc, countdown=countdown) from exc
     finally:
-        redis_client.close()
+        if redis_client is not None:
+            redis_client.close()
 
 
 @celery_app.task(
@@ -68,7 +68,7 @@ def generate_suggestion_task(self: Any, suggestion_id: str) -> None:
 def create_pull_request_task(self: Any, proposal_id: str) -> None:
     """Create a branch and draft GitHub pull request for an approved suggestion."""
     parsed_id = UUID(proposal_id)
-    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    redis_client = optional_redis_client()
     try:
         with session_scope() as db:
             suggestions_pr_service.execute_create_pull_request(
@@ -95,7 +95,8 @@ def create_pull_request_task(self: Any, proposal_id: str) -> None:
         countdown = 15 * (2**retries)
         raise self.retry(exc=exc, countdown=countdown) from exc
     finally:
-        redis_client.close()
+        if redis_client is not None:
+            redis_client.close()
 
 
 @celery_app.task(
@@ -106,7 +107,7 @@ def create_pull_request_task(self: Any, proposal_id: str) -> None:
 )
 def process_suggestions_webhook_event_task(delivery_id: str) -> str:
     """Process Code Access App pull_request, check_suite, check_run, and status events."""
-    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    redis_client = optional_redis_client()
     try:
         with session_scope() as db:
             return suggestions_pr_service.process_suggestions_webhook_event(
@@ -115,7 +116,8 @@ def process_suggestions_webhook_event_task(delivery_id: str) -> str:
                 redis_client=redis_client,
             )
     finally:
-        redis_client.close()
+        if redis_client is not None:
+            redis_client.close()
 
 
 @celery_app.task(
@@ -127,7 +129,7 @@ def process_suggestions_webhook_event_task(delivery_id: str) -> str:
 def verify_fix_for_deployment_task(deployment_id: str) -> int:
     """Match a succeeded deployment to any merged PR proposals awaiting rollout."""
     parsed_id = UUID(deployment_id)
-    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    redis_client = optional_redis_client()
     try:
         with session_scope() as db:
             return suggestions_pr_service.match_deployment_to_merged_prs(
@@ -136,7 +138,8 @@ def verify_fix_for_deployment_task(deployment_id: str) -> int:
                 redis_client=redis_client,
             )
     finally:
-        redis_client.close()
+        if redis_client is not None:
+            redis_client.close()
 
 
 @celery_app.task(

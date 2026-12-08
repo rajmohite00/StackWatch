@@ -6,11 +6,10 @@ from typing import Any
 from uuid import UUID
 
 import structlog
-from redis import Redis
 
-from app.core.config import get_settings
 from app.core.db import session_scope
 from app.core.errors import ExternalServiceError
+from app.core.redis_fallback import optional_redis_client
 from app.modules.ai import queries as ai_queries
 from app.modules.ai import service as ai_service
 from app.modules.ai.enums import AnalysisTrigger
@@ -30,7 +29,7 @@ logger = structlog.get_logger(__name__)
 def run_analysis_task(self: Any, analysis_id: str) -> None:
     """Execute one queued AI analysis with retry/backoff on transient LLM errors."""
     parsed_id = UUID(analysis_id)
-    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    redis_client = optional_redis_client()
     try:
         with session_scope() as db:
             ai_service.run_analysis(db, analysis_id=parsed_id, redis_client=redis_client)
@@ -49,7 +48,8 @@ def run_analysis_task(self: Any, analysis_id: str) -> None:
         countdown = 15 * (2**retries)
         raise self.retry(exc=exc, countdown=countdown) from exc
     finally:
-        redis_client.close()
+        if redis_client is not None:
+            redis_client.close()
 
 
 @celery_app.task(name="ai.auto_trigger_for_incident")

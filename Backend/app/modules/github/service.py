@@ -27,10 +27,10 @@ from app.core.errors import (
     ForbiddenError,
     NotFoundError,
     PayloadTooLargeError,
-    ServiceUnavailableError,
     UnauthenticatedError,
     ValidationFailedError,
 )
+from app.core.redis_fallback import local_store
 from app.core.security import generate_token, sign_value, verify_signed_value
 from app.core.time import utcnow
 from app.modules.audit import service as audit_service
@@ -112,14 +112,37 @@ def decode_and_verify_oauth_state(state: str) -> tuple[UUID, UUID, GithubAppKind
     return org_id, user_id, app_kind, nonce
 
 
+def _store_oauth_nonce(redis_client: Redis | None, nonce: str) -> None:
+    """Remember a single-use OAuth state nonce (Redis, or in-process when Redis is down)."""
+    if redis_client is not None:
+        try:
+            redis_client.set(f"gh:oauth:nonce:{nonce}", "1", ex=_STATE_TTL_SECONDS)
+            return
+        except RedisError:
+            logger.warning("github.nonce_redis_unavailable_using_local_store")
+    local_store.set_nx(f"gh:oauth:nonce:{nonce}", _STATE_TTL_SECONDS)
+
+
+def _consume_oauth_nonce(redis_client: Redis | None, nonce: str) -> bool:
+    """Consume a nonce exactly once. Returns False when unknown, expired or reused."""
+    key = f"gh:oauth:nonce:{nonce}"
+    if redis_client is not None:
+        try:
+            if redis_client.delete(key) == 1:
+                return True
+        except RedisError:
+            logger.warning("github.nonce_redis_unavailable_using_local_store")
+    return local_store.pop(key)
+
+
 def generate_install_url(
     *,
     organization_id: UUID,
     user_id: UUID,
     app_kind: GithubAppKind,
-    redis_client: Redis,
+    redis_client: Redis | None,
 ) -> str:
-    """Create a GitHub App installation URL protected by a Redis single-use nonce."""
+    """Create a GitHub App installation URL protected by a single-use state nonce."""
     settings = get_settings()
     if not settings.feature_github:
         raise ForbiddenError(code="feature_disabled", message="GitHub integration is disabled.")
@@ -136,10 +159,7 @@ def generate_install_url(
         )
 
     nonce = generate_token(16)
-    try:
-        redis_client.set(f"gh:oauth:nonce:{nonce}", "1", ex=_STATE_TTL_SECONDS)
-    except RedisError as exc:
-        raise ServiceUnavailableError("Unable to store OAuth state nonce.") from exc
+    _store_oauth_nonce(redis_client, nonce)
 
     state = encode_oauth_state(
         organization_id=organization_id,
@@ -155,7 +175,7 @@ def complete_oauth_callback(
     db: Session,
     *,
     user: User,
-    redis_client: Redis,
+    redis_client: Redis | None,
     code: str | None,
     installation_id: int | None,
     setup_action: str | None,
@@ -192,11 +212,7 @@ def complete_oauth_callback(
     if membership is None or not has_min_role(membership.role, MembershipRole.ADMIN):
         return f"{base_redirect}?github_error=forbidden"
 
-    try:
-        consumed = redis_client.delete(f"gh:oauth:nonce:{nonce}")
-    except RedisError:
-        return f"{base_redirect}?github_error=state_store_unavailable"
-    if consumed != 1:
+    if not _consume_oauth_nonce(redis_client, nonce):
         return f"{base_redirect}?github_error=state_reused"
 
     if setup_action == "request" and installation_id is None:

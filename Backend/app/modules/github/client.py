@@ -28,12 +28,27 @@ logger = structlog.get_logger(__name__)
 _READ_TOKEN_TTL_SECONDS = 50 * 60
 
 
+# Render "Secret Files" are mounted read-only at /etc/secrets/<file name>.
+_SECRET_FILES_DIR = Path("/etc/secrets")
+
+
 @lru_cache(maxsize=4)
 def _load_private_key(path_str: str) -> str:
+    """Read the GitHub App PEM from the configured path, else from Render Secret Files.
+
+    The key is never committed (.secrets/ is git-ignored), so on Render it must be
+    uploaded as a Secret File named like the configured file (e.g. github_core.pem).
+    """
     path = Path(path_str)
-    if not path.exists():
-        raise ExternalServiceError("GitHub App private key is not configured.")
-    return path.read_text(encoding="utf-8")
+    candidates = [path, _SECRET_FILES_DIR / path.name]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.read_text(encoding="utf-8")
+    logger.warning(
+        "github.private_key_missing",
+        looked_in=[str(c) for c in candidates],
+    )
+    raise ExternalServiceError("GitHub App private key is not configured.")
 
 
 def _app_credentials(app_kind: GithubAppKind) -> tuple[str, str, str, str, str]:

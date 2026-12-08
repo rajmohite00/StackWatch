@@ -5,11 +5,10 @@ from __future__ import annotations
 from uuid import UUID
 
 import structlog
-from redis import Redis
 
-from app.core.config import get_settings
 from app.core.db import session_scope
 from app.core.errors import ExternalServiceError
+from app.core.redis_fallback import optional_redis_client
 from app.modules.github import service as github_service
 from app.workers.celery_app import celery_app
 
@@ -30,7 +29,7 @@ def sync_installation_task(installation_id: str) -> int:
     logger.info(
         "task.started", task_name="github.sync_installation", installation_id=installation_id
     )
-    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    redis_client = optional_redis_client()
     try:
         with session_scope() as db:
             count = github_service.sync_installation_repositories(
@@ -39,7 +38,8 @@ def sync_installation_task(installation_id: str) -> int:
                 redis_client=redis_client,
             )
     finally:
-        redis_client.close()
+        if redis_client is not None:
+            redis_client.close()
     logger.info(
         "task.finished",
         task_name="github.sync_installation",
@@ -61,7 +61,7 @@ def sync_installation_task(installation_id: str) -> int:
 def process_webhook_task(delivery_id: str) -> str:
     """Asynchronously dispatch a persisted GitHub webhook delivery."""
     logger.info("task.started", task_name="github.process_webhook", delivery_id=delivery_id)
-    redis_client = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    redis_client = optional_redis_client()
     try:
         with session_scope() as db:
             outcome = github_service.process_webhook_delivery(
@@ -70,7 +70,8 @@ def process_webhook_task(delivery_id: str) -> str:
                 redis_client=redis_client,
             )
     finally:
-        redis_client.close()
+        if redis_client is not None:
+            redis_client.close()
     logger.info(
         "task.finished",
         task_name="github.process_webhook",

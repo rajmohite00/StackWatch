@@ -22,7 +22,7 @@ from __future__ import annotations
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -85,8 +85,8 @@ def _run_task(app: Celery, name: str, args: tuple[Any, ...], kwargs: dict[str, A
 
 def _seconds_until(eta: datetime) -> float:
     if eta.tzinfo is None:
-        eta = eta.replace(tzinfo=timezone.utc)
-    return max(0.0, (eta - datetime.now(timezone.utc)).total_seconds())
+        eta = eta.replace(tzinfo=UTC)
+    return max(0.0, (eta - datetime.now(UTC)).total_seconds())
 
 
 def install_local_send_task(app: Celery) -> None:

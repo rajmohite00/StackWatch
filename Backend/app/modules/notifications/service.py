@@ -8,7 +8,6 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import structlog
-from redis import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import String, cast, column, func, select, table
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -23,6 +22,7 @@ from app.core.errors import (
     LimitReachedError,
     ValidationFailedError,
 )
+from app.core.redis_fallback import local_store, optional_redis_client
 from app.core.security import constant_time_compare, generate_token, hash_token
 from app.core.time import format_iso_utc, parse_dt, utcnow
 from app.modules.audit import service as audit_service
@@ -694,19 +694,25 @@ def _acquire_fallback_alert_slot(
     dedup_key: str,
 ) -> bool:
     """Apply dedup and 5-minute project burst cooldown via Redis for fallback owner emails."""
-    settings = get_settings()
+    dedup_redis_key = f"notify:fallback:dedup:{organization_id}:{dedup_key}"
+    burst_key: str | None = None
+    if project_id is not None and event_type in ("incident.opened", "incident.resolved"):
+        burst_key = f"notify:fallback:burst:{organization_id}:{project_id}:{event_type}"
+
+    client = optional_redis_client()
+    if client is None:
+        # No Redis (free tier): de-duplicate in-process instead of sending duplicates.
+        if not local_store.set_nx(dedup_redis_key, 86400):
+            return False
+        return burst_key is None or local_store.set_nx(burst_key, 300)
     try:
-        client = Redis.from_url(settings.redis_url, decode_responses=True, socket_connect_timeout=2)
-        dedup_redis_key = f"notify:fallback:dedup:{organization_id}:{dedup_key}"
         if not client.set(dedup_redis_key, "1", nx=True, ex=86400):
             return False
-        if project_id is not None and event_type in ("incident.opened", "incident.resolved"):
-            burst_key = f"notify:fallback:burst:{organization_id}:{project_id}:{event_type}"
-            if not client.set(burst_key, "1", nx=True, ex=300):
-                return False
-        return True
+        return burst_key is None or bool(client.set(burst_key, "1", nx=True, ex=300))
     except RedisError:
         return True
+    finally:
+        client.close()
 
 
 def enqueue_for_event(
