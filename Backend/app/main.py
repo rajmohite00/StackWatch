@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from redis import Redis
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -164,6 +165,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
 
     register_exception_handlers(app)
+
+    # Add CORS middleware to allow frontend requests
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[cfg.public_app_url, "https://stack-watch-n1.vercel.app"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     # Starlette executes middleware in reverse registration order:
     # ResponseCache -> RequestContext -> SecurityHeaders -> CSRF -> route handler
