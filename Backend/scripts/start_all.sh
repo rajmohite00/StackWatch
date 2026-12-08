@@ -13,8 +13,14 @@
 
 set -e
 
+echo "[start_all] APP_ENV=${APP_ENV}"
+echo "[start_all] DATABASE_URL=${DATABASE_URL}"
+
 echo "[start_all] Initializing SQLite database..."
-python scripts/init_sqlite_db.py
+python scripts/init_sqlite_db.py || {
+    echo "[start_all] ✗ Database initialization failed, aborting startup"
+    exit 1
+}
 
 echo "[start_all] Starting Celery worker..."
 celery -A app.workers.celery_app worker \
