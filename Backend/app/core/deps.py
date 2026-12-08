@@ -129,6 +129,10 @@ def get_redis(request: Request) -> Redis | None:
     client: Redis | None = getattr(request.app.state, "redis", None)
     if client is not None:
         return client
+    if hasattr(request.app.state, "redis"):
+        # Startup already tried REDIS_URL and it failed (wrong password, deleted
+        # Upstash DB, ...). Don't retry a broken Redis on every request.
+        return None
     if not (get_settings().redis_url or "").strip():
         return None
     try:

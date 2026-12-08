@@ -1,13 +1,15 @@
 """Outbound email delivery shared by auth emails and alert notifications.
 
-Two transports are supported:
+Render's FREE web services block outbound SMTP ports 25/465/587 (since Sept 2025),
+so Gmail SMTP silently times out there. HTTPS (port 443) keeps working, so:
 
-* ``brevo`` - Brevo transactional email HTTPS API (port 443).
-  Render's FREE web services block outbound SMTP ports 25/465/587 (since Sept 2025),
-  so Gmail SMTP silently times out there. The HTTPS API keeps working on the free tier.
-* ``smtp``  - classic SMTP (Gmail etc.). Works locally and on paid Render instances.
+* ``gmail_script`` - sends from YOUR Gmail through a Google Apps Script web app
+  (see Backend/scripts/gmail_relay.gs). Free, 100 recipients/day on gmail.com.
+* ``brevo``        - Brevo transactional email HTTPS API (free 300 emails/day).
+* ``smtp``         - classic SMTP. Works locally and on paid Render instances.
 
-``EMAIL_PROVIDER=auto`` (default) uses Brevo when ``BREVO_API_KEY`` is set, else SMTP.
+``EMAIL_PROVIDER=auto`` (default) uses gmail_script if ``GMAIL_SCRIPT_URL`` is set,
+else brevo if ``BREVO_API_KEY`` is set, else SMTP.
 """
 
 from __future__ import annotations
@@ -43,9 +45,13 @@ def active_provider() -> str:
     """Return the transport that will be used: ``brevo`` or ``smtp``."""
     settings = get_settings()
     choice = settings.email_provider.strip().lower()
-    if choice in ("brevo", "smtp"):
+    if choice in ("gmail_script", "brevo", "smtp"):
         return choice
-    return "brevo" if settings.brevo_api_key.get_secret_value().strip() else "smtp"
+    if settings.gmail_script_url.strip():
+        return "gmail_script"
+    if settings.brevo_api_key.get_secret_value().strip():
+        return "brevo"
+    return "smtp"
 
 
 def send_emails(messages: list[OutgoingEmail]) -> None:
@@ -53,7 +59,9 @@ def send_emails(messages: list[OutgoingEmail]) -> None:
     if not messages:
         return
     provider = active_provider()
-    if provider == "brevo":
+    if provider == "gmail_script":
+        _send_via_gmail_script(messages)
+    elif provider == "brevo":
         _send_via_brevo(messages)
     else:
         _send_via_smtp(messages)
@@ -63,6 +71,44 @@ def send_emails(messages: list[OutgoingEmail]) -> None:
 def _sender() -> dict[str, str]:
     name, address = parseaddr(get_settings().email_from)
     return {"name": name or "StackWatch", "email": address}
+
+
+def _send_via_gmail_script(messages: list[OutgoingEmail]) -> None:
+    """POST each email to the Apps Script relay, which sends it with MailApp."""
+    settings = get_settings()
+    url = settings.gmail_script_url.strip()
+    secret = settings.gmail_script_secret.get_secret_value().strip()
+    if not url or not secret:
+        raise ExternalServiceError("GMAIL_SCRIPT_URL and GMAIL_SCRIPT_SECRET must both be set.")
+
+    from_name = _sender()["name"]
+    try:
+        # Apps Script answers with a 302 to script.googleusercontent.com that holds the
+        # result, so redirects must be followed.
+        with httpx.Client(timeout=30, follow_redirects=True) as client:
+            for message in messages:
+                response = client.post(
+                    url,
+                    json={
+                        "secret": secret,
+                        "to": message.to,
+                        "subject": message.subject,
+                        "text": message.text,
+                        "html": message.html or "",
+                        "from_name": from_name,
+                    },
+                )
+                try:
+                    result = response.json()
+                except ValueError:
+                    result = {}
+                if response.status_code >= 400 or not result.get("ok"):
+                    error = str(result.get("error") or f"HTTP {response.status_code}")[:200]
+                    logger.warning("email.gmail_script_rejected", error=error)
+                    raise ExternalServiceError(f"Gmail relay could not send the email: {error}")
+    except httpx.HTTPError as exc:
+        logger.warning("email.gmail_script_failed", error=str(exc))
+        raise ExternalServiceError("Gmail relay request failed.") from exc
 
 
 def _send_via_brevo(messages: list[OutgoingEmail]) -> None:
