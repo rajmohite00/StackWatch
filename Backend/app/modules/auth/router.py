@@ -59,7 +59,7 @@ def _set_auth_cookies(
         value=session_token,
         httponly=True,
         secure=settings.session_cookie_secure,
-        samesite="lax",
+        samesite="none",  # Required for cross-domain cookies
         path="/",
         max_age=SESSION_MAX_AGE,
     )
@@ -68,7 +68,7 @@ def _set_auth_cookies(
         value=csrf_token,
         httponly=False,
         secure=settings.session_cookie_secure,
-        samesite="lax",
+        samesite="none",  # Required for cross-domain cookies
         path="/",
         max_age=SESSION_MAX_AGE,
     )
@@ -256,7 +256,7 @@ def refresh_csrf(
         value=generate_token(24),
         httponly=False,
         secure=settings.session_cookie_secure,
-        samesite="lax",
+        samesite="none",  # Required for cross-domain cookies
         path="/",
         max_age=SESSION_MAX_AGE,
     )
