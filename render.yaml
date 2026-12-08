@@ -39,9 +39,9 @@ services:
       - key: LOG_LEVEL
         value: INFO
 
-      # ── Database (Supabase free tier) ─────────────────────────────────────────
+      # ── Database (Supabase Transaction Pooler - IPv4 compatible) ───────────────
       - key: DATABASE_URL
-        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require
+        value: postgresql+psycopg://postgres:rajmohite6969@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres?sslmode=require
 
       # ── Redis (Upstash free tier) ─────────────────────────────────────────────
       - key: REDIS_URL
