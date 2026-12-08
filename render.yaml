@@ -1,0 +1,128 @@
+################################################################################
+# StackWatch — Render.com deployment  (100% Free Tier)
+#
+# Architecture:
+#   ONE free Web Service runs uvicorn + celery worker + celery beat together
+#   inside a single container via scripts/start_all.sh.
+#
+#   Render Free Tier gives 1 Web Service free.
+#   Background Worker services are paid — so we avoid them entirely.
+#
+# Keep-alive (prevent free-tier spin-down after 15 min idle):
+#   Add this URL to UptimeRobot (free, every 5 min):
+#     https://<your-service>.onrender.com/api/v1/health/live
+#
+# External services needed (free tiers available):
+#   • Database : Supabase free PostgreSQL  → set DATABASE_URL
+#   • Redis    : Upstash free Redis        → set REDIS_URL + CELERY_BROKER_URL
+#   • Email    : Gmail SMTP (already configured in .env)
+################################################################################
+
+services:
+  - type: web
+    name: stackwatch-api
+    runtime: docker
+    dockerfilePath: ./Backend/Dockerfile
+    dockerContext: ./Backend
+
+    # Override CMD to start uvicorn + worker + beat in one container
+    startCommand: sh scripts/start_all.sh
+
+    plan: free
+    healthCheckPath: /api/v1/health/live
+
+    envVars:
+      # ── Core ──────────────────────────────────────────────────────────────────
+      - key: APP_ENV
+        value: production
+
+      - key: PUBLIC_APP_URL
+        sync: false          # Set to your Vercel frontend URL in Render dashboard
+
+      - key: LOG_LEVEL
+        value: INFO
+
+      # ── Database (Supabase free tier) ─────────────────────────────────────────
+      - key: DATABASE_URL
+        sync: false          # postgresql+psycopg://user:pass@host:5432/db
+
+      # ── Redis (Upstash free tier) ─────────────────────────────────────────────
+      - key: REDIS_URL
+        sync: false          # rediss://user:pass@host:6380
+
+      - key: CELERY_BROKER_URL
+        sync: false          # Same Upstash URL (or redis://... for non-TLS)
+
+      # ── Security ──────────────────────────────────────────────────────────────
+      - key: SECRET_KEY
+        generateValue: true  # Render auto-generates a secure random value
+
+      - key: ENCRYPTION_KEYS
+        sync: false          # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+
+      # ── Email / Gmail SMTP ────────────────────────────────────────────────────
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+
+      - key: SMTP_PORT
+        value: "587"
+
+      - key: SMTP_USE_TLS
+        value: "true"
+
+      - key: SMTP_USERNAME
+        sync: false          # your Gmail address
+
+      - key: SMTP_PASSWORD
+        sync: false          # Gmail App Password (16 chars, not your login password)
+
+      - key: EMAIL_FROM
+        sync: false          # e.g. "StackWatch <you@gmail.com>"
+
+      # ── GitHub App ────────────────────────────────────────────────────────────
+      - key: FEATURE_GITHUB
+        value: "true"
+
+      - key: FEATURE_CODE_SUGGESTIONS
+        value: "true"
+
+      - key: GITHUB_API_BASE_URL
+        value: https://api.github.com
+
+      - key: GITHUB_WEB_BASE_URL
+        value: https://github.com
+
+      - key: GITHUB_APP_ID
+        sync: false
+
+      - key: GITHUB_APP_SLUG
+        sync: false
+
+      - key: GITHUB_APP_CLIENT_ID
+        sync: false
+
+      - key: GITHUB_APP_CLIENT_SECRET
+        sync: false
+
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+
+      # ── AI / LLM ─────────────────────────────────────────────────────────────
+      - key: LLM_PROVIDER
+        value: fake          # Change to "openai" / "anthropic" if you have a key
+
+      - key: LLM_API_KEY
+        sync: false
+
+      - key: LLM_MODEL
+        sync: false
+
+      # ── Monitoring ────────────────────────────────────────────────────────────
+      - key: CHECK_ALLOW_PRIVATE_TARGETS
+        value: "false"
+
+      - key: RATE_LIMIT_ENABLED
+        value: "true"

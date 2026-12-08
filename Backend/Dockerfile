@@ -26,6 +26,12 @@ RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* && rm -
 
 COPY --chown=appuser:appuser . .
 
+# Make the all-in-one startup script executable
+RUN chmod +x scripts/start_all.sh
+
 USER 10001
 EXPOSE 8000
+
+# Default: API-only (used locally / in CI).
+# Render Free Tier override via startCommand in render.yaml: sh scripts/start_all.sh
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
