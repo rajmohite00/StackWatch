@@ -39,10 +39,10 @@ services:
       - key: LOG_LEVEL
         value: INFO
 
-      # ── Database (Supabase free tier) ─────────────────────────────────────────
-      # Using direct connection (IPv4 hostname lookup, not IPv6)
+      # ── Database (Supabase free tier with connection pooler) ──────────────────
+      # Using Session pooler for IPv4 support (Render doesn't support IPv6)
       - key: DATABASE_URL
-        value: postgresql+psycopg://postgres:rajmohite6969@db.difzjaejwlwrkqeybvij.supabase.co:5432/postgres?sslmode=require
+        value: postgresql+psycopg://postgres:rajmohite6969@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require
 
       # ── Redis (Upstash free tier) ─────────────────────────────────────────────
       - key: REDIS_URL
