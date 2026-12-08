@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import os
+
 from celery import Celery
 from celery.schedules import crontab
 from kombu import Queue  # type: ignore[attr-defined]
+
+# FORCE SQLite BEFORE importing settings
+os.environ["DATABASE_URL"] = "sqlite:////data/stackwatch.db" if os.getenv("APP_ENV") == "production" else "sqlite:///./stackwatch.db"
 
 from app.core.config import get_settings
 
@@ -12,7 +17,7 @@ settings = get_settings()
 
 celery_app = Celery(
     "stackwatch",
-    broker=settings.celery_broker_url,
+    broker=settings.celery_broker_url or "memory://",  # Fallback to memory if Redis not available
     include=["app.workers.tasks", "app.workers.maintenance"],
 )
 
