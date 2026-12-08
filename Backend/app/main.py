@@ -152,7 +152,14 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.redis = None
     
     # Run database migrations on startup (skip for now - manual migration needed)
-    logger.info("Skipping database migrations on startup")
+    logger.info("Creating database tables if they don't exist...")
+    try:
+        from app.core.db import Base, get_engine
+        engine = get_engine()
+        Base.metadata.create_all(engine)
+        logger.info("Database tables ready")
+    except Exception as e:
+        logger.warning("Table creation skipped", error=str(e))
     
     logger.info("api.started", app_env=settings.app_env)
     try:
