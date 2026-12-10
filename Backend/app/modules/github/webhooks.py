@@ -195,7 +195,7 @@ def map_deployment_webhook(
             workflow_name=wf_name,
         )
 
-    if app_kind == GithubAppKind.CODE_ACCESS and event == "push":
+    if event == "push":
         ref = _str_or_none(payload.get("ref"), 255)
         after_sha = _str_or_none(payload.get("after"), 40)
         if not ref or not ref.startswith("refs/heads/") or not after_sha:
