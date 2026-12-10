@@ -22,7 +22,6 @@ from app.core.config import get_settings
 from app.core.db import after_commit, session_scope
 from app.core.errors import (
     BadRequestError,
-    ConflictError,
     ExternalServiceError,
     ForbiddenError,
     NotFoundError,
@@ -494,15 +493,6 @@ def connect_project_repository(
             data.deployment_branch.strip()
             if data.deployment_branch and data.deployment_branch.strip()
             else None
-        )
-
-    if (
-        data.deployment_source == DeploymentSourceMode.PUSH_TO_BRANCH
-        and repo.code_installation_id is None
-    ):
-        raise ConflictError(
-            code="code_access_required",
-            message="Push-to-branch deployments require the StackWatch Code Access GitHub App.",
         )
 
     project.repository_id = repo.id
