@@ -17,7 +17,7 @@ from __future__ import annotations
 import smtplib
 from dataclasses import dataclass
 from email.message import EmailMessage
-from email.utils import parseaddr
+from email.utils import formatdate, make_msgid, parseaddr
 
 import httpx
 import structlog
@@ -158,6 +158,8 @@ def _send_via_smtp(messages: list[OutgoingEmail]) -> None:
                 msg["From"] = settings.email_from
                 msg["To"] = message.to
                 msg["Subject"] = message.subject
+                msg["Date"] = formatdate(localtime=True)
+                msg["Message-ID"] = make_msgid()
                 msg.set_content(message.text)
                 if message.html:
                     msg.add_alternative(message.html, subtype="html")
