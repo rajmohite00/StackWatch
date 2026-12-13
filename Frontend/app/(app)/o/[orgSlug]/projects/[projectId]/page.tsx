@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, GitBranch, Plus } from "lucide-react";
 import { ResponseTimeChart } from "@/components/charts/response-time-chart";
 import { UptimeBar } from "@/components/charts/uptime-bar";
+import { DeploymentTimeline } from "@/components/deployments/deployment-timeline";
 import { DataTable } from "@/components/feedback/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -19,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveOrg } from "@/hooks/use-active-org";
+import { projectDeploymentsQueryOptions } from "@/lib/api/queries/deployments";
 import { monitorMetricsQueryOptions, type MonitorRead } from "@/lib/api/queries/monitors";
 import {
   projectErrorEventsQueryOptions,
@@ -35,6 +37,7 @@ export default function ProjectOverviewPage() {
 
   const summaryQuery = useQuery(projectSummaryQueryOptions(params.projectId, tz));
   const errorEventsQuery = useQuery(projectErrorEventsQueryOptions(params.projectId, 10));
+  const deploymentsQuery = useQuery(projectDeploymentsQueryOptions(params.projectId, { limit: 5 }));
   const monitors = (summaryQuery.data?.monitors ?? []) as unknown as MonitorRead[];
   const [selectedMonitorId, setSelectedMonitorId] = useState("");
   const activeMonitor =
@@ -265,22 +268,34 @@ export default function ProjectOverviewPage() {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-3">
           <CardTitle>Deployments</CardTitle>
+          <Button asChild size="sm" variant="ghost">
+            <Link href={`/o/${params.orgSlug}/projects/${params.projectId}/deployments`}>
+              View all
+            </Link>
+          </Button>
         </CardHeader>
         <CardContent>
-          <EmptyState
-            icon={GitBranch}
-            title="No deployments received yet"
-            description="Connect a GitHub repository or send deployments from CI to see them here."
-            action={
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/o/${params.orgSlug}/projects/${params.projectId}/settings`}>
-                  Project settings
-                </Link>
-              </Button>
-            }
-          />
+          {(deploymentsQuery.data?.data ?? []).length > 0 ? (
+            <DeploymentTimeline
+              deployments={deploymentsQuery.data?.data ?? []}
+              orgSlug={params.orgSlug}
+            />
+          ) : (
+            <EmptyState
+              icon={GitBranch}
+              title="No deployments received yet"
+              description="Connect a GitHub repository or send deployments from CI to see them here."
+              action={
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/o/${params.orgSlug}/projects/${params.projectId}/settings`}>
+                    Project settings
+                  </Link>
+                </Button>
+              }
+            />
+          )}
         </CardContent>
       </Card>
     </div>
