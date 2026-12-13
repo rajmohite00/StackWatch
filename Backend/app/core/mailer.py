@@ -48,12 +48,12 @@ def active_provider() -> str:
     choice = settings.email_provider.strip().lower()
     if choice in ("resend", "gmail_script", "brevo", "smtp"):
         return choice
-    if settings.resend_api_key.get_secret_value().strip():
-        return "resend"
     if settings.gmail_script_url.strip():
         return "gmail_script"
     if settings.brevo_api_key.get_secret_value().strip():
         return "brevo"
+    if settings.resend_api_key.get_secret_value().strip():
+        return "resend"
     return "smtp"
 
 
