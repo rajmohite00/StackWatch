@@ -62,10 +62,10 @@ services:
 
       # ── Security ──────────────────────────────────────────────────────────────
       - key: SECRET_KEY
-        value: 03fe11a801e702c1a07a55c37263f3d14ffe8e633c2ce1d14b3660021dc35442
+        sync: false
 
       - key: ENCRYPTION_KEYS
-        value: Xamv_YiohT1axThYVoUwxhDS4_nkWtTMQirimIZrclQ=
+        sync: false
 
       - key: SESSION_COOKIE_SECURE
         value: "true"
@@ -81,10 +81,10 @@ services:
         value: "true"
 
       - key: SMTP_USERNAME
-        value: rm9054773@gmail.com
+        sync: false
 
       - key: SMTP_PASSWORD
-        value: gobayyrfwflxxmjm
+        sync: false
 
       - key: EMAIL_FROM
         value: "StackWatch <rm9054773@gmail.com>"
@@ -112,10 +112,10 @@ services:
         value: Iv23liUeW1cDm0CQx3P3
 
       - key: GITHUB_APP_CLIENT_SECRET
-        value: f58c2db3b8fbda2c28d8f2a2079a987dbd793f79
+        sync: false
 
       - key: GITHUB_WEBHOOK_SECRET
-        value: stack-watch-webhook-secret-prod-2026
+        sync: false
 
       # ── AI / LLM ─────────────────────────────────────────────────────────────
       - key: LLM_PROVIDER
@@ -132,4 +132,4 @@ services:
         value: "false"
 
       - key: RATE_LIMIT_ENABLED
-        value: "false"
+        value: "true"
