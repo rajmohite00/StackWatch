@@ -51,6 +51,12 @@ export async function syncGithubInstallation(installationId: string): Promise<vo
   );
 }
 
+export async function disconnectGithubInstallation(installationId: string): Promise<void> {
+  await apiFetch<void>(`/github/installations/${installationId}`, {
+    method: "DELETE",
+  });
+}
+
 export async function connectProjectRepository(
   projectId: string,
   input: ConnectRepositoryInput

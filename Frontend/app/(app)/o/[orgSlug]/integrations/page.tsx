@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, GitBranch, Lock, RefreshCw } from "lucide-react";
+import { CheckCircle2, ExternalLink, GitBranch, Lock, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveOrg } from "@/hooks/use-active-org";
 import { ApiError } from "@/lib/api/errors";
 import {
+  disconnectGithubInstallation,
   getGithubInstallUrl,
   githubInstallationsQueryOptions,
   githubKeys,
@@ -83,6 +84,7 @@ function IntegrationsContent() {
 
   const [connectingApp, setConnectingApp] = useState<GithubAppKind | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
 
   const githubStatus = searchParams.get("github");
   const githubError = searchParams.get("github_error");
@@ -242,18 +244,50 @@ function IntegrationsContent() {
                   </CardDescription>
                 </div>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={syncingId === inst.id}
-                  onClick={() => void handleSync(inst.id)}
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${syncingId === inst.id ? "animate-spin" : ""}`}
-                  />
-                  <span>{syncingId === inst.id ? "Syncing…" : "Sync repositories"}</span>
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={syncingId === inst.id || disconnectingId === inst.id}
+                    onClick={() => void handleSync(inst.id)}
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${syncingId === inst.id ? "animate-spin" : ""}`}
+                    />
+                    <span>{syncingId === inst.id ? "Syncing…" : "Sync repositories"}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-status-down hover:bg-status-down/10 hover:text-status-down"
+                    disabled={disconnectingId === inst.id || syncingId === inst.id}
+                    onClick={async () => {
+                      setDisconnectingId(inst.id);
+                      try {
+                        await disconnectGithubInstallation(inst.id);
+                        if (org) {
+                          await queryClient.invalidateQueries({
+                            queryKey: githubKeys.installations(org.id),
+                          });
+                        }
+                        toast.success(`Disconnected ${inst.account_login}.`);
+                      } catch (err) {
+                        toast.error(
+                          err instanceof ApiError
+                            ? err.message
+                            : "Unable to disconnect GitHub installation."
+                        );
+                      } finally {
+                        setDisconnectingId(null);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{disconnectingId === inst.id ? "Removing…" : "Disconnect"}</span>
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
                 <InstallationRepositoriesList installation={inst} />

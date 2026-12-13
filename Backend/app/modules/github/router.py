@@ -132,6 +132,21 @@ def sync_github_installation(
     return SingleResponse(data=QueuedSyncRead(queued=True))
 
 
+@router.delete(
+    "/github/installations/{installation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_github_installation(
+    ctx: GithubInstallationContext = Depends(
+        load_github_installation_for_user(MembershipRole.ADMIN)
+    ),
+    db: Session = Depends(get_db),
+) -> None:
+    """Disconnect a linked GitHub App installation from the organization."""
+    db.delete(ctx.installation)
+    db.commit()
+
+
 @router.get(
     "/github/installations/{installation_id}/repositories",
     response_model=SingleResponse[list[RepositoryRead]],
