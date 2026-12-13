@@ -103,11 +103,14 @@ def send_email_task(template_name: str, to_email: str, context: dict[str, str]) 
     logger.info("task.started", task_name="auth.send_email", template=template_name)
 
     try:
+        subject = _SUBJECTS.get(template_name, "StackWatch notification")
+        if template_name == "invitation" and context.get("org_name"):
+            subject = f"Join {context['org_name']} on StackWatch"
         send_emails(
             [
                 OutgoingEmail(
                     to=to_email,
-                    subject=_SUBJECTS.get(template_name, "StackWatch notification"),
+                    subject=subject,
                     text=render_email_body(template_name, context),
                     html=render_email_html_body(template_name, context),
                 )
