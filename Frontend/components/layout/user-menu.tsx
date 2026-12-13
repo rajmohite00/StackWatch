@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { LogOut, Shield, User } from "lucide-react";
@@ -47,17 +46,13 @@ export function UserMenu({ user, compact = false }: UserMenuProps) {
           <p className="truncate text-xs text-muted">{user?.email}</p>
         </div>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/account/profile">
-            <User className="h-4 w-4" />
-            <span>Profile</span>
-          </Link>
+        <DropdownMenuItem onSelect={() => router.push("/account/profile")}>
+          <User className="h-4 w-4" />
+          <span>Profile</span>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/account/security">
-            <Shield className="h-4 w-4" />
-            <span>Security</span>
-          </Link>
+        <DropdownMenuItem onSelect={() => router.push("/account/security")}>
+          <Shield className="h-4 w-4" />
+          <span>Security</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void handleLogout()}>
