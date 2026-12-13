@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 export default function OrgWorkspaceLayout({ children }: { children: React.ReactNode }) {
   const params = useParams<{ orgSlug: string }>();
+  const pathname = usePathname();
   const queryClient = useQueryClient();
   const { user, organizations } = useCurrentUser();
   const { org } = useActiveOrg();
@@ -76,7 +77,9 @@ export default function OrgWorkspaceLayout({ children }: { children: React.React
           refreshing={refreshing}
         />
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 md:p-5 lg:p-6">
-          {children}
+          <div key={pathname} className="sw-page-enter">
+            {children}
+          </div>
         </main>
       </div>
     </div>

@@ -207,6 +207,33 @@ html {
   to { opacity: 0; transform: translateY(-4px); }
 }
 
+/* Smooth theme switching across surfaces and typography */
+html,
+body,
+aside,
+header,
+main,
+section,
+article,
+div,
+nav,
+a,
+button,
+input,
+select,
+textarea,
+table,
+th,
+td {
+  transition-property: background-color, border-color, color;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sw-page-enter {
+  animation: fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
