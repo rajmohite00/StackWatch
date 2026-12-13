@@ -27,6 +27,7 @@ from app.core.errors import ExternalServiceError
 
 logger = structlog.get_logger(__name__)
 
+RESEND_SEND_URL = "https://api.resend.com/emails"
 BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email"
 _HTTP_TIMEOUT_SECONDS = 15
 
@@ -42,11 +43,13 @@ class OutgoingEmail:
 
 
 def active_provider() -> str:
-    """Return the transport that will be used: ``brevo`` or ``smtp``."""
+    """Return the active transport: ``resend``, ``gmail_script``, ``brevo``, or ``smtp``."""
     settings = get_settings()
     choice = settings.email_provider.strip().lower()
-    if choice in ("gmail_script", "brevo", "smtp"):
+    if choice in ("resend", "gmail_script", "brevo", "smtp"):
         return choice
+    if settings.resend_api_key.get_secret_value().strip():
+        return "resend"
     if settings.gmail_script_url.strip():
         return "gmail_script"
     if settings.brevo_api_key.get_secret_value().strip():
@@ -59,7 +62,9 @@ def send_emails(messages: list[OutgoingEmail]) -> None:
     if not messages:
         return
     provider = active_provider()
-    if provider == "gmail_script":
+    if provider == "resend":
+        _send_via_resend(messages)
+    elif provider == "gmail_script":
         _send_via_gmail_script(messages)
     elif provider == "brevo":
         _send_via_brevo(messages)
@@ -71,6 +76,41 @@ def send_emails(messages: list[OutgoingEmail]) -> None:
 def _sender() -> dict[str, str]:
     name, address = parseaddr(get_settings().email_from)
     return {"name": name or "StackWatch", "email": address}
+
+
+def _send_via_resend(messages: list[OutgoingEmail]) -> None:
+    settings = get_settings()
+    api_key = settings.resend_api_key.get_secret_value().strip()
+    if not api_key:
+        raise ExternalServiceError("RESEND_API_KEY is not configured.")
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    try:
+        with httpx.Client(timeout=_HTTP_TIMEOUT_SECONDS) as client:
+            for message in messages:
+                body: dict[str, object] = {
+                    "from": settings.email_from,
+                    "to": [message.to],
+                    "subject": message.subject,
+                    "text": message.text,
+                }
+                if message.html:
+                    body["html"] = message.html
+                response = client.post(RESEND_SEND_URL, json=body, headers=headers)
+                if response.status_code >= 400:
+                    logger.warning(
+                        "email.resend_rejected",
+                        status=response.status_code,
+                        response=response.text[:300],
+                    )
+                    raise ExternalServiceError(
+                        f"Resend rejected the email (HTTP {response.status_code})."
+                    )
+    except httpx.HTTPError as exc:
+        logger.warning("email.resend_failed", error=str(exc))
+        raise ExternalServiceError("Resend email API request failed.") from exc
 
 
 def _send_via_gmail_script(messages: list[OutgoingEmail]) -> None:

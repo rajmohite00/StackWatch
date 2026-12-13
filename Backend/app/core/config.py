@@ -44,10 +44,12 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = False
     email_from: str = "StackWatch <noreply@stackwatch.example.com>"
     # Render FREE web services block SMTP ports 25/465/587. Free HTTPS alternatives:
+    #   resend       - Resend transactional API (RESEND_API_KEY)
     #   gmail_script - your own Gmail via a Google Apps Script relay (GMAIL_SCRIPT_URL)
     #   brevo        - Brevo transactional API (BREVO_API_KEY)
-    # "auto" picks gmail_script, then brevo, then smtp - whichever is configured.
-    email_provider: Literal["auto", "gmail_script", "brevo", "smtp"] = "auto"
+    # "auto" picks resend, then gmail_script, then brevo, then smtp - whichever is configured.
+    email_provider: Literal["auto", "resend", "gmail_script", "brevo", "smtp"] = "auto"
+    resend_api_key: SecretStr = SecretStr("")
     gmail_script_url: str = ""
     gmail_script_secret: SecretStr = SecretStr("")
     brevo_api_key: SecretStr = SecretStr("")
