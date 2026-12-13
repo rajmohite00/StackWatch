@@ -100,6 +100,25 @@ class OpenAICompatibleProvider:
                 base_url=self._base_url, headers=headers, timeout_s=timeout_s
             ) as c:
                 resp = c.post("/chat/completions", json=payload)
+                if (
+                    resp.status_code == 404
+                    and "model_not_found" in resp.text
+                    and "groq.com" in self._base_url.lower()
+                ):
+                    models_resp = c.get("/models")
+                    if models_resp.status_code == 200:
+                        available = [
+                            str(m.get("id", ""))
+                            for m in (models_resp.json().get("data") or [])
+                            if isinstance(m, dict)
+                            and not any(
+                                skip in str(m.get("id", "")).lower()
+                                for skip in ("whisper", "guard", "tts", "playai", "distil")
+                            )
+                        ]
+                        if available:
+                            payload["model"] = available[0]
+                            resp = c.post("/chat/completions", json=payload)
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise ExternalServiceError("LLM provider request timed out or failed.") from exc
 
