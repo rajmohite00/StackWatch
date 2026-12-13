@@ -299,10 +299,7 @@ def project_matches_deployment_event(
 ) -> bool:
     """Return True if a project's deployment source configuration accepts this GitHub event."""
     if mapped.source == "github_deployment":
-        return (
-            project.deployment_source == DeploymentSourceMode.GITHUB_DEPLOYMENTS
-            and project.environment.strip().lower() == mapped.environment.strip().lower()
-        )
+        return project.deployment_source == DeploymentSourceMode.GITHUB_DEPLOYMENTS
     if mapped.source == "workflow_run":
         if project.deployment_source != DeploymentSourceMode.WORKFLOW_RUNS:
             return False
@@ -313,7 +310,10 @@ def project_matches_deployment_event(
             and project.deployment_branch.strip() != (mapped.branch_name or "")
         )
     if mapped.source == "push":
-        if project.deployment_source != DeploymentSourceMode.PUSH_TO_BRANCH:
+        if project.deployment_source not in (
+            DeploymentSourceMode.PUSH_TO_BRANCH,
+            DeploymentSourceMode.GITHUB_DEPLOYMENTS,
+        ):
             return False
         expected_branch = (project.deployment_branch or repo.default_branch).strip()
         return expected_branch == (mapped.branch_name or "")
