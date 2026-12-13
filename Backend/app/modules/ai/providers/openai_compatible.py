@@ -6,6 +6,7 @@ import json
 from typing import Any, TypeVar
 
 import httpx
+import structlog
 from pydantic import BaseModel, ValidationError
 
 from app.core.errors import ExternalServiceError
@@ -18,6 +19,7 @@ from app.modules.ai.providers.base import (
 )
 
 T = TypeVar("T", bound=BaseModel)
+logger = structlog.get_logger(__name__)
 
 
 def _enforce_strict_schema(node: Any) -> Any:
@@ -104,6 +106,13 @@ class OpenAICompatibleProvider:
         if resp.status_code == 429 or resp.status_code >= 500:
             raise ExternalServiceError(f"LLM provider returned HTTP {resp.status_code}.")
         if resp.status_code >= 400:
+            logger.warning(
+                "ai.provider_rejected",
+                status=resp.status_code,
+                model=self.model_name,
+                base_url=self._base_url,
+                body=resp.text[:500],
+            )
             raise LLMProviderNonRetryableError(
                 "provider_error",
                 f"LLM provider rejected request ({resp.status_code}): {resp.text[:200]}",
