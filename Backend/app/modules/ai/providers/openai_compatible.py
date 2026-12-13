@@ -65,20 +65,31 @@ class OpenAICompatibleProvider:
             )
 
         json_schema = _enforce_strict_schema(schema.model_json_schema())
-        payload = {
-            "model": self.model_name,
-            "messages": [{"role": "system", "content": system}]
-            + [{"role": m.role, "content": m.content} for m in messages],
-            "max_tokens": max_output_tokens,
-            "temperature": 0.1,
-            "response_format": {
+        use_json_object = "groq.com" in self._base_url.lower()
+        sys_prompt = system
+        if use_json_object:
+            sys_prompt = (
+                f"{system}\n\nReturn ONLY valid JSON matching this JSON schema:\n"
+                f"{json.dumps(json_schema)}"
+            )
+            response_format: dict[str, Any] = {"type": "json_object"}
+        else:
+            response_format = {
                 "type": "json_schema",
                 "json_schema": {
                     "name": schema.__name__,
                     "strict": True,
                     "schema": json_schema,
                 },
-            },
+            }
+
+        payload = {
+            "model": self.model_name,
+            "messages": [{"role": "system", "content": sys_prompt}]
+            + [{"role": m.role, "content": m.content} for m in messages],
+            "max_tokens": max_output_tokens,
+            "temperature": 0.1,
+            "response_format": response_format,
         }
         headers = {"Authorization": f"Bearer {self._api_key}"}
 
@@ -94,7 +105,8 @@ class OpenAICompatibleProvider:
             raise ExternalServiceError(f"LLM provider returned HTTP {resp.status_code}.")
         if resp.status_code >= 400:
             raise LLMProviderNonRetryableError(
-                "provider_error", f"LLM provider rejected request ({resp.status_code})."
+                "provider_error",
+                f"LLM provider rejected request ({resp.status_code}): {resp.text[:200]}",
             )
 
         try:
