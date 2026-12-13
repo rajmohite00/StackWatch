@@ -32,10 +32,12 @@ export function PageHeader({ title, description, breadcrumbs, actions }: PageHea
             ))}
           </nav>
         )}
-        <h1 className="truncate text-2xl font-bold tracking-tight text-text">{title}</h1>
+        <h1 className="truncate text-xl font-bold tracking-tight text-text sm:text-2xl">{title}</h1>
         {description && <p className="text-sm text-muted leading-relaxed">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2.5 pt-0.5">{actions}</div>}
+      {actions && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 pt-0.5">{actions}</div>
+      )}
     </div>
   );
 }

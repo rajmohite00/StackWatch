@@ -26,25 +26,28 @@ export function Topbar({
   refreshing = false,
 }: TopbarProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface/95 px-4 backdrop-blur-sm lg:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur-md sm:gap-4 sm:px-4 lg:px-6">
+      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
         <Button
           type="button"
           variant="ghost"
           size="icon"
           aria-label="Open menu"
-          className="shrink-0 lg:hidden"
+          className="h-10 w-10 shrink-0 lg:hidden"
           onClick={onOpenMobileMenu}
         >
           <Menu className="h-5 w-5" />
         </Button>
 
         {/* StackWatch logo — visible on mobile where sidebar is hidden */}
-        <div className="flex items-center gap-2 lg:hidden">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent">
+        <Link href={`/o/${orgSlug}`} className="flex items-center gap-2 lg:hidden">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent shadow-sm">
             <span className="text-xs font-bold text-white">SW</span>
           </div>
-        </div>
+          <span className="max-w-[120px] truncate text-sm font-semibold text-text sm:hidden">
+            {orgName}
+          </span>
+        </Link>
 
         <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm sm:flex">
           <Link

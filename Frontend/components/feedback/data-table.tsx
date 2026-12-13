@@ -47,7 +47,7 @@ export function DataTable<T>({
               {columns.map((col) => (
                 <TableHead
                   key={col.key}
-                  className={`text-xs font-semibold uppercase tracking-wide text-muted ${col.className ?? ""}`}
+                  className={`whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted ${col.className ?? ""}`}
                 >
                   {col.header}
                 </TableHead>

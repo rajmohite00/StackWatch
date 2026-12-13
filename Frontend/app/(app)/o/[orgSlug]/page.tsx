@@ -13,7 +13,6 @@ import {
   Zap,
 } from "lucide-react";
 import { Sparkline } from "@/components/charts/sparkline";
-import { DataTable } from "@/components/feedback/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { OverviewSkeleton } from "@/components/feedback/loading-skeletons";
@@ -110,69 +109,62 @@ export default function OrgOverviewPage() {
                 See all
               </Link>
             </div>
-            <DataTable
-              columns={[
-                {
-                  key: "name",
-                  header: "Project",
-                  render: (row) => (
-                    <Link
-                      href={`/o/${orgSlug}/projects/${row.id}`}
-                      className="font-medium text-text hover:text-accent hover:underline"
-                    >
-                      {row.name}
-                    </Link>
-                  ),
-                },
-                {
-                  key: "status",
-                  header: "Status",
-                  render: (row) => (
-                    <StatusBadge status={(row.status as MonitorStatusValue) || "unknown"} />
-                  ),
-                },
-                {
-                  key: "environment",
-                  header: "Environment",
-                  render: (row) => <span className="text-muted">{row.environment}</span>,
-                },
-                {
-                  key: "uptime",
-                  header: "Uptime 30 d",
-                  render: (row) => (
-                    <span className="font-mono tabular-nums">{formatUptimePct(row.uptime_30d)}</span>
-                  ),
-                },
-                {
-                  key: "p95",
-                  header: "p95 (24 h)",
-                  render: (row) => (
-                    <span className="font-mono tabular-nums">{formatDurationMs(row.p95_24h_ms)}</span>
-                  ),
-                },
-                {
-                  key: "sparkline",
-                  header: "24 h trend",
-                  render: (row) => <Sparkline points={row.sparkline ?? []} />,
-                },
-              ]}
-              rows={data.projects}
-              rowKey={(row) => row.id}
-              empty={
-                <EmptyState
-                  icon={FolderGit2}
-                  title="No projects yet"
-                  description="No projects yet. Create a project and add the URL you want to watch."
-                  action={
-                    canCreate ? (
-                      <Button asChild size="sm">
-                        <Link href={`/o/${orgSlug}/projects/new`}>Create project</Link>
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              }
-            />
+            {data.projects.length === 0 ? (
+              <EmptyState
+                icon={FolderGit2}
+                title="No projects yet"
+                description="No projects yet. Create a project and add the URL you want to watch."
+                action={
+                  canCreate ? (
+                    <Button asChild size="sm">
+                      <Link href={`/o/${orgSlug}/projects/new`}>Create project</Link>
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {data.projects.map((row) => (
+                  <Link
+                    key={row.id}
+                    href={`/o/${orgSlug}/projects/${row.id}`}
+                    className="group block rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong hover:shadow-[var(--shadow-elevated)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-accent ring-1 ring-border">
+                          <FolderGit2 className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="truncate text-sm font-semibold text-text group-hover:text-accent">
+                            {row.name}
+                          </h3>
+                          <p className="truncate text-xs text-muted">{row.environment}</p>
+                        </div>
+                      </div>
+                      <StatusBadge status={(row.status as MonitorStatusValue) || "unknown"} />
+                    </div>
+
+                    <div className="my-4 flex items-center justify-between rounded-lg bg-surface-raised/70 px-3 py-2">
+                      <span className="text-xs font-medium text-muted">24 h latency trend</span>
+                      <Sparkline points={row.sparkline ?? []} />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono font-medium tabular-nums text-text">
+                          {formatUptimePct(row.uptime_30d)}{" "}
+                          <span className="font-sans font-normal text-muted">30d uptime</span>
+                        </span>
+                      </div>
+                      <span className="font-mono tabular-nums text-muted">
+                        p95: <span className="font-medium text-text">{formatDurationMs(row.p95_24h_ms)}</span>
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Latest alerts + Recent deployments & SSL */}
