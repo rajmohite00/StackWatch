@@ -113,12 +113,37 @@ class OpenAICompatibleProvider:
                             if isinstance(m, dict)
                             and not any(
                                 skip in str(m.get("id", "")).lower()
-                                for skip in ("whisper", "guard", "tts", "playai", "distil")
+                                for skip in (
+                                    "whisper",
+                                    "guard",
+                                    "tts",
+                                    "playai",
+                                    "distil",
+                                    "orpheus",
+                                    "safeguard",
+                                )
                             )
                         ]
-                        if available:
-                            payload["model"] = available[0]
+                        preferred = [
+                            m
+                            for m in available
+                            if any(
+                                p in m.lower()
+                                for p in ("llama-3.1-8b", "llama-3.3", "gpt-oss", "qwen")
+                            )
+                        ]
+                        if preferred or available:
+                            payload["model"] = (preferred or available)[0]
                             resp = c.post("/chat/completions", json=payload)
+                if resp.status_code in (400, 413) and any(
+                    k in resp.text for k in ("context_length_exceeded", "too large")
+                ):
+                    for msg in payload["messages"]:
+                        if msg.get("role") == "user" and len(str(msg.get("content", ""))) > 16000:
+                            text = str(msg["content"])
+                            msg["content"] = text[:12000] + "\n...\n" + text[-4000:]
+                    payload["max_tokens"] = min(int(payload.get("max_tokens", 2000)), 2000)
+                    resp = c.post("/chat/completions", json=payload)
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise ExternalServiceError("LLM provider request timed out or failed.") from exc
 
