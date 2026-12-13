@@ -43,12 +43,27 @@ def _load_private_key(path_str: str) -> str:
     candidates = [path, _SECRET_FILES_DIR / path.name]
     for candidate in candidates:
         if candidate.is_file():
-            return candidate.read_text(encoding="utf-8")
+            raw = candidate.read_text(encoding="utf-8").strip()
+            return _normalize_pem(raw)
     logger.warning(
         "github.private_key_missing",
         looked_in=[str(c) for c in candidates],
     )
     raise ExternalServiceError("GitHub App private key is not configured.")
+
+
+def _normalize_pem(raw: str) -> str:
+    """Ensure PEM header/footer have proper newlines even if pasted on one line."""
+    text = raw.replace("\\n", "\n").strip()
+    for kind in ("RSA PRIVATE KEY", "PRIVATE KEY"):
+        begin = f"-----BEGIN {kind}-----"
+        end = f"-----END {kind}-----"
+        if begin in text and end in text:
+            body = text.split(begin, 1)[1].split(end, 1)[0]
+            compact = "".join(body.split())
+            lines = [compact[i : i + 64] for i in range(0, len(compact), 64)]
+            return f"{begin}\n" + "\n".join(lines) + f"\n{end}\n"
+    return text
 
 
 def _app_credentials(app_kind: GithubAppKind) -> tuple[str, str, str, str, str]:

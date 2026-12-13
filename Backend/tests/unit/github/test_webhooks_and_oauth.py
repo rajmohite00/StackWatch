@@ -134,16 +134,15 @@ def test_webhook_fixture_mapping() -> None:
     assert mapped_wf.status == "success"
 
     push_payload = json.loads((FIXTURES_DIR / "push_main.json").read_text(encoding="utf-8"))
-    # Push requires CODE_ACCESS app, ignored if somehow received by CORE
-    assert (
-        map_deployment_webhook(
-            app_kind=GithubAppKind.CORE,
-            event="push",
-            action=None,
-            payload=push_payload,
-        )
-        is None
+    # Push is now accepted on both CORE and CODE_ACCESS apps
+    mapped_push_core = map_deployment_webhook(
+        app_kind=GithubAppKind.CORE,
+        event="push",
+        action=None,
+        payload=push_payload,
     )
+    assert mapped_push_core is not None
+    assert mapped_push_core.source == "push"
     mapped_push = map_deployment_webhook(
         app_kind=GithubAppKind.CODE_ACCESS,
         event="push",
