@@ -182,6 +182,9 @@ export default function IncidentDetailPage() {
                   className="space-y-3 border-t border-border pt-4"
                 >
                   <Textarea
+                    id="incident-investigation-note"
+                    name="investigation_note"
+                    aria-label="Investigation note"
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
                     placeholder="Post an investigation note or status update…"

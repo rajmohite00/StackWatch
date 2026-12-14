@@ -261,6 +261,8 @@ export function AnalysisPanel({
         <div className="flex items-center gap-2">
           {analyses.length > 1 && (
             <select
+              id="analysis-history-select"
+              name="analysis_history"
               aria-label="Analysis history"
               value={activeAnalysis?.id ?? ""}
               onChange={(e) => setSelectedId(e.target.value)}
@@ -565,6 +567,9 @@ export function AnalysisPanel({
               {canRunAi && (
                 <>
                   <Textarea
+                    id="analysis-feedback-comment"
+                    name="feedback_comment"
+                    aria-label="Feedback comment"
                     value={feedbackComment}
                     onChange={(e) => setFeedbackComment(e.target.value)}
                     placeholder="Optional note on accuracy or missing context…"
