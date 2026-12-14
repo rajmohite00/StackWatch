@@ -50,7 +50,7 @@ export function ResponseTimeChart({
     <div className="space-y-2">
       <div className="h-[260px] w-full lg:h-[320px]">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <AreaChart data={chartData} margin={{ top: 16, right: 16, left: 4, bottom: 0 }}>
             <defs>
               <linearGradient id="p95-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.15} />

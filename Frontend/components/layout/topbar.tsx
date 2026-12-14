@@ -27,7 +27,7 @@ export function Topbar({
 }: TopbarProps) {
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur-md sm:gap-4 sm:px-4 lg:px-6">
-      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <Button
           type="button"
           variant="ghost"
@@ -40,11 +40,11 @@ export function Topbar({
         </Button>
 
         {/* StackWatch logo — visible on mobile where sidebar is hidden */}
-        <Link href={`/o/${orgSlug}`} className="flex items-center gap-2 lg:hidden">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent shadow-sm">
+        <Link href={`/o/${orgSlug}`} className="flex min-w-0 items-center gap-2 lg:hidden">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent shadow-sm">
             <span className="text-xs font-bold text-white">SW</span>
           </div>
-          <span className="max-w-[120px] truncate text-sm font-semibold text-text sm:hidden">
+          <span className="truncate text-sm font-semibold text-text sm:hidden">
             {orgName}
           </span>
         </Link>

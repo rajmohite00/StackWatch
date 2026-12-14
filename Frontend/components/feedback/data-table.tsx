@@ -39,7 +39,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>

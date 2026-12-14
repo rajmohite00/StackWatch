@@ -169,7 +169,7 @@ export default function OrgOverviewPage() {
 
           {/* Latest alerts + Recent deployments & SSL */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
                 <CardTitle>Latest alerts</CardTitle>
                 <Link
@@ -224,7 +224,7 @@ export default function OrgOverviewPage() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
               <CardHeader className="pb-3">
                 <CardTitle>Recent deployments &amp; SSL alerts</CardTitle>
               </CardHeader>
