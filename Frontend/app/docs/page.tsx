@@ -1,5 +1,8 @@
-import Link from "next/link";
+"use client";
+
+import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpen, GitBranch, KeyRound, ShieldCheck, Webhook } from "lucide-react";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 const CI_SNIPPET = `- name: Notify StackWatch
   if: always()
@@ -13,13 +16,33 @@ const CI_SNIPPET = `- name: Notify StackWatch
     STACKWATCH_DEPLOY_TOKEN: \${{ secrets.STACKWATCH_DEPLOY_TOKEN }}`;
 
 export default function DocsPage() {
+  const router = useRouter();
+  const { organizations } = useCurrentUser();
+  const fallbackHref = organizations[0] ? `/o/${organizations[0].slug}` : "/";
+
+  function handleBack() {
+    if (
+      typeof window !== "undefined" &&
+      window.history.length > 1 &&
+      document.referrer.startsWith(window.location.origin)
+    ) {
+      router.back();
+      return;
+    }
+    router.push(fallbackHref);
+  }
+
   return (
     <main className="mx-auto max-w-4xl space-y-10 px-6 py-10 text-text">
       <div className="space-y-3 border-b border-border pb-6">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-text">
+        <button
+          type="button"
+          onClick={handleBack}
+          className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-muted transition-colors hover:text-text"
+        >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to StackWatch</span>
-        </Link>
+        </button>
         <div className="flex items-center gap-2.5">
           <BookOpen className="h-6 w-6 text-accent" />
           <h1 className="text-3xl font-semibold tracking-tight">StackWatch Documentation</h1>
