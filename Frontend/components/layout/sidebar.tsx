@@ -152,23 +152,41 @@ export function Sidebar({
           collapsed ? "justify-center px-0" : "justify-between"
         )}
       >
-        <Link
-          href={base}
-          onClick={onNavigate}
-          className="flex min-w-0 items-center gap-2 rounded-md"
-          aria-label="StackWatch overview"
-        >
-          <BrandMark />
-          {!collapsed && (
-            <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-text">
-              StackWatch
-            </span>
-          )}
-        </Link>
+        {collapsed && onToggleCollapse ? (
+          // Collapsed: the mark doubles as the expand control, like most desktop apps.
+          <button
+            type="button"
+            aria-label="Expand sidebar"
+            title="Expand sidebar (Ctrl+B)"
+            onClick={onToggleCollapse}
+            className="group relative hidden h-9 w-9 items-center justify-center rounded-lg transition-colors duration-150 hover:bg-sidebar-active-bg lg:inline-flex"
+          >
+            <BrandMark className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0" />
+            <PanelLeftOpen
+              className="absolute h-[18px] w-[18px] text-text opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+              strokeWidth={1.5}
+            />
+          </button>
+        ) : (
+          <Link
+            href={base}
+            onClick={onNavigate}
+            className="flex min-w-0 items-center gap-2 rounded-md"
+            aria-label="StackWatch overview"
+          >
+            <BrandMark />
+            {!collapsed && (
+              <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-text">
+                StackWatch
+              </span>
+            )}
+          </Link>
+        )}
         {onToggleCollapse && !collapsed && (
           <button
             type="button"
             aria-label="Collapse sidebar"
+            title="Collapse sidebar (Ctrl+B)"
             onClick={onToggleCollapse}
             className="hidden h-7 w-7 items-center justify-center rounded-md text-subtle transition-colors duration-150 hover:bg-sidebar-active-bg hover:text-text lg:inline-flex"
           >
@@ -216,7 +234,8 @@ export function Sidebar({
         {onToggleCollapse && collapsed && (
           <button
             type="button"
-            aria-label="Expand sidebar"
+            aria-label="Expand sidebar from footer"
+            title="Expand sidebar (Ctrl+B)"
             onClick={onToggleCollapse}
             className="hidden h-8 w-full items-center justify-center rounded-lg text-subtle transition-colors duration-150 hover:bg-sidebar-active-bg hover:text-text lg:flex"
           >
