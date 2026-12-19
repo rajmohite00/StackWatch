@@ -3,11 +3,11 @@ import { cn } from "@/lib/utils";
 export type MonitorStatusValue = "up" | "down" | "degraded" | "paused" | "unknown";
 
 const DOT_STYLES: Record<MonitorStatusValue, string> = {
-  up: "bg-status-up",
-  down: "bg-status-down motion-safe:animate-pulse",
-  degraded: "bg-status-degraded",
-  paused: "bg-status-paused",
-  unknown: "bg-status-paused",
+  up: "text-status-up",
+  down: "text-status-down",
+  degraded: "text-status-degraded",
+  paused: "text-status-paused",
+  unknown: "text-status-paused",
 };
 
 export type StatusDotProps = {
@@ -15,11 +15,21 @@ export type StatusDotProps = {
   className?: string;
 };
 
+/**
+ * The StackWatch signature: a small live status dot. Only a monitor that is
+ * down gets a slow ring, because that is the one state that needs attention.
+ */
 export function StatusDot({ status, className }: StatusDotProps) {
   return (
     <span
       aria-hidden="true"
-      className={cn("inline-block h-2 w-2 shrink-0 rounded-full", DOT_STYLES[status], className)}
+      className={cn(
+        "relative inline-block h-2 w-2 shrink-0 rounded-full bg-current",
+        DOT_STYLES[status] ?? DOT_STYLES.unknown,
+        status === "down" && "sw-beat",
+        (status === "paused" || status === "unknown") && "opacity-70",
+        className
+      )}
     />
   );
 }

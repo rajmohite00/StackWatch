@@ -1,10 +1,18 @@
 "use client";
 
+import { ChartSkeleton, DetailSkeleton, ListSkeleton } from "@/components/feedback/loading-skeletons";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Pause, Pencil, Play, ShieldCheck, ShieldAlert, Timer, Clock, Trash2 } from "lucide-react";
+import {
+  Pause,
+  Pencil,
+  Play,
+  ShieldCheck,
+  ShieldAlert,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ResponseTimeChart } from "@/components/charts/response-time-chart";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -18,7 +26,6 @@ import type { MonitorStatusValue } from "@/components/status/status-dot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveOrg } from "@/hooks/use-active-org";
 import { ApiError } from "@/lib/api/errors";
 import {
@@ -70,7 +77,7 @@ export default function MonitorDetailPage() {
   );
 
   if (monitorQuery.isLoading) {
-    return <Skeleton className="h-72 w-full" />;
+    return <DetailSkeleton />;
   }
   if (monitorQuery.error) {
     return <ErrorState error={monitorQuery.error} onRetry={() => void monitorQuery.refetch()} />;
@@ -90,10 +97,10 @@ export default function MonitorDetailPage() {
     try {
       if (monitor.status === "paused") {
         await resumeMonitor(monitor.id);
-        toast.success("Monitor resumed.");
+        toast.success("Monitor resumed");
       } else {
         await pauseMonitor(monitor.id);
-        toast.success("Monitor paused.");
+        toast.success("Monitor paused");
       }
       await queryClient.invalidateQueries({ queryKey: monitorKeys.detail(monitor.id) });
     } catch (err) {
@@ -107,7 +114,7 @@ export default function MonitorDetailPage() {
     try {
       await deleteMonitor(monitor.id);
       await queryClient.invalidateQueries({ queryKey: monitorKeys.list(params.projectId) });
-      toast.success("Monitor deleted.");
+      toast.success("Monitor deleted");
       setDeleteOpen(false);
       router.push(`/o/${params.orgSlug}/projects/${params.projectId}/monitors`);
     } catch (err) {
@@ -172,28 +179,22 @@ export default function MonitorDetailPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard
           label={`Uptime (${range})`}
           value={formatUptimePct(metricsQuery.data?.uptime_pct)}
           loading={metricsQuery.isLoading}
-          icon={Activity}
-          iconColor="green"
         />
         <MetricCard
           label="Latest p95"
           value={formatDurationMs(latestP95)}
           loading={metricsQuery.isLoading}
-          icon={Clock}
-          iconColor="blue"
         />
         <MetricCard
           label="Interval"
           value={formatDurationSeconds(monitor.interval_seconds)}
-          icon={Timer}
-          iconColor="purple"
         />
-        <MetricCard label="Timeout" value={formatDurationMs(monitor.timeout_ms)} icon={ShieldCheck} iconColor="gray" />
+        <MetricCard label="Timeout" value={formatDurationMs(monitor.timeout_ms)} />
       </div>
 
       <Card>
@@ -217,7 +218,7 @@ export default function MonitorDetailPage() {
           {metricsQuery.error ? (
             <p className="text-sm text-status-down">Chart data unavailable.</p>
           ) : metricsQuery.isLoading ? (
-            <Skeleton className="h-[260px] w-full" />
+            <ChartSkeleton />
           ) : (
             <ResponseTimeChart
               points={metricsQuery.data?.points ?? []}
@@ -260,7 +261,7 @@ export default function MonitorDetailPage() {
           </CardHeader>
           <CardContent>
             {sslQuery.isLoading ? (
-              <Skeleton className="h-20 w-full" />
+              <ListSkeleton rows={1} />
             ) : sslQuery.error ? (
               <p className="text-sm text-status-down">Unable to load SSL certificate status.</p>
             ) : !sslQuery.data ? (

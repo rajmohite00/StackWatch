@@ -1,11 +1,13 @@
 "use client";
 
+import { ListSkeleton } from "@/components/feedback/loading-skeletons";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +51,7 @@ export default function SecurityPage() {
     try {
       await revokeSession(sessionId);
       await queryClient.invalidateQueries({ queryKey: authKeys.sessions });
-      toast.success("Session revoked.");
+      toast.success("Session revoked");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to revoke session.");
     }
@@ -61,7 +63,7 @@ export default function SecurityPage() {
     <div className="mx-auto max-w-2xl space-y-6 p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-text">Security</h1>
+          <h1 className="text-2xl font-medium tracking-[-0.015em] text-text">Security</h1>
           <p className="text-sm text-muted">Manage your password and active browser sessions.</p>
         </div>
         <div className="flex gap-2">
@@ -104,6 +106,7 @@ export default function SecurityPage() {
               />
             </div>
             <Button type="submit" disabled={saving}>
+              {saving && <Spinner />}
               {saving ? "Updating…" : "Update password"}
             </Button>
           </form>
@@ -118,7 +121,7 @@ export default function SecurityPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {sessionsQuery.isLoading ? (
-            <div className="h-20 animate-pulse rounded-md bg-background" />
+            <ListSkeleton rows={3} />
           ) : sessionsQuery.error ? (
             <ErrorState error={sessionsQuery.error} onRetry={() => void sessionsQuery.refetch()} />
           ) : (

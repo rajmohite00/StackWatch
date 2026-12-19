@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BookOpen, GitBranch, KeyRound, ShieldCheck, Webhook } from "lucide-react";
+import { ArrowLeft, GitBranch, KeyRound, ShieldCheck, Webhook } from "lucide-react";
 import { useCurrentUser } from "@/hooks/use-current-user";
 
 const CI_SNIPPET = `- name: Notify StackWatch
@@ -33,19 +33,18 @@ export default function DocsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-10 px-6 py-10 text-text">
+    <main className="sw-page-enter mx-auto max-w-3xl space-y-10 px-6 py-12 text-text">
       <div className="space-y-3 border-b border-border pb-6">
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-muted transition-colors hover:text-text"
+          className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-muted transition-colors duration-150 hover:text-text"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to StackWatch</span>
         </button>
         <div className="flex items-center gap-2.5">
-          <BookOpen className="h-6 w-6 text-accent" />
-          <h1 className="text-3xl font-semibold tracking-tight">StackWatch Documentation</h1>
+          <h1 className="text-3xl font-medium tracking-[-0.02em]">Documentation</h1>
         </div>
         <p className="text-sm text-muted">
           Setup, GitHub App permissions, deployment ingest tokens, monitoring verification, and
@@ -54,7 +53,7 @@ export default function DocsPage() {
       </div>
 
       <section id="getting-started" className="space-y-2.5">
-        <h2 className="text-xl font-semibold">1. Getting Started</h2>
+        <h2 className="text-lg font-medium">1. Getting started</h2>
         <p className="text-sm leading-relaxed text-muted">
           Create an organization and project, add HTTP or SSL monitors (60s+ interval), connect your
           GitHub repository or CI deploy token, and configure Discord or Email notification channels.
@@ -65,20 +64,20 @@ export default function DocsPage() {
       </section>
 
       <section id="github-permissions" className="space-y-3">
-        <h2 className="flex items-center gap-2 text-xl font-semibold">
-          <GitBranch className="h-5 w-5 text-accent" />
-          <span>2. GitHub Permissions Explained</span>
+        <h2 className="flex items-center gap-2 text-lg font-medium">
+          <GitBranch className="h-[18px] w-[18px] text-subtle" strokeWidth={1.5} />
+          <span>2. GitHub permissions explained</span>
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-border bg-surface p-4 text-sm">
-            <h3 className="font-semibold text-text">StackWatch Core App</h3>
+            <h3 className="font-medium text-text">StackWatch Core App</h3>
             <p className="mt-1 text-xs text-muted">
               Metadata (read) and Deployments (read). Subscribes only to deployment and
               deployment_status events. Never requests repository Contents write access.
             </p>
           </div>
           <div className="rounded-xl border border-border bg-surface p-4 text-sm">
-            <h3 className="font-semibold text-text">StackWatch Code Access App (Opt-in)</h3>
+            <h3 className="font-medium text-text">StackWatch Code Access App (opt-in)</h3>
             <p className="mt-1 text-xs text-muted">
               Contents and Pull Requests, authorized per project with either <code>read</code> or{" "}
               <code>read_write</code> grants. Never requests GitHub Actions <code>workflows</code>{" "}
@@ -89,9 +88,9 @@ export default function DocsPage() {
       </section>
 
       <section id="deploy-token-ci" className="space-y-3">
-        <h2 className="flex items-center gap-2 text-xl font-semibold">
-          <KeyRound className="h-5 w-5 text-accent" />
-          <span>3. Deploy-Token CI Example</span>
+        <h2 className="flex items-center gap-2 text-lg font-medium">
+          <KeyRound className="h-[18px] w-[18px] text-subtle" strokeWidth={1.5} />
+          <span>3. Deploy-token CI example</span>
         </h2>
         <p className="text-sm text-muted">
           Generate a scoped project deploy token (`swd_...`) in Project Settings and call{" "}
@@ -108,9 +107,9 @@ export default function DocsPage() {
       </section>
 
       <section id="outbound-checks" className="space-y-2.5">
-        <h2 className="flex items-center gap-2 text-xl font-semibold">
-          <Webhook className="h-5 w-5 text-accent" />
-          <span>4. Outbound IPs &amp; Monitor Verification</span>
+        <h2 className="flex items-center gap-2 text-lg font-medium">
+          <Webhook className="h-[18px] w-[18px] text-subtle" strokeWidth={1.5} />
+          <span>4. Outbound IPs and monitor verification</span>
         </h2>
         <p className="text-sm leading-relaxed text-muted">
           HTTP and SSL probes identify themselves via <code>User-Agent: StackWatch-Monitor/1.0</code>.
@@ -120,9 +119,9 @@ export default function DocsPage() {
       </section>
 
       <section id="security" className="space-y-2.5">
-        <h2 className="flex items-center gap-2 text-xl font-semibold">
-          <ShieldCheck className="h-5 w-5 text-status-up" />
-          <span>5. Security &amp; Responsible Disclosure</span>
+        <h2 className="flex items-center gap-2 text-lg font-medium">
+          <ShieldCheck className="h-[18px] w-[18px] text-subtle" strokeWidth={1.5} />
+          <span>5. Security and responsible disclosure</span>
         </h2>
         <p className="text-sm leading-relaxed text-muted">
           Sensitive credentials, monitor headers, and notification webhooks are encrypted at rest

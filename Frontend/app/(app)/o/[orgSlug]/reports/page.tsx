@@ -77,12 +77,12 @@ export default function ReportsPage() {
     const startDt = new Date(`${rangeStart}T00:00:00Z`);
     const endDt = new Date(`${rangeEnd}T23:59:59Z`);
     if (Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime()) || endDt <= startDt) {
-      toast.error("Please select a valid date range where End is after Start.");
+      toast.error("Please select a valid date range where End is after Start");
       return;
     }
     const diffDays = (endDt.getTime() - startDt.getTime()) / (24 * 3600 * 1000);
     if (diffDays > 366) {
-      toast.error("Report range cannot exceed 366 days.");
+      toast.error("Report range cannot exceed 366 days");
       return;
     }
 
@@ -95,7 +95,7 @@ export default function ReportsPage() {
         range_end: endDt.toISOString(),
       });
       await queryClient.invalidateQueries({ queryKey: reportKeys.projectList(activeProjectId) });
-      toast.success("Report generation queued.");
+      toast.success("Report generation queued");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to queue report.");
     } finally {
@@ -191,7 +191,7 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-text">Reports & Exports</h1>
+        <h1 className="text-2xl font-medium tracking-[-0.015em] text-text">Reports and exports</h1>
         <p className="text-sm text-muted">
           Export uptime, incidents, and deployments as CSV, JSON, or PDF (max 366 days; stored for 7 days).
         </p>

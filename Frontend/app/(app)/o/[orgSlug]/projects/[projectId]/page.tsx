@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, GitBranch, Plus } from "lucide-react";
+import {
+  Plus,
+} from "lucide-react";
 import { ResponseTimeChart } from "@/components/charts/response-time-chart";
 import { UptimeBar } from "@/components/charts/uptime-bar";
 import { DeploymentTimeline } from "@/components/deployments/deployment-timeline";
 import { DataTable } from "@/components/feedback/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { OverviewSkeleton } from "@/components/feedback/loading-skeletons";
+import { DetailSkeleton } from "@/components/feedback/loading-skeletons";
 import { RelativeTime } from "@/components/feedback/relative-time";
 import { MetricCard } from "@/components/status/metric-card";
 import { StatusBadge } from "@/components/status/status-badge";
@@ -50,7 +52,7 @@ export default function ProjectOverviewPage() {
   });
 
   if (summaryQuery.isLoading) {
-    return <OverviewSkeleton />;
+    return <DetailSkeleton withHeader={false} />;
   }
 
   if (summaryQuery.error) {
@@ -95,11 +97,11 @@ export default function ProjectOverviewPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <MetricCard label="Uptime 24 h" value={formatUptimePct(summary.uptime.h24)} icon={Activity} iconColor="green" />
-        <MetricCard label="Uptime 7 d" value={formatUptimePct(summary.uptime.d7)} icon={Activity} iconColor="blue" />
-        <MetricCard label="Uptime 30 d" value={formatUptimePct(summary.uptime.d30)} icon={Activity} iconColor="purple" />
-        <MetricCard label="Monitors" value={monitors.length} icon={Activity} iconColor="gray" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetricCard label="Uptime 24 h" value={formatUptimePct(summary.uptime.h24)} />
+        <MetricCard label="Uptime 7 d" value={formatUptimePct(summary.uptime.d7)} />
+        <MetricCard label="Uptime 30 d" value={formatUptimePct(summary.uptime.d30)} />
+        <MetricCard label="Monitors" value={monitors.length} />
       </div>
 
       <Card>
@@ -207,7 +209,6 @@ export default function ProjectOverviewPage() {
             ]}
             empty={
               <EmptyState
-                icon={Activity}
                 title="No checks yet"
                 description="Add an HTTP or API monitor to start tracking uptime and response times."
                 action={
@@ -284,7 +285,6 @@ export default function ProjectOverviewPage() {
             />
           ) : (
             <EmptyState
-              icon={GitBranch}
               title="No deployments received yet"
               description="Connect a GitHub repository or send deployments from CI to see them here."
               action={

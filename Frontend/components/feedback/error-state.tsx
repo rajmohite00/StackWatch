@@ -15,19 +15,21 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-lg border border-status-down/30 bg-surface p-5"
+      className="sw-fade-in flex flex-col items-start gap-3 rounded-xl border border-status-down/25 bg-status-down-soft/60 p-5"
     >
-      <div className="flex items-center gap-2 text-sm font-medium text-status-down">
-        <AlertCircle className="h-4 w-4" />
+      <div className="flex items-start gap-2.5 text-sm text-text">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-down" strokeWidth={1.75} />
         <span>{message}</span>
       </div>
       {apiErr?.requestId && (
-        <p className="font-mono text-xs text-muted">Request ID: {apiErr.requestId}</p>
+        <p className="pl-[26px] font-mono text-xs text-subtle">Request ID {apiErr.requestId}</p>
       )}
       {onRetry && (
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          Try again
-        </Button>
+        <div className="pl-[26px]">
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            Try again
+          </Button>
+        </div>
       )}
     </div>
   );

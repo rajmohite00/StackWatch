@@ -1,10 +1,12 @@
 "use client";
 
+import { ListSkeleton } from "@/components/feedback/loading-skeletons";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,7 +65,7 @@ export default function OrgMembersPage() {
       await inviteMember(orgId, inviteEmail, inviteRole);
       setInviteEmail("");
       await queryClient.invalidateQueries({ queryKey: orgKeys.invitations(orgId) });
-      toast.success("Invitation sent.");
+      toast.success("Invitation sent");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to send invitation.");
     } finally {
@@ -75,7 +77,7 @@ export default function OrgMembersPage() {
     try {
       await updateMemberRole(orgId, membershipId, role);
       await queryClient.invalidateQueries({ queryKey: orgKeys.members(orgId) });
-      toast.success("Role updated.");
+      toast.success("Role updated");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to update role.");
     }
@@ -85,7 +87,7 @@ export default function OrgMembersPage() {
     try {
       await removeMember(orgId, membershipId);
       await queryClient.invalidateQueries({ queryKey: orgKeys.members(orgId) });
-      toast.success("Member removed.");
+      toast.success("Member removed");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to remove member.");
     }
@@ -95,7 +97,7 @@ export default function OrgMembersPage() {
     try {
       await revokeInvitation(invitationId);
       await queryClient.invalidateQueries({ queryKey: orgKeys.invitations(orgId) });
-      toast.success("Invitation revoked.");
+      toast.success("Invitation revoked");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to revoke invitation.");
     }
@@ -140,6 +142,7 @@ export default function OrgMembersPage() {
                 </select>
               </div>
               <Button type="submit" disabled={inviting}>
+                {inviting && <Spinner />}
                 {inviting ? "Sending…" : "Send invite"}
               </Button>
             </form>
@@ -153,7 +156,7 @@ export default function OrgMembersPage() {
         </CardHeader>
         <CardContent>
           {membersQuery.isLoading ? (
-            <div className="h-24 animate-pulse rounded-md bg-background" />
+            <ListSkeleton rows={3} />
           ) : membersQuery.error ? (
             <ErrorState error={membersQuery.error} onRetry={() => void membersQuery.refetch()} />
           ) : (

@@ -1,5 +1,6 @@
 "use client";
 
+import { DetailSkeleton } from "@/components/feedback/loading-skeletons";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -15,6 +16,7 @@ import { SafeMarkdown } from "@/components/incidents/safe-markdown";
 import { ConfidenceBadge } from "@/components/status/confidence-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
@@ -25,7 +27,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveOrg } from "@/hooks/use-active-org";
 import { ApiError } from "@/lib/api/errors";
@@ -90,7 +91,7 @@ export default function CodeSuggestionDetailPage() {
           : []),
       ]);
       setPrConfirmOpen(false);
-      toast.success("Draft pull request queued for creation.");
+      toast.success("Draft pull request queued for creation");
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : "Failed to approve draft pull request.");
@@ -98,7 +99,7 @@ export default function CodeSuggestionDetailPage() {
   });
 
   if (suggestionQuery.isLoading) {
-    return <Skeleton className="h-80 w-full" />;
+    return <DetailSkeleton />;
   }
   if (suggestionQuery.error || !suggestionQuery.data) {
     return (
@@ -132,7 +133,7 @@ export default function CodeSuggestionDetailPage() {
       ]);
       setRejectOpen(false);
       setRejectReason("");
-      toast.success("Code suggestion rejected.");
+      toast.success("Code suggestion rejected");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to reject suggestion.");
     } finally {
@@ -251,7 +252,7 @@ export default function CodeSuggestionDetailPage() {
 
           {suggestion.rationale && (
             <div className="space-y-1.5">
-              <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Rationale</h2>
+              <h2 className="text-xs text-subtle">Rationale</h2>
               <SafeMarkdown content={suggestion.rationale} />
             </div>
           )}
@@ -262,7 +263,7 @@ export default function CodeSuggestionDetailPage() {
 
           {(suggestion.test_suggestions ?? []).length > 0 && (
             <div className="space-y-2 rounded-lg border border-border bg-background p-4">
-              <h2 className="text-xs font-medium uppercase tracking-wider text-muted">
+              <h2 className="text-xs text-subtle">
                 Suggested verification tests
               </h2>
               <ul className="list-disc space-y-1 pl-5 text-sm text-text">
@@ -320,6 +321,7 @@ export default function CodeSuggestionDetailPage() {
                 Cancel
               </Button>
               <Button type="submit" variant="destructive" disabled={rejecting}>
+                {rejecting && <Spinner />}
                 {rejecting ? "Rejecting…" : "Reject suggestion"}
               </Button>
             </DialogFooter>

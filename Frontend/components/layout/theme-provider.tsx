@@ -49,6 +49,54 @@ function applyDocumentTheme(resolved: ResolvedTheme): void {
   root.style.colorScheme = resolved;
 }
 
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (update: () => void) => { finished: Promise<void> };
+};
+
+let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Switch themes smoothly. Where the browser supports view transitions the
+ * whole page crossfades as one layer; elsewhere a short colour transition is
+ * switched on just for the duration of the change.
+ */
+function transitionDocumentTheme(resolved: ResolvedTheme): void {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return;
+  }
+  const root = document.documentElement;
+  if (root.classList.contains("dark") === (resolved === "dark")) {
+    applyDocumentTheme(resolved);
+    return;
+  }
+
+  const reduceMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) {
+    applyDocumentTheme(resolved);
+    return;
+  }
+
+  const doc = document as ViewTransitionDocument;
+  if (typeof doc.startViewTransition === "function") {
+    try {
+      doc.startViewTransition(() => applyDocumentTheme(resolved));
+      return;
+    } catch {
+      // Fall through to the class-based transition.
+    }
+  }
+
+  root.classList.add("sw-theme-fallback");
+  applyDocumentTheme(resolved);
+  if (fallbackTimer) clearTimeout(fallbackTimer);
+  fallbackTimer = setTimeout(() => {
+    root.classList.remove("sw-theme-fallback");
+    fallbackTimer = null;
+  }, 320);
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>("system");
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>("light");
@@ -69,7 +117,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setSystemTheme(nextSys);
       const current = readStoredTheme();
       if (current === "system") {
-        applyDocumentTheme(nextSys);
+        transitionDocumentTheme(nextSys);
       }
     };
     mq.addEventListener("change", handleChange);
@@ -88,7 +136,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
       const nextResolved: ResolvedTheme = next === "system" ? getSystemTheme() : next;
       setSystemTheme(getSystemTheme());
-      applyDocumentTheme(nextResolved);
+      transitionDocumentTheme(nextResolved);
     },
     []
   );
@@ -96,7 +144,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
       {children}
-      <Toaster position="bottom-right" richColors theme={resolvedTheme} />
+      <Toaster
+        position="bottom-right"
+        theme={resolvedTheme}
+        gap={8}
+        toastOptions={{
+          style: {
+            background: "var(--surface)",
+            color: "var(--text)",
+            border: "1px solid var(--border-strong)",
+            borderRadius: "10px",
+            boxShadow: "var(--shadow-elevated)",
+            fontFamily: "var(--font-sans)",
+          },
+        }}
+      />
     </ThemeContext.Provider>
   );
 }

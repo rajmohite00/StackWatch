@@ -44,20 +44,34 @@ export function ComparisonChart({ comparison }: { comparison: DeploymentComparis
     <div className="h-[220px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-          <XAxis dataKey="metric" tick={{ fontSize: 12, fill: "var(--text-muted)" }} />
-          <YAxis tick={{ fontSize: 12, fill: "var(--text-muted)" }} unit=" ms" width={64} />
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis
+            dataKey="metric"
+            tick={{ fontSize: 11, fill: "var(--text-subtle)", fontFamily: "var(--font-mono)" }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            tick={{ fontSize: 11, fill: "var(--text-subtle)", fontFamily: "var(--font-mono)" }}
+            unit=" ms"
+            width={64}
+            axisLine={false}
+            tickLine={false}
+          />
           <Tooltip
+            cursor={{ fill: "var(--surface-raised)" }}
             contentStyle={{
               backgroundColor: "var(--surface)",
               borderColor: "var(--border)",
-              borderRadius: "8px",
+              borderRadius: "10px",
               fontSize: "12px",
+              boxShadow: "var(--shadow-elevated)",
             }}
+            labelStyle={{ color: "var(--text)" }}
           />
-          <Legend wrapperStyle={{ fontSize: "12px" }} />
-          <Bar dataKey="before" name="Before" fill="var(--text-muted)" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="after" name="After" fill={afterColor} radius={[4, 4, 0, 0]} />
+          <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: "12px", color: "var(--text-muted)" }} />
+          <Bar dataKey="before" name="Before" fill="var(--border-strong)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+          <Bar dataKey="after" name="After" fill={afterColor} radius={[4, 4, 0, 0]} maxBarSize={28} />
         </BarChart>
       </ResponsiveContainer>
     </div>

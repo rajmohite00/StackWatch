@@ -1,48 +1,82 @@
 "use client";
 
+import { useId } from "react";
+import type { MonitorStatusValue } from "@/components/status/status-dot";
+
 export type SparklineProps = {
   points: number[];
+  /** Colours the live point at the end of the trace. */
+  status?: MonitorStatusValue;
+  width?: number;
+  height?: number;
 };
 
-export function Sparkline({ points }: SparklineProps) {
-  if (points.length < 2) {
-    return <span className="text-xs text-muted">—</span>;
+const STATUS_COLOR: Record<MonitorStatusValue, string> = {
+  up: "var(--status-up)",
+  degraded: "var(--status-degraded)",
+  down: "var(--status-down)",
+  paused: "var(--status-paused)",
+  unknown: "var(--status-paused)",
+};
+
+/**
+ * Latency trace in a neutral ink. The last check ends in a dot coloured by the
+ * current status, so the trace reads like a live instrument.
+ */
+export function Sparkline({ points, status = "unknown", width = 112, height = 32 }: SparklineProps) {
+  const gradId = useId().replace(/:/g, "");
+
+  const values = points.filter((v) => Number.isFinite(v));
+  if (values.length < 2) {
+    return <span className="font-mono text-xs text-subtle">No data</span>;
   }
-  const width = 88;
-  const height = 28;
-  const min = Math.min(...points);
-  const max = Math.max(...points);
+
+  const pad = 3;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
   const span = Math.max(1, max - min);
+  const toY = (v: number) => height - pad - ((v - min) / span) * (height - pad * 2);
+  const toX = (i: number) => pad + (i / (values.length - 1)) * (width - pad * 2);
 
-  const coords = points
-    .map((val, idx) => {
-      const x = (idx / (points.length - 1)) * width;
-      const y = height - 4 - ((val - min) / span) * (height - 8);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-
-  // Build fill polygon by closing at bottom
-  const firstX = "0";
-  const lastX = width.toFixed(1);
-  const bottomY = (height - 2).toFixed(1);
-  const firstY = points.length > 0 ? (height - 4 - ((points[0] - min) / span) * (height - 8)).toFixed(1) : bottomY;
-  const lastYVal = points.length > 0 ? (height - 4 - ((points[points.length - 1] - min) / span) * (height - 8)).toFixed(1) : bottomY;
-
-  const fillPath = `${firstX},${firstY} ${coords} ${lastX},${lastYVal} ${lastX},${bottomY} ${firstX},${bottomY}`;
-
-  const gradId = "sp-grad";
+  // Smooth the trace with simple cubic segments.
+  let d = `M ${toX(0).toFixed(1)} ${toY(values[0]).toFixed(1)}`;
+  for (let i = 1; i < values.length; i++) {
+    const x0 = toX(i - 1);
+    const y0 = toY(values[i - 1]);
+    const x1 = toX(i);
+    const y1 = toY(values[i]);
+    const cx = (x0 + x1) / 2;
+    d += ` C ${cx.toFixed(1)} ${y0.toFixed(1)}, ${cx.toFixed(1)} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  }
+  const lastX = toX(values.length - 1);
+  const lastY = toY(values[values.length - 1]);
+  const area = `${d} L ${lastX.toFixed(1)} ${height} L ${toX(0).toFixed(1)} ${height} Z`;
 
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      aria-hidden="true"
+      className="shrink-0 overflow-visible"
+    >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.2" />
-          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+          <stop offset="0%" stopColor="var(--text)" stopOpacity="0.08" />
+          <stop offset="100%" stopColor="var(--text)" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <polygon fill={`url(#${gradId})`} points={fillPath} />
-      <polyline fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" points={coords} />
+      <path d={area} fill={`url(#${gradId})`} />
+      <path
+        d={d}
+        fill="none"
+        stroke="var(--text-subtle)"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <circle cx={lastX} cy={lastY} r="4.5" fill={STATUS_COLOR[status]} opacity="0.18" />
+      <circle cx={lastX} cy={lastY} r="2.25" fill={STATUS_COLOR[status]} />
     </svg>
   );
 }

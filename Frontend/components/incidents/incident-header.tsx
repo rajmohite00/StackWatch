@@ -9,6 +9,7 @@ import { IncidentStatusBadge } from "@/components/status/incident-status-badge";
 import { SeverityBadge } from "@/components/status/severity-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -80,7 +81,7 @@ export function IncidentHeader({
               {TYPE_LABELS[incident.type] ?? incident.type}
             </Badge>
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-text">{incident.title}</h1>
+          <h1 className="text-xl font-medium tracking-[-0.01em] text-text">{incident.title}</h1>
           {incident.summary && (
             <p className="max-w-3xl text-sm text-muted">{incident.summary}</p>
           )}
@@ -221,6 +222,7 @@ export function IncidentHeader({
                 Cancel
               </Button>
               <Button type="submit" disabled={updating}>
+                {updating && <Spinner />}
                 {updating ? "Resolving…" : "Resolve incident"}
               </Button>
             </DialogFooter>

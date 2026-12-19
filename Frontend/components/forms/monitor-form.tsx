@@ -7,6 +7,7 @@ import { AssertionEditor } from "@/components/forms/assertion-editor";
 import { HeaderEditor } from "@/components/forms/header-editor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -398,6 +399,7 @@ export function MonitorForm({
             Cancel
           </Button>
           <Button type="submit" disabled={submitting}>
+            {submitting && <Spinner />}
             {submitting ? "Saving…" : submitLabel}
           </Button>
         </div>

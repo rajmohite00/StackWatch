@@ -1,11 +1,11 @@
 "use client";
 
+import { FormSkeleton } from "@/components/feedback/loading-skeletons";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
 import { MonitorForm } from "@/components/forms/monitor-form";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   monitorDetailQueryOptions,
   monitorKeys,
@@ -21,7 +21,7 @@ export default function EditMonitorPage() {
   const monitorQuery = useQuery(monitorDetailQueryOptions(params.monitorId));
 
   if (monitorQuery.isLoading) {
-    return <Skeleton className="h-72 w-full" />;
+    return <FormSkeleton fields={6} />;
   }
   if (monitorQuery.error) {
     return <ErrorState error={monitorQuery.error} onRetry={() => void monitorQuery.refetch()} />;
@@ -33,7 +33,7 @@ export default function EditMonitorPage() {
     await updateMonitor(params.monitorId, payload);
     await queryClient.invalidateQueries({ queryKey: monitorKeys.detail(params.monitorId) });
     await queryClient.invalidateQueries({ queryKey: monitorKeys.list(params.projectId) });
-    toast.success("Monitor updated.");
+    toast.success("Monitor updated");
     router.push(`/o/${params.orgSlug}/projects/${params.projectId}/monitors/${params.monitorId}`);
   }
 

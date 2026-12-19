@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,7 +97,7 @@ export default function OrgBillingPage() {
         billing_email: billingEmail.trim() || null,
       });
       await queryClient.invalidateQueries({ queryKey: orgKeys.billing(org.id) });
-      toast.success("Billing contact updated.");
+      toast.success("Billing contact updated");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to update billing email.");
     } finally {
@@ -130,7 +131,7 @@ export default function OrgBillingPage() {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="default" className="uppercase">
+                  <Badge variant="default" className="capitalize">
                     {billing.plan_tier}
                   </Badge>
                   <Badge variant={billing.billing_status === "active" ? "success" : "warning"}>
@@ -154,6 +155,7 @@ export default function OrgBillingPage() {
                 </div>
                 {isOwner && (
                   <Button type="submit" variant="outline" disabled={savingEmail}>
+                    {savingEmail && <Spinner />}
                     {savingEmail ? "Saving…" : "Save email"}
                   </Button>
                 )}

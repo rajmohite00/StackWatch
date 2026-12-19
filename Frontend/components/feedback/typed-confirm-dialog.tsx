@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -72,6 +73,7 @@ export function TypedConfirmDialog({
               disabled={!matches || loading}
               onClick={() => void onConfirm()}
             >
+              {loading && <Spinner />}
               {loading ? "Processing…" : confirmLabel}
             </Button>
           </div>

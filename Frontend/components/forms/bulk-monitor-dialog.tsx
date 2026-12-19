@@ -246,7 +246,7 @@ export function BulkMonitorDialog({
           {errorMsg && (
             <p
               role="alert"
-              className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down"
+              className="sw-fade-in rounded-lg border border-status-down/20 bg-status-down-soft px-3 py-2.5 text-sm text-status-down"
             >
               {errorMsg}
             </p>

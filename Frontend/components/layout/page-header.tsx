@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 
 export type BreadcrumbItem = {
   label: string;
@@ -14,30 +15,30 @@ export type PageHeaderProps = {
 
 export function PageHeader({ title, description, breadcrumbs, actions }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-1.5">
         {breadcrumbs && breadcrumbs.length > 0 && (
-          <nav aria-label="Page breadcrumbs" className="flex items-center gap-1.5 text-xs font-medium text-muted">
+          <nav aria-label="Page breadcrumbs" className="flex flex-wrap items-center gap-1 text-[13px] text-subtle">
             {breadcrumbs.map((crumb, idx) => (
-              <span key={crumb.label} className="flex items-center gap-1.5">
-                {idx > 0 && <span className="text-border-strong">/</span>}
+              <span key={`${crumb.label}-${idx}`} className="flex items-center gap-1">
+                {idx > 0 && <ChevronRight className="h-3 w-3 text-subtle/70" strokeWidth={1.75} />}
                 {crumb.href ? (
-                  <Link href={crumb.href} className="transition-colors hover:text-accent">
+                  <Link href={crumb.href} className="transition-colors duration-150 hover:text-text">
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span className="font-semibold text-text">{crumb.label}</span>
+                  <span className="text-muted">{crumb.label}</span>
                 )}
               </span>
             ))}
           </nav>
         )}
-        <h1 className="truncate text-xl font-bold tracking-tight text-text sm:text-2xl">{title}</h1>
-        {description && <p className="text-sm text-muted leading-relaxed">{description}</p>}
+        <h1 className="truncate text-[22px] font-medium leading-tight tracking-[-0.015em] text-text sm:text-2xl">
+          {title}
+        </h1>
+        {description && <p className="max-w-2xl text-sm leading-5 text-muted">{description}</p>}
       </div>
-      {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 pt-0.5">{actions}</div>
-      )}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

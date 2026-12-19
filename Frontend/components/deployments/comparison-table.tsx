@@ -110,7 +110,7 @@ export function ComparisonTable({ comparison }: { comparison: DeploymentComparis
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-text">{comparison.monitor.name}</span>
-          <span className="rounded border border-border bg-background px-1.5 py-0.5 text-[11px] uppercase text-muted">
+          <span className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted">
             {comparison.phase}
           </span>
         </div>

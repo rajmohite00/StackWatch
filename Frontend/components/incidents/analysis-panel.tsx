@@ -133,7 +133,7 @@ export function AnalysisPanel({
       await queryClient.invalidateQueries({
         queryKey: suggestionKeys.incidentList(incidentId),
       });
-      toast.success("Code suggestion queued.");
+      toast.success("Code suggestion queued");
       router.push(`/o/${orgSlug}/suggestions/${created.id}`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to generate code suggestion.");
@@ -151,7 +151,7 @@ export function AnalysisPanel({
         comment: feedbackComment.trim() || null,
       });
       await queryClient.invalidateQueries({ queryKey: aiKeys.incidentAnalyses(incidentId) });
-      toast.success("Feedback recorded.");
+      toast.success("Feedback recorded");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to save feedback.");
     } finally {
@@ -385,17 +385,17 @@ export function AnalysisPanel({
             )}
 
             <div className="space-y-1.5">
-              <h3 className="text-xs font-medium uppercase tracking-wider text-muted">Summary</h3>
+              <h3 className="text-xs text-subtle">Summary</h3>
               <SafeMarkdown content={result.summary} />
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="text-xs font-medium uppercase tracking-wider text-muted">Impact</h3>
+              <h3 className="text-xs text-subtle">Impact</h3>
               <SafeMarkdown content={result.impact} className="text-sm text-muted" />
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
+              <h3 className="text-xs text-subtle">
                 Possible causes ({result.hypotheses.length})
               </h3>
               <div className="space-y-3">
@@ -499,7 +499,7 @@ export function AnalysisPanel({
 
             {(result.recommended_actions ?? []).length > 0 && (
               <div className="space-y-2">
-                <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
+                <h3 className="text-xs text-subtle">
                   Recommended actions
                 </h3>
                 <ul className="space-y-2">
@@ -510,7 +510,7 @@ export function AnalysisPanel({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-medium text-text">{act.title}</span>
-                        <Badge variant="secondary" className="uppercase">
+                        <Badge variant="secondary" className="capitalize">
                           {act.priority}
                         </Badge>
                       </div>
@@ -535,7 +535,7 @@ export function AnalysisPanel({
 
             {(result.missing_evidence ?? []).length > 0 && (
               <div className="space-y-1.5">
-                <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
+                <h3 className="text-xs text-subtle">
                   Missing evidence
                 </h3>
                 <ul className="list-disc space-y-0.5 pl-4 text-xs text-muted">

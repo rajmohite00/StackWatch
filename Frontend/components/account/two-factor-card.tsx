@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/feedback/loading-skeletons";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, ShieldCheck } from "lucide-react";
@@ -7,6 +8,7 @@ import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,7 +52,7 @@ export function TwoFactorCard() {
       const res = await setupTotp(setupPassword);
       setPendingSecret(res);
       setSetupPassword("");
-      toast.success("Scan or enter this secret key in your authenticator app.");
+      toast.success("Scan or enter this secret key in your authenticator app");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to start 2FA setup.");
     } finally {
@@ -67,7 +69,7 @@ export function TwoFactorCard() {
       setConfirmCode("");
       setRecoveryCodes(res.recovery_codes);
       await refreshStatus();
-      toast.success("Two-factor authentication enabled.");
+      toast.success("Two-factor authentication enabled");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Invalid verification code.");
     } finally {
@@ -100,7 +102,7 @@ export function TwoFactorCard() {
       setDisableCode("");
       setRecoveryCodes(null);
       await refreshStatus();
-      toast.success("Two-factor authentication disabled.");
+      toast.success("Two-factor authentication disabled");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to disable 2FA.");
     } finally {
@@ -113,7 +115,7 @@ export function TwoFactorCard() {
       await navigator.clipboard.writeText(text);
       toast.success(`${label} copied.`);
     } catch {
-      toast.error("Unable to copy to clipboard.");
+      toast.error("Unable to copy to clipboard");
     }
   }
 
@@ -139,7 +141,7 @@ export function TwoFactorCard() {
       </CardHeader>
       <CardContent className="space-y-5">
         {statusQuery.isLoading ? (
-          <div className="h-24 animate-pulse rounded-md bg-background" />
+          <ListSkeleton rows={2} />
         ) : statusQuery.error ? (
           <ErrorState error={statusQuery.error} onRetry={() => void statusQuery.refetch()} />
         ) : recoveryCodes ? (
@@ -279,6 +281,7 @@ export function TwoFactorCard() {
 
             <div className="flex gap-2">
               <Button type="submit" disabled={busy}>
+                {busy && <Spinner />}
                 {busy ? "Activating…" : "Verify and enable 2FA"}
               </Button>
               <Button

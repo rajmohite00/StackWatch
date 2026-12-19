@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,7 +33,7 @@ export default function ForgotPasswordPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Reset your password</CardTitle>
+        <CardTitle className="text-xl tracking-[-0.01em]">Reset your password</CardTitle>
         <CardDescription>
           Enter your email address and we will send a password reset link if an account exists.
         </CardDescription>
@@ -51,7 +52,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             {errorMsg && (
-              <p role="alert" className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down">
+              <p role="alert" className="sw-fade-in rounded-lg border border-status-down/20 bg-status-down-soft px-3 py-2.5 text-sm text-status-down">
                 {errorMsg}
               </p>
             )}
@@ -66,6 +67,7 @@ export default function ForgotPasswordPage() {
               />
             </div>
             <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting && <Spinner />}
               {submitting ? "Sending link…" : "Send reset link"}
             </Button>
             <p className="text-center text-sm text-muted">

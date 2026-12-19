@@ -6,7 +6,9 @@ import { Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormSkeleton } from "@/components/feedback/loading-skeletons";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/errors";
@@ -52,7 +54,7 @@ function LoginForm() {
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
       } else {
-        toast.error("Unable to sign in right now.");
+        toast.error("Unable to sign in right now");
       }
     } finally {
       setSubmitting(false);
@@ -71,7 +73,7 @@ function LoginForm() {
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
       } else {
-        toast.error("Unable to verify two-factor code.");
+        toast.error("Unable to verify two-factor code");
       }
     } finally {
       setSubmitting(false);
@@ -82,7 +84,7 @@ function LoginForm() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Two-factor verification</CardTitle>
+          <CardTitle className="text-xl tracking-[-0.01em]">Two-factor verification</CardTitle>
           <CardDescription>
             Enter the 6-digit code from your authenticator app or one of your recovery codes
             (`XXXX-XXXX`).
@@ -93,7 +95,7 @@ function LoginForm() {
             {errorMsg && (
               <p
                 role="alert"
-                className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down"
+                className="sw-fade-in rounded-lg border border-status-down/20 bg-status-down-soft px-3 py-2.5 text-sm text-status-down"
               >
                 {errorMsg}
               </p>
@@ -111,6 +113,7 @@ function LoginForm() {
               />
             </div>
             <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting && <Spinner />}
               {submitting ? "Verifying…" : "Verify and sign in"}
             </Button>
             <Button
@@ -134,7 +137,7 @@ function LoginForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sign in</CardTitle>
+        <CardTitle className="text-xl tracking-[-0.01em]">Sign in</CardTitle>
         <CardDescription>Enter your email and password to access your workspaces.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -142,7 +145,7 @@ function LoginForm() {
           {errorMsg && (
             <p
               role="alert"
-              className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down"
+              className="sw-fade-in rounded-lg border border-status-down/20 bg-status-down-soft px-3 py-2.5 text-sm text-status-down"
             >
               {errorMsg}
             </p>
@@ -175,6 +178,7 @@ function LoginForm() {
             />
           </div>
           <Button type="submit" className="w-full" disabled={submitting}>
+            {submitting && <Spinner />}
             {submitting ? "Signing in…" : "Sign in"}
           </Button>
           <p className="text-center text-sm text-muted">
@@ -191,7 +195,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<Card className="h-72 animate-pulse" />}>
+    <Suspense fallback={<FormSkeleton fields={2} />}>
       <LoginForm />
     </Suspense>
   );

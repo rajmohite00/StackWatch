@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,7 +45,7 @@ export default function OrgGeneralSettingsPage() {
     try {
       const updated = await updateOrganization(org.id, { name, slug });
       await queryClient.invalidateQueries({ queryKey: authKeys.me });
-      toast.success("Organization updated.");
+      toast.success("Organization updated");
       if (updated.slug !== org.slug) {
         router.replace(`/o/${updated.slug}/settings/general`);
       }
@@ -61,7 +62,7 @@ export default function OrgGeneralSettingsPage() {
     try {
       await deleteOrganization(org.id, org.slug);
       await queryClient.invalidateQueries({ queryKey: authKeys.me });
-      toast.success("Organization deletion scheduled.");
+      toast.success("Organization deletion scheduled");
       setDeleteOpen(false);
       router.push("/account/profile");
     } catch (err) {
@@ -109,6 +110,7 @@ export default function OrgGeneralSettingsPage() {
             </div>
             {canEdit && (
               <Button type="submit" disabled={saving}>
+                {saving && <Spinner />}
                 {saving ? "Saving…" : "Save changes"}
               </Button>
             )}

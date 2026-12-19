@@ -1,5 +1,10 @@
-import { OverviewSkeleton } from "@/components/feedback/loading-skeletons";
+import { OverviewSkeleton, PageHeaderSkeleton } from "@/components/feedback/loading-skeletons";
 
 export default function OrgLoading() {
-  return <OverviewSkeleton />;
+  return (
+    <div className="space-y-8">
+      <PageHeaderSkeleton />
+      <OverviewSkeleton />
+    </div>
+  );
 }

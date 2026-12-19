@@ -6,15 +6,16 @@ import {
   Activity,
   AlertTriangle,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   FileBarChart,
   FolderGit2,
   GitBranch,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
+  type LucideIcon,
 } from "lucide-react";
+import { BrandMark } from "@/components/layout/brand";
 import { OrgSwitcher } from "@/components/layout/org-switcher";
-import { Separator } from "@/components/ui/separator";
 import type { OrgWithRoleRead } from "@/lib/api/queries/auth";
 import { can, type OrgRole } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,55 @@ export type SidebarProps = {
   onNavigate?: () => void;
 };
 
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+};
+
+function NavLink({
+  item,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      title={collapsed ? item.label : undefined}
+      aria-current={item.active ? "page" : undefined}
+      className={cn(
+        "group flex h-8 items-center gap-2.5 rounded-lg border px-2 text-sm",
+        "transition-[background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        collapsed && "justify-center px-0",
+        item.active
+          ? "border-border bg-sidebar-active-bg font-medium text-sidebar-active-text shadow-[var(--shadow-card),var(--highlight-top)]"
+          : "border-transparent text-muted hover:bg-sidebar-active-bg/60 hover:text-text"
+      )}
+    >
+      <Icon
+        className={cn(
+          "h-4 w-4 shrink-0 transition-colors duration-150",
+          item.active ? "text-text" : "text-subtle group-hover:text-muted"
+        )}
+        strokeWidth={1.5}
+      />
+      {!collapsed && <span className="truncate">{item.label}</span>}
+    </Link>
+  );
+}
+
+function SectionLabel({ children, collapsed }: { children: React.ReactNode; collapsed: boolean }) {
+  if (collapsed) return <div className="mx-auto my-3 h-px w-6 bg-border" aria-hidden="true" />;
+  return <p className="px-2 pt-5 pb-1.5 text-xs text-subtle">{children}</p>;
+}
+
 export function Sidebar({
   orgSlug,
   role,
@@ -36,122 +86,143 @@ export function Sidebar({
   onToggleCollapse,
   onNavigate,
 }: SidebarProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
   const base = `/o/${orgSlug}`;
 
-  const primaryItems = [
-    { href: base, label: "Overview", icon: Activity, exact: true },
-    { href: `${base}/projects`, label: "Projects", icon: FolderGit2, exact: false },
-    { href: `${base}/incidents`, label: "Incidents", icon: AlertTriangle, exact: false },
-    { href: `${base}/reports`, label: "Reports", icon: FileBarChart, exact: false },
+  const isActive = (href: string, exact: boolean, prefix?: string) =>
+    exact
+      ? pathname === href
+      : pathname === href || pathname.startsWith(`${prefix ?? href}/`);
+
+  const primaryItems: NavItem[] = [
+    { href: base, label: "Overview", icon: Activity, active: isActive(base, true) },
+    {
+      href: `${base}/projects`,
+      label: "Projects",
+      icon: FolderGit2,
+      active: isActive(`${base}/projects`, false),
+    },
+    {
+      href: `${base}/incidents`,
+      label: "Incidents",
+      icon: AlertTriangle,
+      active: isActive(`${base}/incidents`, false),
+    },
+    {
+      href: `${base}/reports`,
+      label: "Reports",
+      icon: FileBarChart,
+      active: isActive(`${base}/reports`, false),
+    },
   ];
 
-  const secondaryItems = [
-    {
-      href: `${base}/integrations`,
-      label: "Integrations",
-      icon: GitBranch,
-      visible: can(role, "manage_integrations"),
-    },
-    {
-      href: can(role, "manage_members") ? `${base}/settings/general` : `${base}/settings/notifications`,
-      label: "Settings",
-      icon: Settings,
-      visible: can(role, "manage_monitors"),
-      matchPrefix: `${base}/settings`,
-    },
-  ].filter((item) => item.visible);
+  const settingsHref = can(role, "manage_members")
+    ? `${base}/settings/general`
+    : `${base}/settings/notifications`;
+
+  const secondaryItems: NavItem[] = [
+    ...(can(role, "manage_integrations")
+      ? [
+          {
+            href: `${base}/integrations`,
+            label: "Integrations",
+            icon: GitBranch,
+            active: isActive(`${base}/integrations`, false),
+          },
+        ]
+      : []),
+    ...(can(role, "manage_monitors")
+      ? [
+          {
+            href: settingsHref,
+            label: "Settings",
+            icon: Settings,
+            active: pathname === settingsHref || pathname.startsWith(`${base}/settings/`),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex h-full flex-col bg-sidebar-bg">
-      {/* Brand + org switcher */}
-      <div className="flex items-center justify-between gap-2 px-3 py-3">
-        <div className="min-w-0 flex-1">
-          <OrgSwitcher organizations={organizations} activeSlug={orgSlug} collapsed={collapsed} />
-        </div>
-        {onToggleCollapse && (
+      {/* Brand */}
+      <div
+        className={cn(
+          "flex h-14 shrink-0 items-center gap-2 px-4",
+          collapsed ? "justify-center px-0" : "justify-between"
+        )}
+      >
+        <Link
+          href={base}
+          onClick={onNavigate}
+          className="flex min-w-0 items-center gap-2 rounded-md"
+          aria-label="StackWatch overview"
+        >
+          <BrandMark />
+          {!collapsed && (
+            <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-text">
+              StackWatch
+            </span>
+          )}
+        </Link>
+        {onToggleCollapse && !collapsed && (
           <button
             type="button"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label="Collapse sidebar"
             onClick={onToggleCollapse}
-            className="hidden rounded-lg p-1.5 text-muted transition-colors hover:bg-background hover:text-text lg:inline-flex"
+            className="hidden h-7 w-7 items-center justify-center rounded-md text-subtle transition-colors duration-150 hover:bg-sidebar-active-bg hover:text-text lg:inline-flex"
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} />
           </button>
         )}
       </div>
 
-      <Separator />
+      {/* Organization */}
+      <div className={cn("px-3", collapsed && "px-2")}>
+        <OrgSwitcher organizations={organizations} activeSlug={orgSlug} collapsed={collapsed} />
+      </div>
 
-      {/* Primary nav */}
-      <nav className="flex-1 space-y-0.5 px-2 py-3" aria-label="Workspace navigation">
-        {primaryItems.map((item) => {
-          const Icon = item.icon;
-          const active = item.exact
-            ? pathname === item.href
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-all duration-100 active:scale-[0.98]",
-                active
-                  ? "bg-sidebar-active-bg text-sidebar-active-text shadow-sm"
-                  : "text-muted hover:bg-background hover:text-text hover:shadow-sm"
-              )}
-            >
-              <Icon
-                className={cn("h-4.5 w-4.5 shrink-0", active ? "text-sidebar-active-text" : "")}
-                strokeWidth={active ? 2.25 : 1.75}
-              />
-              {!collapsed && <span>{item.label}</span>}
-            </Link>
-          );
-        })}
+      {/* Navigation */}
+      <nav
+        className={cn("flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}
+        aria-label="Workspace navigation"
+      >
+        <SectionLabel collapsed={collapsed}>Workspace</SectionLabel>
+        <div className="space-y-0.5">
+          {primaryItems.map((item) => (
+            <NavLink key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
+          ))}
+        </div>
 
-        {secondaryItems.length > 0 && <div className="py-1"><Separator /></div>}
-
-        {secondaryItems.map((item) => {
-          const Icon = item.icon;
-          const prefix = item.matchPrefix ?? item.href;
-          const active = pathname === item.href || pathname.startsWith(`${prefix}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-all duration-100 active:scale-[0.98]",
-                active
-                  ? "bg-sidebar-active-bg text-sidebar-active-text shadow-sm"
-                  : "text-muted hover:bg-background hover:text-text hover:shadow-sm"
-              )}
-            >
-              <Icon
-                className={cn("h-4.5 w-4.5 shrink-0", active ? "text-sidebar-active-text" : "")}
-                strokeWidth={active ? 2.25 : 1.75}
-              />
-              {!collapsed && <span>{item.label}</span>}
-            </Link>
-          );
-        })}
+        {secondaryItems.length > 0 && (
+          <>
+            <SectionLabel collapsed={collapsed}>Manage</SectionLabel>
+            <div className="space-y-0.5">
+              {secondaryItems.map((item) => (
+                <NavLink key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
+              ))}
+            </div>
+          </>
+        )}
       </nav>
 
-      {/* Bottom help link */}
-      <div className="border-t border-border p-2">
-        <Link
-          href="/docs"
-          onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-muted transition-all duration-100 hover:bg-background hover:text-text hover:shadow-sm active:scale-[0.98]"
-          title={collapsed ? "Docs & Help" : undefined}
-        >
-          <BookOpen className="h-4.5 w-4.5 shrink-0" strokeWidth={1.75} />
-          {!collapsed && <span>Docs &amp; Help</span>}
-        </Link>
+      {/* Footer */}
+      <div className={cn("space-y-0.5 border-t border-border p-3", collapsed && "p-2")}>
+        <NavLink
+          item={{ href: "/docs", label: "Docs and help", icon: BookOpen, active: false }}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+        />
+        {onToggleCollapse && collapsed && (
+          <button
+            type="button"
+            aria-label="Expand sidebar"
+            onClick={onToggleCollapse}
+            className="hidden h-8 w-full items-center justify-center rounded-lg text-subtle transition-colors duration-150 hover:bg-sidebar-active-bg hover:text-text lg:flex"
+          >
+            <PanelLeftOpen className="h-4 w-4" strokeWidth={1.5} />
+          </button>
+        )}
       </div>
     </div>
   );

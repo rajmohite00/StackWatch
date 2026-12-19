@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorState } from "@/components/feedback/error-state";
+import { DetailSkeleton, PageHeaderSkeleton } from "@/components/feedback/loading-skeletons";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProjectTabs } from "@/components/layout/project-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,10 +15,16 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
 
   if (projectQuery.isLoading) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-64 w-full" />
+      <div className="space-y-6">
+        <div className="space-y-4">
+          <PageHeaderSkeleton withAction={false} />
+          <div className="flex gap-4 border-b border-border pb-2.5">
+            {[64, 72, 92, 60].map((w) => (
+              <Skeleton key={w} className="h-3.5" style={{ width: w }} />
+            ))}
+          </div>
+        </div>
+        <DetailSkeleton withHeader={false} />
       </div>
     );
   }

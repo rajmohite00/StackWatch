@@ -1,5 +1,6 @@
 "use client";
 
+import { DetailSkeleton, ListSkeleton } from "@/components/feedback/loading-skeletons";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -13,8 +14,8 @@ import { IncidentHeader } from "@/components/incidents/incident-header";
 import { IncidentTimeline } from "@/components/incidents/incident-timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveOrg } from "@/hooks/use-active-org";
 import { ApiError } from "@/lib/api/errors";
@@ -43,7 +44,7 @@ export default function IncidentDetailPage() {
   const suggestionsQuery = useQuery(incidentSuggestionsQueryOptions(params.incidentId));
 
   if (incidentQuery.isLoading) {
-    return <Skeleton className="h-72 w-full" />;
+    return <DetailSkeleton />;
   }
   if (incidentQuery.error) {
     return (
@@ -88,7 +89,7 @@ export default function IncidentDetailPage() {
       await addIncidentNote(incident.id, noteText.trim());
       setNoteText("");
       await queryClient.invalidateQueries({ queryKey: incidentKeys.events(incident.id) });
-      toast.success("Note added.");
+      toast.success("Note added");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to add note.");
     } finally {
@@ -166,7 +167,7 @@ export default function IncidentDetailPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               {eventsQuery.isLoading ? (
-                <Skeleton className="h-36 w-full" />
+                <ListSkeleton rows={3} />
               ) : eventsQuery.error ? (
                 <ErrorState
                   error={eventsQuery.error}
@@ -197,6 +198,7 @@ export default function IncidentDetailPage() {
                       size="sm"
                       disabled={addingNote || !noteText.trim()}
                     >
+                      {addingNote && <Spinner />}
                       {addingNote ? "Adding note…" : "Add note"}
                     </Button>
                   </div>
@@ -253,7 +255,7 @@ export default function IncidentDetailPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {suggestionsQuery.isLoading ? (
-                <Skeleton className="h-20 w-full" />
+                <ListSkeleton rows={1} />
               ) : (suggestionsQuery.data ?? []).length === 0 ? (
                 <p className="text-xs text-muted">
                   No code suggestions generated for this incident yet.

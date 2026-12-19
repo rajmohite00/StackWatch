@@ -1,5 +1,5 @@
-import { OverviewSkeleton } from "@/components/feedback/loading-skeletons";
+import { DetailSkeleton } from "@/components/feedback/loading-skeletons";
 
-export default function ProjectDetailLoading() {
-  return <OverviewSkeleton />;
+export default function ProjectLoading() {
+  return <DetailSkeleton withHeader={false} />;
 }

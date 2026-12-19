@@ -31,7 +31,7 @@ export function DataTable<T>({
   empty,
 }: DataTableProps<T>) {
   if (loading) {
-    return <TableSkeleton />;
+    return <TableSkeleton columns={columns.length} />;
   }
 
   if (rows.length === 0 && empty) {
@@ -39,15 +39,15 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
+    <div className="sw-fade-in min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="border-border bg-surface-raised">
+            <TableRow className="border-border bg-surface-raised/60 hover:bg-surface-raised/60">
               {columns.map((col) => (
                 <TableHead
                   key={col.key}
-                  className={`whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted ${col.className ?? ""}`}
+                  className={`whitespace-nowrap text-xs font-medium text-subtle ${col.className ?? ""}`}
                 >
                   {col.header}
                 </TableHead>
@@ -58,7 +58,7 @@ export function DataTable<T>({
             {rows.map((row) => (
               <TableRow
                 key={rowKey(row)}
-                className="border-border transition-all duration-100 hover:bg-surface-raised hover:shadow-sm"
+                className="border-border"
               >
                 {columns.map((col) => (
                   <TableCell key={col.key} className={col.className}>

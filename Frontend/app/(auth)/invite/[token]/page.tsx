@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError } from "@/lib/api/errors";
@@ -39,12 +40,12 @@ export default function AcceptInvitePage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Organization invitation</CardTitle>
+        <CardTitle className="text-xl tracking-[-0.01em]">Organization invitation</CardTitle>
         <CardDescription>Accept this invitation to join the organization.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {errorMsg && (
-          <p role="alert" className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down">
+          <p role="alert" className="sw-fade-in rounded-lg border border-status-down/20 bg-status-down-soft px-3 py-2.5 text-sm text-status-down">
             {errorMsg}
           </p>
         )}
@@ -56,6 +57,7 @@ export default function AcceptInvitePage() {
               Signed in as <span className="font-medium text-text">{user.email}</span>.
             </p>
             <Button type="button" className="w-full" disabled={accepting} onClick={() => void handleAccept()}>
+              {accepting && <Spinner />}
               {accepting ? "Joining…" : "Accept invitation"}
             </Button>
           </div>

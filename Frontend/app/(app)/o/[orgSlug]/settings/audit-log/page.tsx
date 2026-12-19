@@ -53,7 +53,7 @@ export default function AuditLogSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Shield className="h-5 w-5 text-muted" />
-            <span>Audit Log</span>
+            <span>Audit log</span>
           </CardTitle>
           <CardDescription>
             Only organization owners and admins can inspect security and configuration audit events.
@@ -135,7 +135,7 @@ export default function AuditLogSettingsPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-text">Audit Log</h1>
+        <h1 className="text-2xl font-medium tracking-[-0.015em] text-text">Audit log</h1>
         <p className="text-sm text-muted">
           Append-only record of security-relevant actions across {org.name} (retained for 1 year).
         </p>

@@ -11,6 +11,7 @@ import { RelativeTime } from "@/components/feedback/relative-time";
 import { TypedConfirmDialog } from "@/components/feedback/typed-confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -188,7 +189,7 @@ export default function ProjectSettingsPage() {
         ...(isAdmin ? { ai_enabled: aiEnabled } : {}),
       });
       await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
-      toast.success("Project updated.");
+      toast.success("Project updated");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to update project.");
     } finally {
@@ -207,7 +208,7 @@ export default function ProjectSettingsPage() {
         public_status_description: publicStatusDescription.trim() || null,
       });
       await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
-      toast.success("Public status page settings saved.");
+      toast.success("Public status page settings saved");
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Failed to save public status page settings."
@@ -236,7 +237,7 @@ export default function ProjectSettingsPage() {
         },
       });
       await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
-      toast.success("Regression thresholds updated.");
+      toast.success("Regression thresholds updated");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to save regression thresholds.");
     } finally {
@@ -249,7 +250,7 @@ export default function ProjectSettingsPage() {
     try {
       await updateProject(params.projectId, { regression_thresholds: null });
       await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
-      toast.success("Regression thresholds reset to platform defaults.");
+      toast.success("Regression thresholds reset to platform defaults");
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Failed to reset regression thresholds."
@@ -271,7 +272,7 @@ export default function ProjectSettingsPage() {
         deployment_workflow_name: deploymentWorkflow.trim() || null,
       });
       await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
-      toast.success("Repository connection updated.");
+      toast.success("Repository connection updated");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to connect repository.");
     } finally {
@@ -288,7 +289,7 @@ export default function ProjectSettingsPage() {
       setDeploymentBranch("");
       setDeploymentWorkflow("");
       await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
-      toast.success("Repository disconnected.");
+      toast.success("Repository disconnected");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to disconnect repository.");
     } finally {
@@ -307,7 +308,7 @@ export default function ProjectSettingsPage() {
       });
       setCodeAck(false);
       await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
-      toast.success("Source code access granted.");
+      toast.success("Source code access granted");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to grant code access.");
     } finally {
@@ -320,7 +321,7 @@ export default function ProjectSettingsPage() {
     try {
       await revokeProjectCodeAccess(params.projectId);
       await queryClient.invalidateQueries({ queryKey: projectKeys.detail(params.projectId) });
-      toast.success("Source code access revoked and cached tokens purged.");
+      toast.success("Source code access revoked and cached tokens purged");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to revoke code access.");
     } finally {
@@ -352,7 +353,7 @@ export default function ProjectSettingsPage() {
       await queryClient.invalidateQueries({
         queryKey: projectKeys.deployTokens(params.projectId),
       });
-      toast.success("Deploy token revoked.");
+      toast.success("Deploy token revoked");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to revoke token.");
     }
@@ -361,13 +362,13 @@ export default function ProjectSettingsPage() {
   async function handleCreateMaintenanceWindow(e: React.FormEvent) {
     e.preventDefault();
     if (!maintStartsAt || !maintEndsAt) {
-      toast.error("Please select start and end times.");
+      toast.error("Please select start and end times");
       return;
     }
     const startDate = new Date(maintStartsAt);
     const endDate = new Date(maintEndsAt);
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
-      toast.error("End time must be after start time.");
+      toast.error("End time must be after start time");
       return;
     }
     setSavingMaint(true);
@@ -385,7 +386,7 @@ export default function ProjectSettingsPage() {
       setMaintTitle("");
       setMaintReason("");
       setMaintMonitorIds([]);
-      toast.success("Maintenance window scheduled.");
+      toast.success("Maintenance window scheduled");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to schedule maintenance window.");
     } finally {
@@ -399,7 +400,7 @@ export default function ProjectSettingsPage() {
       await queryClient.invalidateQueries({
         queryKey: projectKeys.maintenanceWindows(params.projectId),
       });
-      toast.success("Maintenance window removed.");
+      toast.success("Maintenance window removed");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to remove maintenance window.");
     }
@@ -413,7 +414,7 @@ export default function ProjectSettingsPage() {
         await queryClient.invalidateQueries({ queryKey: projectKeys.list(org.id) });
         await queryClient.invalidateQueries({ queryKey: projectKeys.overview(org.id) });
       }
-      toast.success("Project deleted.");
+      toast.success("Project deleted");
       setDeleteOpen(false);
       router.push(`/o/${params.orgSlug}/projects`);
     } catch (err) {
@@ -489,6 +490,7 @@ export default function ProjectSettingsPage() {
             </div>
             {canEdit && (
               <Button type="submit" disabled={saving}>
+                {saving && <Spinner />}
                 {saving ? "Saving…" : "Save changes"}
               </Button>
             )}
@@ -605,6 +607,7 @@ export default function ProjectSettingsPage() {
                 )}
 
                 <Button type="submit" disabled={savingRepo || !selectedRepoId}>
+                  {savingRepo && <Spinner />}
                   {savingRepo ? "Saving…" : "Save repository settings"}
                 </Button>
               </form>
@@ -647,6 +650,7 @@ export default function ProjectSettingsPage() {
                   disabled={savingCodeAccess}
                   onClick={() => void handleRevokeCodeAccess()}
                 >
+                  {savingCodeAccess && <Spinner />}
                   {savingCodeAccess ? "Revoking…" : "Revoke access"}
                 </Button>
               </div>
@@ -804,6 +808,7 @@ export default function ProjectSettingsPage() {
 
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={savingPublicStatus}>
+                  {savingPublicStatus && <Spinner />}
                   {savingPublicStatus ? "Saving…" : "Save status page settings"}
                 </Button>
                 {project.public_status_enabled && project.public_status_slug && (
@@ -909,6 +914,7 @@ export default function ProjectSettingsPage() {
                 </div>
               )}
               <Button type="submit" size="sm" disabled={savingMaint}>
+                {savingMaint && <Spinner />}
                 {savingMaint ? "Scheduling…" : "Schedule maintenance window"}
               </Button>
             </form>
@@ -1115,6 +1121,7 @@ export default function ProjectSettingsPage() {
             {isAdmin && (
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={savingThresholds}>
+                  {savingThresholds && <Spinner />}
                   {savingThresholds ? "Saving…" : "Save thresholds"}
                 </Button>
                 {project.regression_thresholds?.is_custom && (
@@ -1151,6 +1158,7 @@ export default function ProjectSettingsPage() {
                 onChange={(e) => setTokenName(e.target.value)}
               />
               <Button type="submit" disabled={creatingToken}>
+                {creatingToken && <Spinner />}
                 {creatingToken ? "Generating…" : "Generate token"}
               </Button>
             </form>

@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormSkeleton } from "@/components/feedback/loading-skeletons";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/errors";
@@ -37,7 +39,7 @@ function ResetPasswordForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Choose a new password</CardTitle>
+        <CardTitle className="text-xl tracking-[-0.01em]">Choose a new password</CardTitle>
         <CardDescription>All existing sessions will be signed out after resetting.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -52,7 +54,7 @@ function ResetPasswordForm() {
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             {errorMsg && (
-              <p role="alert" className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down">
+              <p role="alert" className="sw-fade-in rounded-lg border border-status-down/20 bg-status-down-soft px-3 py-2.5 text-sm text-status-down">
                 {errorMsg}
               </p>
             )}
@@ -69,6 +71,7 @@ function ResetPasswordForm() {
               />
             </div>
             <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting && <Spinner />}
               {submitting ? "Updating password…" : "Update password"}
             </Button>
           </form>
@@ -80,7 +83,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<Card className="h-64 animate-pulse" />}>
+    <Suspense fallback={<FormSkeleton fields={2} />}>
       <ResetPasswordForm />
     </Suspense>
   );

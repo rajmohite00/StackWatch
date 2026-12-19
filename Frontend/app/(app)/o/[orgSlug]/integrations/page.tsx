@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/feedback/loading-skeletons";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,7 +31,7 @@ import { can } from "@/lib/permissions";
 function InstallationRepositoriesList({ installation }: { installation: GithubInstallationRead }) {
   const reposQuery = useQuery(installationRepositoriesQueryOptions(installation.id));
   if (reposQuery.isLoading) {
-    return <Skeleton className="h-16 w-full" />;
+    return <ListSkeleton rows={2} />;
   }
   if (reposQuery.error || !reposQuery.data) {
     return <p className="text-xs text-muted">Unable to load repositories.</p>;
@@ -93,7 +94,7 @@ function IntegrationsContent() {
     if (githubStatus === "connected") {
       toast.success("GitHub installation connected. Syncing repositories…");
     } else if (githubStatus === "requested") {
-      toast.info("Waiting for GitHub organization owner approval.");
+      toast.info("Waiting for GitHub organization owner approval");
     } else if (githubError) {
       toast.error(`GitHub connection failed: ${githubError.replace(/_/g, " ")}`);
     }
@@ -136,7 +137,7 @@ function IntegrationsContent() {
         queryClient.invalidateQueries({ queryKey: githubKeys.installations(orgId) }),
         queryClient.invalidateQueries({ queryKey: githubKeys.repositories(instId) }),
       ]);
-      toast.success("Repository sync queued.");
+      toast.success("Repository sync queued");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to queue repository sync.");
     } finally {
@@ -201,7 +202,7 @@ function IntegrationsContent() {
       </div>
 
       {installationsQuery.isLoading ? (
-        <Skeleton className="h-48 w-full" />
+        <ListSkeleton rows={3} />
       ) : installationsQuery.error ? (
         <ErrorState
           error={installationsQuery.error}

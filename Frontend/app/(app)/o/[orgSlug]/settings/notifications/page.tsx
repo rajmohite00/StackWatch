@@ -94,7 +94,7 @@ export default function NotificationSettingsPage() {
     try {
       await createNotificationChannel(orgId, payload as ChannelCreateInput);
       await refreshAll();
-      toast.success("Notification channel created.");
+      toast.success("Notification channel created");
       setCreateOpen(false);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to create channel.");
@@ -109,7 +109,7 @@ export default function NotificationSettingsPage() {
     try {
       await updateNotificationChannel(editing.id, payload as ChannelUpdateInput);
       await refreshAll();
-      toast.success("Notification channel updated.");
+      toast.success("Notification channel updated");
       setEditing(null);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to update channel.");
@@ -147,7 +147,7 @@ export default function NotificationSettingsPage() {
     try {
       await deleteNotificationChannel(deletingTarget.id);
       await refreshAll();
-      toast.success("Notification channel deleted.");
+      toast.success("Notification channel deleted");
       setDeletingTarget(null);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to delete channel.");
@@ -192,7 +192,7 @@ export default function NotificationSettingsPage() {
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-text">{ch.name}</span>
-                        <Badge variant="secondary" className="uppercase">
+                        <Badge variant="secondary" className="capitalize">
                           {ch.type}
                         </Badge>
                       </div>

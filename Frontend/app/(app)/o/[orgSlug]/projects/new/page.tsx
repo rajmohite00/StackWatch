@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,7 +70,7 @@ export default function NewProjectPage() {
             {errorMsg && (
               <p
                 role="alert"
-                className="rounded-md border border-status-down/30 bg-status-down/10 p-2.5 text-sm text-status-down"
+                className="sw-fade-in rounded-lg border border-status-down/20 bg-status-down-soft px-3 py-2.5 text-sm text-status-down"
               >
                 {errorMsg}
               </p>
@@ -129,6 +130,7 @@ export default function NewProjectPage() {
                 <Link href={`/o/${orgSlug}/projects`}>Cancel</Link>
               </Button>
               <Button type="submit" disabled={submitting}>
+                {submitting && <Spinner />}
                 {submitting ? "Creating…" : "Create project"}
               </Button>
             </div>

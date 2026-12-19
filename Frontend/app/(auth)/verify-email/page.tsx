@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormSkeleton } from "@/components/feedback/loading-skeletons";
 import { ApiError } from "@/lib/api/errors";
 import { verifyEmail } from "@/lib/api/queries/auth";
 
@@ -39,7 +40,7 @@ function VerifyEmailContent() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Email verification</CardTitle>
+        <CardTitle className="text-xl tracking-[-0.01em]">Email verification</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className={status === "error" ? "text-sm text-status-down" : "text-sm text-text"}>
@@ -55,7 +56,7 @@ function VerifyEmailContent() {
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={<Card className="h-44 animate-pulse" />}>
+    <Suspense fallback={<FormSkeleton fields={1} />}>
       <VerifyEmailContent />
     </Suspense>
   );

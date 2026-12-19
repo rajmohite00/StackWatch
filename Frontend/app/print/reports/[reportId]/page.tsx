@@ -46,10 +46,10 @@ export default function PrintableReportPage() {
     <main className="mx-auto max-w-5xl space-y-6 bg-background p-6 text-text sm:p-10 print:bg-white print:p-0 print:text-black">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted">
+          <p className="text-xs text-subtle">
             StackWatch {report.type} Report
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight">{project_name}</h1>
+          <h1 className="text-2xl font-medium tracking-[-0.015em]">{project_name}</h1>
           <p className="font-mono text-xs text-muted">
             Range: {report.range_start.slice(0, 10)} → {report.range_end.slice(0, 10)} · Format:{" "}
             {report.format.toUpperCase()}
@@ -64,7 +64,7 @@ export default function PrintableReportPage() {
       <section className="grid gap-3 sm:grid-cols-3">
         {Object.entries(summary).map(([key, val]) => (
           <div key={key} className="rounded-lg border border-border bg-surface p-3 print:bg-white">
-            <p className="text-xs uppercase tracking-wider text-muted">{key.replace(/_/g, " ")}</p>
+            <p className="text-xs text-subtle first-letter:uppercase">{key.replace(/_/g, " ")}</p>
             <p className="mt-1 text-xl font-semibold text-text">
               {val == null ? "—" : String(val)}
             </p>
@@ -94,7 +94,7 @@ export default function PrintableReportPage() {
           <thead>
             <tr className="border-b border-border bg-surface print:bg-gray-100">
               {headers.map((col) => (
-                <th key={col} className="px-3 py-2 font-semibold uppercase tracking-wider text-muted">
+                <th key={col} className="px-3 py-2 font-medium text-muted">
                   {col.replace(/_/g, " ")}
                 </th>
               ))}

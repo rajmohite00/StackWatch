@@ -28,7 +28,7 @@ export function EvidenceList({ evidence, highlightedId }: EvidenceListProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
+      <div className="flex items-center gap-2 text-xs text-subtle">
         <FileSearch className="h-3.5 w-3.5" />
         <span>Evidence bundle ({evidence.length} items)</span>
       </div>

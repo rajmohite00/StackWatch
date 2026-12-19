@@ -1,5 +1,5 @@
-import { TableSkeleton } from "@/components/feedback/loading-skeletons";
+import { FormSkeleton } from "@/components/feedback/loading-skeletons";
 
 export default function SettingsLoading() {
-  return <TableSkeleton rows={5} />;
+  return <FormSkeleton fields={4} />;
 }

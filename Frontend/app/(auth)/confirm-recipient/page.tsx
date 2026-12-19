@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormSkeleton } from "@/components/feedback/loading-skeletons";
 import { ApiError } from "@/lib/api/errors";
 import { confirmNotificationRecipient } from "@/lib/api/queries/notifications";
 
@@ -41,7 +42,7 @@ function ConfirmRecipientContent() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Notification recipient confirmation</CardTitle>
+        <CardTitle className="text-xl tracking-[-0.01em]">Notification recipient confirmation</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-start gap-2.5">
@@ -70,7 +71,7 @@ function ConfirmRecipientContent() {
 
 export default function ConfirmRecipientPage() {
   return (
-    <Suspense fallback={<Card className="h-44 animate-pulse" />}>
+    <Suspense fallback={<FormSkeleton fields={1} />}>
       <ConfirmRecipientContent />
     </Suspense>
   );

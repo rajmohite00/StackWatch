@@ -1,5 +1,6 @@
 "use client";
 
+import { DetailSkeleton, TableSkeleton } from "@/components/feedback/loading-skeletons";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -14,7 +15,6 @@ import { VerdictBadge, type VerdictValue } from "@/components/status/verdict-bad
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   deploymentComparisonsQueryOptions,
   deploymentDetailQueryOptions,
@@ -28,7 +28,7 @@ export default function DeploymentDetailPage() {
   const comparisonsQuery = useQuery(deploymentComparisonsQueryOptions(params.deploymentId));
 
   if (deploymentQuery.isLoading) {
-    return <Skeleton className="h-64 w-full" />;
+    return <DetailSkeleton withHeader={false} />;
   }
   if (deploymentQuery.error) {
     return (
@@ -147,7 +147,7 @@ export default function DeploymentDetailPage() {
         </CardHeader>
         <CardContent className="space-y-6">
           {comparisonsQuery.isLoading ? (
-            <Skeleton className="h-48 w-full" />
+            <TableSkeleton rows={3} />
           ) : comparisonsQuery.error ? (
             <ErrorState
               error={comparisonsQuery.error}

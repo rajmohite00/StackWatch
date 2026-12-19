@@ -8,6 +8,7 @@ import { ArrowLeft, Monitor, Moon, Shield, Sun, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useTheme, type ThemeMode } from "@/components/layout/theme-provider";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +36,7 @@ export default function ProfilePage() {
     try {
       await updateProfile(fullName);
       await queryClient.invalidateQueries({ queryKey: authKeys.me });
-      toast.success("Profile updated.");
+      toast.success("Profile updated");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to update profile.");
     } finally {
@@ -49,7 +50,7 @@ export default function ProfilePage() {
     try {
       await deleteAccount(deletePassword);
       queryClient.clear();
-      toast.success("Account deleted.");
+      toast.success("Account deleted");
       router.push("/login");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to delete account.");
@@ -77,7 +78,7 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text">Profile</h1>
+            <h1 className="text-2xl font-medium tracking-[-0.015em] text-text">Profile</h1>
             <p className="text-sm text-muted">Manage your personal account details &amp; appearance.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -100,7 +101,7 @@ export default function ProfilePage() {
         <Card>
           <CardContent className="flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center">
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent text-lg font-bold text-white shadow-sm">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface-raised text-lg font-medium text-muted ring-1 ring-border">
                 {initials}
               </div>
               <div className="min-w-0">
@@ -145,6 +146,7 @@ export default function ProfilePage() {
                   />
                 </div>
                 <Button type="submit" disabled={saving}>
+                  {saving && <Spinner />}
                   {saving ? "Saving…" : "Save changes"}
                 </Button>
               </form>
@@ -167,7 +169,7 @@ export default function ProfilePage() {
                       key={mode}
                       type="button"
                       onClick={() => setTheme(mode)}
-                      className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-all lg:justify-start ${
+                      className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors duration-150 lg:justify-start ${
                         active
                           ? "border-accent bg-accent-soft text-accent shadow-sm"
                           : "border-border bg-surface-raised text-muted hover:border-border-strong hover:text-text"
@@ -203,6 +205,7 @@ export default function ProfilePage() {
                 />
               </div>
               <Button type="submit" variant="destructive" disabled={deleting}>
+                {deleting && <Spinner />}
                 {deleting ? "Deleting…" : "Delete account"}
               </Button>
             </form>

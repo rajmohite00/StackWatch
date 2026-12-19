@@ -1,12 +1,12 @@
 "use client";
 
+import { TableSkeleton } from "@/components/feedback/loading-skeletons";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DeploymentTimeline } from "@/components/deployments/deployment-timeline";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   projectDeploymentsQueryOptions,
   type DeploymentStatus,
@@ -51,7 +51,7 @@ export default function ProjectDeploymentsPage() {
       </div>
 
       {deploymentsQuery.isLoading ? (
-        <Skeleton className="h-64 w-full" />
+        <TableSkeleton rows={6} columns={5} />
       ) : deploymentsQuery.error ? (
         <ErrorState
           error={deploymentsQuery.error}
