@@ -145,6 +145,65 @@ const FLOW_TEMPLATES: { id: string; label: string; description: string; draft: F
     },
   },
   {
+    id: "signup",
+    label: "Signup Check",
+    description: "Uses an existing test email and verifies 'already exists' — zero fake users.",
+    draft: {
+      name: "Signup Flow (Safe Check)",
+      description:
+        "Submits an already-registered test email to verify the signup API & DB without creating junk accounts.",
+      start_path: "/signup",
+      secretKeys: ["TEST_EMAIL", "TEST_PASSWORD"],
+      steps: [
+        {
+          name: "Open signup page",
+          step_type: "navigate",
+          selector: "",
+          value: "/signup",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Enter existing test email",
+          step_type: "enter_text",
+          selector: 'input[type="email"]',
+          value: "{{secret.TEST_EMAIL}}",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Enter password",
+          step_type: "enter_text",
+          selector: 'input[type="password"]',
+          value: "{{secret.TEST_PASSWORD}}",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Submit signup form",
+          step_type: "click",
+          selector: 'button[type="submit"]',
+          value: "",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Verify already exists message",
+          step_type: "verify_text",
+          selector: "",
+          value: "",
+          expected_value: "already",
+          timeout_ms: 10000,
+          config: {},
+        },
+      ],
+    },
+  },
+  {
     id: "homepage",
     label: "Homepage Check",
     description: "Fast 2-step check that your main page loads properly.",
@@ -500,7 +559,7 @@ export function FlowBuilderDialog({
               <Sparkles className="h-3.5 w-3.5 text-accent" />
               Quick Start — 1-Click Templates
             </p>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {FLOW_TEMPLATES.map((tpl) => (
                 <button
                   key={tpl.id}

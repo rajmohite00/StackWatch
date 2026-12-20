@@ -174,15 +174,42 @@ def analyze_html_for_flows(base_url: str, html: str) -> FlowDiscoveryResponse:
     if signup_path:
         suggestions.append(
             SuggestedFlowCandidate(
-                name="Signup Page Flow",
+                name="Signup Flow (Safe Check)",
                 category="signup",
                 start_path=signup_path,
-                description="Verify signup page renders without submitting real user accounts.",
+                description=(
+                    "Submits an already-registered test email and verifies the 'already exists' "
+                    "response — tests the full signup API & DB without creating fake users."
+                ),
                 requires_credentials=True,
-                warning="Do not submit real registrations on production without a test endpoint.",
+                warning=(
+                    "Use an already-registered TEST_EMAIL & TEST_PASSWORD so no junk users are "
+                    "created. Update the final text if your site shows a different message."
+                ),
                 steps=[
                     SuggestedFlowStep(name="Open signup page", step_type=FlowStepType.NAVIGATE, value=signup_path),
-                    SuggestedFlowStep(name="Verify page loaded", step_type=FlowStepType.VERIFY_PAGE_LOADED),
+                    SuggestedFlowStep(
+                        name="Enter existing test email",
+                        step_type=FlowStepType.ENTER_TEXT,
+                        selector='input[type="email"]',
+                        value="{{secret.TEST_EMAIL}}",
+                    ),
+                    SuggestedFlowStep(
+                        name="Enter password",
+                        step_type=FlowStepType.ENTER_TEXT,
+                        selector='input[type="password"]',
+                        value="{{secret.TEST_PASSWORD}}",
+                    ),
+                    SuggestedFlowStep(
+                        name="Submit signup form",
+                        step_type=FlowStepType.CLICK,
+                        selector='button[type="submit"]',
+                    ),
+                    SuggestedFlowStep(
+                        name="Verify already exists message",
+                        step_type=FlowStepType.VERIFY_TEXT,
+                        expected_value="already",
+                    ),
                 ],
             )
         )
