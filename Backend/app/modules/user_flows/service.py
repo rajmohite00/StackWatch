@@ -422,6 +422,20 @@ def delete_flow(db: Session, flow: UserFlow) -> None:
     db.flush()
 
 
+def _effective_runner_mode() -> str:
+    """Resolve runner mode safely (prefer github_actions whenever repo + token are set)."""
+    settings = get_settings()
+    mode = (settings.flow_runner_mode or "").strip().lower()
+    if mode == "github_actions":
+        return "github_actions"
+    if (
+        settings.flow_github_repo.strip()
+        and settings.flow_github_token.get_secret_value().strip()
+    ):
+        return "github_actions"
+    return "local"
+
+
 def queue_flow_execution(
     db: Session,
     *,
@@ -464,13 +478,14 @@ def queue_flow_execution(
             message="Add at least one step before running this flow.",
         )
 
+    runner_mode = _effective_runner_mode()
     execution = UserFlowExecution(
         organization_id=flow.organization_id,
         project_id=flow.project_id,
         flow_id=flow.id,
         trigger=trigger,
         status=FlowRunStatus.QUEUED,
-        runner_mode=settings.flow_runner_mode,
+        runner_mode=runner_mode,
         total_steps=len(steps),
         completed_steps=0,
         diagnostics={},
@@ -494,7 +509,7 @@ def queue_flow_execution(
 
     exec_id = execution.id
     if enqueue_background:
-        if settings.flow_runner_mode == "github_actions":
+        if runner_mode == "github_actions":
             after_commit(db, lambda: _dispatch_github_actions_runner(exec_id))
         else:
             after_commit(db, lambda: _dispatch_local_execution(exec_id))

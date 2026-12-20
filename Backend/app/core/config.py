@@ -104,6 +104,14 @@ class Settings(BaseSettings):
     limit_flows_per_org: int = 20
     limit_steps_per_flow: int = 25
 
+    @field_validator("flow_runner_mode", mode="before")
+    @classmethod
+    def normalize_flow_runner_mode(cls, value: object) -> object:
+        """Trim accidental whitespace/newlines from Render env vars."""
+        if isinstance(value, str):
+            return value.strip().lower() or "local"
+        return value
+
     # Default organization limits (PRD §6)
     limit_orgs_per_user: int = 10
     limit_members_per_org: int = 25
