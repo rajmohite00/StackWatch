@@ -105,6 +105,18 @@ def test_runner_token_sign_and_verify() -> None:
     assert flow_service.verify_runner_token(exec_id, "invalid.token") is False
 
 
+def test_normalize_selector_handles_plain_text_and_css() -> None:
+    from app.modules.user_flows.executor import normalize_selector
+
+    assert normalize_selector("My Orders") == "text=My Orders >> visible=true"
+    assert normalize_selector("text=Sign In") == "text=Sign In >> visible=true"
+    assert normalize_selector("text=Sign In >> visible=true") == "text=Sign In >> visible=true"
+    assert normalize_selector("h1") == "h1"
+    assert normalize_selector("button") == "button"
+    assert normalize_selector('input[type="email"]') == 'input[type="email"]'
+    assert normalize_selector("#submit-btn") == "#submit-btn"
+
+
 def test_executor_runs_all_step_types_and_emits_live_events(demo_server_url: str) -> None:
     events: list[StepUpdateEvent] = []
     steps = [

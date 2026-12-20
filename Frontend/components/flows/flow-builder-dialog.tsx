@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,6 +51,200 @@ const NEEDS_EXPECTED: Set<FlowStepType> = new Set([
   "verify_page_loaded",
 ]);
 
+const SECRET_KEY_VALID_RE = /^[A-Z][A-Z0-9_]{1,47}$/;
+
+const STEP_HINTS: Record<FlowStepType, string> = {
+  navigate: "Enter a path like /login or a full URL.",
+  click: 'Use visible button text (e.g. Sign In) or a CSS selector (e.g. button[type="submit"]).',
+  enter_text: 'Enter the input selector (e.g. input[type="email"]) and value or click a secret chip below.',
+  select_option: "Choose a dropdown element selector and the option value to select.",
+  wait_for_element: 'Wait after login/click! Plain text like "My Orders" automatically matches visible text.',
+  verify_element_exists: "Checks that a button, heading, or element is visible on the page.",
+  verify_text: "Checks that a word/phrase appears on the page (e.g. Logout, My Orders, Dashboard).",
+  verify_url: "Checks the browser URL contains the expected path (e.g. /dashboard).",
+  verify_page_loaded: "Confirms the page finishes loading with no HTTP error. Title is optional.",
+};
+
+export type FlowDraft = {
+  name: string;
+  description?: string;
+  base_url?: string;
+  start_path?: string;
+  steps: FlowStepInput[];
+  secretKeys?: string[];
+};
+
+const FLOW_TEMPLATES: { id: string; label: string; description: string; draft: FlowDraft }[] = [
+  {
+    id: "login",
+    label: "Login Flow",
+    description: "Opens /login, fills test email & password, submits, and waits for logged-in page.",
+    draft: {
+      name: "Login Flow",
+      description: "Checks that a test user can sign in and reach the logged-in screen.",
+      start_path: "/login",
+      secretKeys: ["TEST_EMAIL", "TEST_PASSWORD"],
+      steps: [
+        {
+          name: "Open login page",
+          step_type: "navigate",
+          selector: "",
+          value: "/login",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Enter email",
+          step_type: "enter_text",
+          selector: 'input[type="email"]',
+          value: "{{secret.TEST_EMAIL}}",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Enter password",
+          step_type: "enter_text",
+          selector: 'input[type="password"]',
+          value: "{{secret.TEST_PASSWORD}}",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Click login button",
+          step_type: "click",
+          selector: 'button[type="submit"]',
+          value: "",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Wait for logged-in text",
+          step_type: "wait_for_element",
+          selector: "My Orders",
+          value: "",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Verify logged in",
+          step_type: "verify_text",
+          selector: "",
+          value: "",
+          expected_value: "My Orders",
+          timeout_ms: 10000,
+          config: {},
+        },
+      ],
+    },
+  },
+  {
+    id: "homepage",
+    label: "Homepage Check",
+    description: "Fast 2-step check that your main page loads properly.",
+    draft: {
+      name: "Homepage Load Check",
+      description: "Verifies the homepage renders cleanly without errors.",
+      start_path: "/",
+      steps: [
+        {
+          name: "Open homepage",
+          step_type: "navigate",
+          selector: "",
+          value: "/",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Verify page loaded",
+          step_type: "verify_page_loaded",
+          selector: "",
+          value: "",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+      ],
+    },
+  },
+  {
+    id: "search",
+    label: "Search Flow",
+    description: "Verifies your site's search bar exists and responds.",
+    draft: {
+      name: "Search Flow",
+      description: "Checks that the search bar is visible and interactive.",
+      start_path: "/",
+      steps: [
+        {
+          name: "Open homepage",
+          step_type: "navigate",
+          selector: "",
+          value: "/",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Verify search box visible",
+          step_type: "verify_element_exists",
+          selector: 'input[type="search"], input[name*="search" i], input[placeholder*="search" i]',
+          value: "",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+      ],
+    },
+  },
+  {
+    id: "contact",
+    label: "Contact Page",
+    description: "Checks the contact page loads without sending real spam emails.",
+    draft: {
+      name: "Contact Page Check",
+      description: "Verifies /contact loads cleanly (does not auto-submit).",
+      start_path: "/contact",
+      steps: [
+        {
+          name: "Open contact page",
+          step_type: "navigate",
+          selector: "",
+          value: "/contact",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+        {
+          name: "Verify page loaded",
+          step_type: "verify_page_loaded",
+          selector: "",
+          value: "",
+          expected_value: "",
+          timeout_ms: 10000,
+          config: {},
+        },
+      ],
+    },
+  },
+];
+
+function cleanWebsiteUrl(raw: string): string {
+  let url = raw.trim();
+  url = url.replace(/^(https?:\/\/)+/i, (m) =>
+    m.toLowerCase().startsWith("http://") ? "http://" : "https://"
+  );
+  if (url && !/^https?:\/\//i.test(url)) {
+    url = `https://${url}`;
+  }
+  return url.replace(/\/+$/, "");
+}
+
 function defaultStep(): FlowStepInput {
   return {
     name: "Open homepage",
@@ -60,6 +264,7 @@ export function FlowBuilderDialog({
   onOpenChange,
   projectId,
   existingFlow,
+  initialDraft,
   defaultBaseUrl,
   onSaved,
 }: {
@@ -67,6 +272,7 @@ export function FlowBuilderDialog({
   onOpenChange: (open: boolean) => void;
   projectId: string;
   existingFlow?: UserFlowDetailRead | null;
+  initialDraft?: FlowDraft | null;
   defaultBaseUrl?: string;
   onSaved: () => void;
 }) {
@@ -82,9 +288,23 @@ export function FlowBuilderDialog({
   const [secretRows, setSecretRows] = useState<SecretRow[]>([]);
   const [removedSecretKeys, setRemovedSecretKeys] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  const applyDraft = (draft: FlowDraft) => {
+    setName(draft.name);
+    setDescription(draft.description || "");
+    if (draft.base_url) setBaseUrl(cleanWebsiteUrl(draft.base_url));
+    if (draft.start_path) setStartPath(draft.start_path);
+    setSteps(draft.steps.map((s) => ({ ...s, config: s.config || {} })));
+    if (draft.secretKeys && draft.secretKeys.length > 0) {
+      setSecretRows(draft.secretKeys.map((k) => ({ key: k, value: "" })));
+    }
+    toast.success(`Loaded "${draft.name}" template — just fill in your URL & values!`);
+  };
 
   useEffect(() => {
     if (!open) return;
+    setGuideOpen(false);
     if (existingFlow) {
       setName(existingFlow.name);
       setDescription(existingFlow.description || "");
@@ -108,6 +328,20 @@ export function FlowBuilderDialog({
           : [defaultStep()]
       );
       setSecretRows([]);
+      setRemovedSecretKeys([]);
+    } else if (initialDraft) {
+      setName(initialDraft.name);
+      setDescription(initialDraft.description || "");
+      setBaseUrl(
+        initialDraft.base_url ? cleanWebsiteUrl(initialDraft.base_url) : defaultBaseUrl || "https://"
+      );
+      setStartPath(initialDraft.start_path || "/");
+      setScheduleEnabled(true);
+      setIntervalSeconds(1800);
+      setBlockHeavyAssets(true);
+      setConfirmedTestEnv(true);
+      setSteps(initialDraft.steps.map((s) => ({ ...s, config: s.config || {} })));
+      setSecretRows((initialDraft.secretKeys || []).map((k) => ({ key: k, value: "" })));
       setRemovedSecretKeys([]);
     } else {
       setName("");
@@ -133,7 +367,7 @@ export function FlowBuilderDialog({
       setSecretRows([]);
       setRemovedSecretKeys([]);
     }
-  }, [open, existingFlow, defaultBaseUrl]);
+  }, [open, existingFlow, initialDraft, defaultBaseUrl]);
 
   const updateStep = (index: number, patch: Partial<FlowStepInput>) => {
     setSteps((prev) => prev.map((step, i) => (i === index ? { ...step, ...patch } : step)));
@@ -151,15 +385,35 @@ export function FlowBuilderDialog({
     });
   };
 
+  const availableSecretKeys = Array.from(
+    new Set([
+      ...(existingFlow?.secret_keys.filter((k) => !removedSecretKeys.includes(k)) ?? []),
+      ...secretRows
+        .map((r) => r.key.trim().toUpperCase())
+        .filter((k) => SECRET_KEY_VALID_RE.test(k)),
+    ])
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !baseUrl.trim()) {
-      toast.error("Please enter a flow name and website URL.");
+    const cleanedUrl = cleanWebsiteUrl(baseUrl);
+    if (!name.trim() || !cleanedUrl || cleanedUrl === "https://") {
+      toast.error("Please enter a flow name and valid website URL.");
       return;
     }
     if (!confirmedTestEnv) {
       toast.error("Please confirm this flow runs on an authorized / test environment.");
       return;
+    }
+
+    for (const row of secretRows) {
+      const k = row.key.trim().toUpperCase();
+      if (k && !SECRET_KEY_VALID_RE.test(k)) {
+        toast.error(
+          `Invalid variable name "${row.key}". Use a label like TEST_EMAIL (not an email address).`
+        );
+        return;
+      }
     }
 
     const cleanedSteps: FlowStepInput[] = steps.map((s) => ({
@@ -186,7 +440,7 @@ export function FlowBuilderDialog({
         await updateUserFlow(existingFlow.id, {
           name: name.trim(),
           description: description.trim() || null,
-          base_url: baseUrl.trim(),
+          base_url: cleanedUrl,
           start_path: startPath.trim() || "/",
           schedule_enabled: scheduleEnabled,
           interval_seconds: intervalSeconds,
@@ -201,7 +455,7 @@ export function FlowBuilderDialog({
         await createUserFlow(projectId, {
           name: name.trim(),
           description: description.trim() || null,
-          base_url: baseUrl.trim(),
+          base_url: cleanedUrl,
           start_path: startPath.trim() || "/",
           schedule_enabled: scheduleEnabled,
           interval_seconds: intervalSeconds,
@@ -228,9 +482,72 @@ export function FlowBuilderDialog({
         <DialogHeader>
           <DialogTitle>{existingFlow ? "Edit User Flow" : "Create User Flow"}</DialogTitle>
           <DialogDescription>
-            Define the step-by-step browser journey StackWatch should test automatically.
+            Pick a 1-click template or define custom steps StackWatch should verify automatically.
           </DialogDescription>
         </DialogHeader>
+
+        {/* 1-Click Ready Templates (new flows only) */}
+        {!existingFlow && (
+          <div className="space-y-2 rounded-lg border border-border bg-surface-raised p-3">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-text">
+              <Sparkles className="h-3.5 w-3.5 text-accent" />
+              Quick Start — 1-Click Templates
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {FLOW_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => applyDraft(tpl.draft)}
+                  className="rounded-lg border border-border bg-surface p-2.5 text-left transition-colors hover:border-accent hover:bg-accent-soft/40"
+                >
+                  <p className="text-xs font-semibold text-text">{tpl.label}</p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-muted">{tpl.description}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Collapsible 30-second Setup Guide */}
+        <div className="rounded-lg border border-border bg-surface">
+          <button
+            type="button"
+            onClick={() => setGuideOpen((v) => !v)}
+            className="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-muted hover:text-text"
+          >
+            <span className="flex items-center gap-1.5">
+              <HelpCircle className="h-3.5 w-3.5 text-accent" />
+              New to flows? 30-second setup guide
+            </span>
+            {guideOpen ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+          {guideOpen && (
+            <div className="space-y-1.5 border-t border-border px-3 py-2.5 text-xs text-muted">
+              <p>
+                <strong className="text-text">1. Website URL:</strong> Enter just your main domain
+                (e.g. <code className="font-mono">https://myapp.com</code>). Double{" "}
+                <code className="font-mono">https://</code> is auto-cleaned.
+              </p>
+              <p>
+                <strong className="text-text">2. Selectors made easy:</strong> For a button or text,
+                just type its visible label (e.g. <code className="font-mono">My Orders</code>). For
+                inputs, use <code className="font-mono">input[type=&quot;email&quot;]</code> or right-click
+                the field → <em>Inspect</em>.
+              </p>
+              <p>
+                <strong className="text-text">3. Test credentials:</strong> Put a label like{" "}
+                <code className="font-mono">TEST_EMAIL</code> in the left box and the real test email
+                in the right box — then click the <code className="font-mono">Insert</code> chip on a
+                step!
+              </p>
+            </div>
+          )}
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -268,6 +585,11 @@ export function FlowBuilderDialog({
                 id="flow-url"
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
+                onBlur={() => {
+                  if (baseUrl.trim() && baseUrl.trim() !== "https://") {
+                    setBaseUrl(cleanWebsiteUrl(baseUrl));
+                  }
+                }}
                 placeholder="https://app.example.com"
                 required
               />
@@ -335,10 +657,7 @@ export function FlowBuilderDialog({
 
             <div className="space-y-2.5">
               {steps.map((step, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-lg border border-border bg-surface p-3 space-y-2.5"
-                >
+                <div key={idx} className="space-y-2 rounded-lg border border-border bg-surface p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-muted tabular-nums">
                       Step {idx + 1}
@@ -372,9 +691,7 @@ export function FlowBuilderDialog({
                         size="icon"
                         className="h-7 w-7 text-status-down"
                         disabled={steps.length <= 1}
-                        onClick={() =>
-                          setSteps((prev) => prev.filter((_, i) => i !== idx))
-                        }
+                        onClick={() => setSteps((prev) => prev.filter((_, i) => i !== idx))}
                         aria-label="Remove step"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -404,45 +721,63 @@ export function FlowBuilderDialog({
                     </select>
                   </div>
 
-                  {(NEEDS_SELECTOR.has(step.step_type) ||
-                    step.step_type === "verify_text") && (
+                  <p className="text-[11px] text-subtle">{STEP_HINTS[step.step_type]}</p>
+
+                  {(NEEDS_SELECTOR.has(step.step_type) || step.step_type === "verify_text") && (
                     <Input
                       value={step.selector || ""}
                       onChange={(e) => updateStep(idx, { selector: e.target.value })}
                       placeholder={
                         step.step_type === "verify_text"
-                          ? "Optional CSS selector (blank = whole page)"
-                          : "CSS selector (e.g. #email, button[type='submit'])"
+                          ? "Optional selector (leave blank to search whole page)"
+                          : step.step_type === "wait_for_element"
+                            ? "Visible text (e.g. My Orders) or CSS selector"
+                            : 'CSS selector (e.g. #email, button[type="submit"]) or visible text'
                       }
                       className="font-mono text-xs"
                     />
                   )}
 
                   {NEEDS_VALUE.has(step.step_type) && (
-                    <Input
-                      value={step.value || ""}
-                      onChange={(e) => updateStep(idx, { value: e.target.value })}
-                      placeholder={
-                        step.step_type === "navigate"
-                          ? "Path or URL (e.g. /login)"
-                          : "Value (use {{secret.TEST_EMAIL}} for encrypted variables)"
-                      }
-                      className="font-mono text-xs"
-                    />
+                    <div className="space-y-1.5">
+                      <Input
+                        value={step.value || ""}
+                        onChange={(e) => updateStep(idx, { value: e.target.value })}
+                        placeholder={
+                          step.step_type === "navigate"
+                            ? "Path or URL (e.g. /login)"
+                            : "Value or click a secret chip below"
+                        }
+                        className="font-mono text-xs"
+                      />
+                      {step.step_type !== "navigate" && availableSecretKeys.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-subtle">Insert secret:</span>
+                          {availableSecretKeys.map((k) => (
+                            <button
+                              key={k}
+                              type="button"
+                              onClick={() => updateStep(idx, { value: `{{secret.${k}}}` })}
+                              className="rounded border border-accent/30 bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] text-accent transition-colors hover:bg-accent hover:text-white"
+                            >
+                              {`{{secret.${k}}}`}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {NEEDS_EXPECTED.has(step.step_type) && (
                     <Input
                       value={step.expected_value || ""}
-                      onChange={(e) =>
-                        updateStep(idx, { expected_value: e.target.value })
-                      }
+                      onChange={(e) => updateStep(idx, { expected_value: e.target.value })}
                       placeholder={
                         step.step_type === "verify_url"
                           ? "Expected URL part (e.g. /dashboard)"
                           : step.step_type === "verify_page_loaded"
                             ? "Optional expected page title"
-                            : "Expected text on page"
+                            : "Expected text on page (e.g. My Orders)"
                       }
                       className="font-mono text-xs"
                     />
@@ -461,9 +796,9 @@ export function FlowBuilderDialog({
                   Encrypted Test Variables (optional)
                 </p>
                 <p className="text-xs text-muted">
-                  Use dedicated test accounts only. Reference with{" "}
-                  <code className="font-mono">{"{{secret.KEY}}"}</code>. Values are write-only
-                  and never shown again.
+                  Put a label (like <code className="font-mono">TEST_EMAIL</code>) on the{" "}
+                  <strong>left</strong> and the actual test value on the <strong>right</strong>.
+                  Values are encrypted and never shown again.
                 </p>
               </div>
               <Button
@@ -499,41 +834,53 @@ export function FlowBuilderDialog({
               </div>
             )}
 
-            {secretRows.map((row, i) => (
-              <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                <Input
-                  value={row.key}
-                  onChange={(e) =>
-                    setSecretRows((prev) =>
-                      prev.map((r, idx) =>
-                        idx === i ? { ...r, key: e.target.value.toUpperCase() } : r
-                      )
-                    )
-                  }
-                  placeholder="KEY (e.g. TEST_EMAIL)"
-                  className="font-mono text-xs"
-                />
-                <Input
-                  type="password"
-                  value={row.value}
-                  onChange={(e) =>
-                    setSecretRows((prev) =>
-                      prev.map((r, idx) => (idx === i ? { ...r, value: e.target.value } : r))
-                    )
-                  }
-                  placeholder="Test value"
-                  className="text-xs"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setSecretRows((prev) => prev.filter((_, idx) => idx !== i))}
-                >
-                  <Trash2 className="h-3.5 w-3.5 text-status-down" />
-                </Button>
-              </div>
-            ))}
+            {secretRows.map((row, i) => {
+              const trimmedKey = row.key.trim().toUpperCase();
+              const hasBadKey = trimmedKey.length > 0 && !SECRET_KEY_VALID_RE.test(trimmedKey);
+              return (
+                <div key={i} className="space-y-1">
+                  <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                    <Input
+                      value={row.key}
+                      onChange={(e) =>
+                        setSecretRows((prev) =>
+                          prev.map((r, idx) =>
+                            idx === i ? { ...r, key: e.target.value.toUpperCase() } : r
+                          )
+                        )
+                      }
+                      placeholder="Label (e.g. TEST_EMAIL)"
+                      className="font-mono text-xs"
+                    />
+                    <Input
+                      type="password"
+                      value={row.value}
+                      onChange={(e) =>
+                        setSecretRows((prev) =>
+                          prev.map((r, idx) => (idx === i ? { ...r, value: e.target.value } : r))
+                        )
+                      }
+                      placeholder="Actual test email or password"
+                      className="text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setSecretRows((prev) => prev.filter((_, idx) => idx !== i))}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-status-down" />
+                    </Button>
+                  </div>
+                  {hasBadKey && (
+                    <p className="text-[11px] text-status-down">
+                      Use a simple name like <code>TEST_EMAIL</code> (letters, digits, underscore
+                      only) in the left box — put the real email/password in the right box.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <label className="flex items-start gap-2.5 rounded-lg border border-border p-3 text-xs text-muted">

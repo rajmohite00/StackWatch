@@ -11,11 +11,12 @@ import {
   Play,
   Plus,
   Route,
+  Sparkles,
   Trash2,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { FlowBuilderDialog } from "@/components/flows/flow-builder-dialog";
+import { FlowBuilderDialog, type FlowDraft } from "@/components/flows/flow-builder-dialog";
 import { FlowExecutionPanel } from "@/components/flows/flow-execution-panel";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -32,9 +33,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   deleteUserFlow,
+  discoverUserFlows,
   FLOW_INTERVAL_OPTIONS,
   flowDetailQueryOptions,
   flowExecutionsQueryOptions,
@@ -42,7 +45,9 @@ import {
   flowsListQueryOptions,
   runUserFlow,
   updateUserFlow,
+  type FlowDiscoveryResponse,
   type FlowExecutionRead,
+  type SuggestedFlowCandidate,
   type UserFlowSummaryRead,
 } from "@/lib/api/queries/flows";
 import { cn } from "@/lib/utils";
@@ -184,6 +189,11 @@ export default function ProjectUserFlowsPage() {
 
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingFlowId, setEditingFlowId] = useState<string | null>(null);
+  const [builderDraft, setBuilderDraft] = useState<FlowDraft | null>(null);
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const [discoverUrl, setDiscoverUrl] = useState("https://");
+  const [discovering, setDiscovering] = useState(false);
+  const [discoveryResult, setDiscoveryResult] = useState<FlowDiscoveryResponse | null>(null);
   const [historyFlow, setHistoryFlow] = useState<UserFlowSummaryRead | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UserFlowSummaryRead | null>(null);
   const [liveExecution, setLiveExecution] = useState<FlowExecutionRead | null>(null);
@@ -237,6 +247,52 @@ export default function ProjectUserFlowsPage() {
     }
   };
 
+  const handleDiscover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = discoverUrl
+      .trim()
+      .replace(/^(https?:\/\/)+/i, (m) =>
+        m.toLowerCase().startsWith("http://") ? "http://" : "https://"
+      );
+    const finalUrl = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+    if (!finalUrl || finalUrl === "https://") {
+      toast.error("Please enter a valid website URL to scan.");
+      return;
+    }
+    setDiscovering(true);
+    setDiscoveryResult(null);
+    try {
+      const result = await discoverUserFlows(projectId, finalUrl);
+      setDiscoveryResult(result);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not scan website.");
+    } finally {
+      setDiscovering(false);
+    }
+  };
+
+  const handleUseSuggestion = (candidate: SuggestedFlowCandidate) => {
+    setEditingFlowId(null);
+    setBuilderDraft({
+      name: candidate.name,
+      description: candidate.description,
+      base_url: discoveryResult?.base_url || discoverUrl,
+      start_path: candidate.start_path,
+      secretKeys: candidate.requires_credentials ? ["TEST_EMAIL", "TEST_PASSWORD"] : [],
+      steps: candidate.steps.map((s) => ({
+        name: s.name,
+        step_type: s.step_type,
+        selector: s.selector || "",
+        value: s.value || "",
+        expected_value: s.expected_value || "",
+        timeout_ms: 10000,
+        config: {},
+      })),
+    });
+    setDiscoverOpen(false);
+    setBuilderOpen(true);
+  };
+
   const stats = flowsQuery.data?.stats;
   const flows = flowsQuery.data?.items ?? [];
 
@@ -251,15 +307,28 @@ export default function ProjectUserFlowsPage() {
             Monitor complete browser journeys like login, search, and contact forms.
           </p>
         </div>
-        <Button
-          onClick={() => {
-            setEditingFlowId(null);
-            setBuilderOpen(true);
-          }}
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          New Flow
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setDiscoveryResult(null);
+              setDiscoverOpen(true);
+            }}
+          >
+            <Sparkles className="mr-1.5 h-4 w-4 text-accent" />
+            Auto-Detect Flows
+          </Button>
+          <Button
+            onClick={() => {
+              setEditingFlowId(null);
+              setBuilderDraft(null);
+              setBuilderOpen(true);
+            }}
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            New Flow
+          </Button>
+        </div>
       </div>
 
       {/* KPI Summary Cards */}
@@ -423,12 +492,96 @@ export default function ProjectUserFlowsPage() {
         open={builderOpen}
         onOpenChange={(next) => {
           setBuilderOpen(next);
-          if (!next) setEditingFlowId(null);
+          if (!next) {
+            setEditingFlowId(null);
+            setBuilderDraft(null);
+          }
         }}
         projectId={projectId}
         existingFlow={editingFlowId ? editDetailQuery.data ?? null : null}
+        initialDraft={!editingFlowId ? builderDraft : null}
         onSaved={refreshList}
       />
+
+      {/* Auto-Detect Flows Dialog */}
+      <Dialog open={discoverOpen} onOpenChange={setDiscoverOpen}>
+        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-accent" />
+              Auto-Detect User Flows
+            </DialogTitle>
+            <DialogDescription>
+              Safely scans your public homepage (read-only — never submits forms or touches
+              payments) and suggests ready-to-use flows for your approval.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleDiscover} className="flex flex-wrap gap-2">
+            <Input
+              value={discoverUrl}
+              onChange={(e) => setDiscoverUrl(e.target.value)}
+              placeholder="https://your-website.com"
+              className="flex-1 min-w-[220px]"
+              required
+            />
+            <Button type="submit" disabled={discovering}>
+              {discovering ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  Scanning...
+                </>
+              ) : (
+                "Scan Website"
+              )}
+            </Button>
+          </form>
+
+          {discoveryResult && (
+            <div className="space-y-3 pt-2">
+              {discoveryResult.warnings.length > 0 && (
+                <div className="rounded-lg border border-status-degraded/30 bg-status-degraded-soft p-3 text-xs text-status-degraded">
+                  {discoveryResult.warnings.map((w, i) => (
+                    <p key={i}>{w}</p>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                {discoveryResult.suggestions.map((sug, i) => (
+                  <Card
+                    key={i}
+                    className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-text">{sug.name}</p>
+                        <Badge variant="secondary" className="text-[11px] capitalize">
+                          {sug.category}
+                        </Badge>
+                        <Badge variant="secondary" className="text-[11px]">
+                          {sug.steps.length} steps
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted">{sug.description}</p>
+                      {sug.warning && (
+                        <p className="text-[11px] text-status-degraded">{sug.warning}</p>
+                      )}
+                    </div>
+                    <Button
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => handleUseSuggestion(sug)}
+                    >
+                      Use This Flow
+                    </Button>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Live Execution Progress Dialog */}
       <Dialog

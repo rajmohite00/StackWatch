@@ -101,6 +101,36 @@ def _resolve_target_url(base_url: str, raw_target: str | None, fallback_path: st
     return urljoin(base_url.rstrip("/") + "/", target.lstrip("/"))
 
 
+_HTML_TAGS: frozenset[str] = frozenset(
+    {
+        "a", "article", "aside", "body", "button", "div", "footer", "form",
+        "h1", "h2", "h3", "h4", "h5", "h6", "header", "img", "input", "label",
+        "li", "main", "nav", "ol", "p", "section", "select", "span", "svg",
+        "table", "tbody", "td", "textarea", "th", "thead", "tr", "ul",
+    }
+)
+
+
+def normalize_selector(raw: str) -> str:
+    """Make beginner-friendly selectors work reliably in Playwright.
+
+    - Plain text without CSS syntax (e.g. ``My Orders``) -> ``text=My Orders >> visible=true``
+    - ``text=...`` without ``visible=`` -> appends ``>> visible=true`` to skip hidden mobile menus.
+    - Explicit CSS selectors (``#id``, ``.cls``, ``input[...]``, ``h1``, ``nav``) pass through unchanged.
+    """
+    sel = raw.strip()
+    if not sel:
+        return sel
+    if sel.startswith("text="):
+        return sel if "visible=" in sel else f"{sel} >> visible=true"
+    if sel.lower() in _HTML_TAGS:
+        return sel
+    css_markers = ("#", ".", "[", "]", "=", ">", ":", "(", ")", "/", "@", "*")
+    if not any(ch in sel for ch in css_markers):
+        return f"text={sel} >> visible=true"
+    return sel
+
+
 def _execute_single_step(
     page: Any,
     step: StepSpec,
@@ -128,19 +158,19 @@ def _execute_single_step(
 
     if step_type == FlowStepType.CLICK:
         assert step.selector
-        page.locator(step.selector).first.click(timeout=timeout)
+        page.locator(normalize_selector(step.selector)).first.click(timeout=timeout)
         return
 
     if step_type == FlowStepType.ENTER_TEXT:
         assert step.selector
         text_value = _substitute_secrets(step.value, secrets)
-        page.locator(step.selector).first.fill(text_value, timeout=timeout)
+        page.locator(normalize_selector(step.selector)).first.fill(text_value, timeout=timeout)
         return
 
     if step_type == FlowStepType.SELECT_OPTION:
         assert step.selector
         option_value = _substitute_secrets(step.value, secrets)
-        page.locator(step.selector).first.select_option(option_value, timeout=timeout)
+        page.locator(normalize_selector(step.selector)).first.select_option(option_value, timeout=timeout)
         return
 
     if step_type == FlowStepType.WAIT_FOR_ELEMENT:
@@ -148,48 +178,69 @@ def _execute_single_step(
         state = str(step.config.get("state") or "visible")
         if state not in ("visible", "attached", "hidden", "detached"):
             state = "visible"
-        page.locator(step.selector).first.wait_for(state=state, timeout=timeout)
+        page.locator(normalize_selector(step.selector)).first.wait_for(state=state, timeout=timeout)
         return
 
     if step_type == FlowStepType.VERIFY_ELEMENT_EXISTS:
         assert step.selector
-        page.locator(step.selector).first.wait_for(state="visible", timeout=timeout)
+        page.locator(normalize_selector(step.selector)).first.wait_for(state="visible", timeout=timeout)
         return
 
     if step_type == FlowStepType.VERIFY_TEXT:
         expected = _substitute_secrets(step.expected_value, secrets)
         if not expected:
             raise ValueError("verify_text step requires expected_value.")
-        if step.selector:
-            actual = page.locator(step.selector).first.inner_text(timeout=timeout)
-        else:
-            actual = page.locator("body").inner_text(timeout=timeout)
         match_mode = str(step.config.get("match_mode") or "contains").lower()
-        if match_mode == "equals":
-            if actual.strip() != expected.strip():
-                raise AssertionError(f"Expected exact text '{expected}', did not match.")
-        else:
-            if expected.lower() not in actual.lower():
+        target_locator = (
+            page.locator(normalize_selector(step.selector)).first
+            if step.selector
+            else page.locator("body")
+        )
+        # Auto-wait up to timeout_ms so users never need a manual Wait step after click/submit.
+        deadline = time.monotonic() + (timeout / 1000.0)
+        while True:
+            try:
+                actual = target_locator.inner_text(timeout=min(timeout, 2_000))
+            except Exception:
+                actual = ""
+            matched = (
+                actual.strip() == expected.strip()
+                if match_mode == "equals"
+                else expected.lower() in actual.lower()
+            )
+            if matched:
+                return
+            if time.monotonic() >= deadline:
+                if match_mode == "equals":
+                    raise AssertionError(f"Expected exact text '{expected}', did not match.")
                 raise AssertionError(f"Expected text '{expected}' was not found on the page.")
-        return
+            time.sleep(0.25)
 
     if step_type == FlowStepType.VERIFY_URL:
         expected = _substitute_secrets(step.expected_value, secrets)
         if not expected:
             raise ValueError("verify_url step requires expected_value.")
-        current = strip_url_secrets(str(page.url))
-        raw_current = str(page.url)
         match_mode = str(step.config.get("match_mode") or "contains").lower()
-        matched = (
-            raw_current == expected
-            if match_mode == "equals"
-            else (raw_current.startswith(expected) if match_mode == "starts_with" else expected in raw_current)
-        )
-        if not matched:
-            raise AssertionError(
-                f"URL check failed ({match_mode}): expected '{expected}', got '{current}'."
+        deadline = time.monotonic() + (timeout / 1000.0)
+        while True:
+            raw_current = str(page.url)
+            matched = (
+                raw_current == expected
+                if match_mode == "equals"
+                else (
+                    raw_current.startswith(expected)
+                    if match_mode == "starts_with"
+                    else expected in raw_current
+                )
             )
-        return
+            if matched:
+                return
+            if time.monotonic() >= deadline:
+                current = strip_url_secrets(raw_current)
+                raise AssertionError(
+                    f"URL check failed ({match_mode}): expected '{expected}', got '{current}'."
+                )
+            time.sleep(0.25)
 
     if step_type == FlowStepType.VERIFY_PAGE_LOADED:
         page.wait_for_load_state("domcontentloaded", timeout=timeout)
@@ -248,10 +299,14 @@ def execute_flow(
         with open_guarded_browser_page(browser_cfg) as (page, blocked_events):
             # Capture safe, capped console and page errors for debugging & AI analysis.
             def _on_console(msg: Any) -> None:
-                if getattr(msg, "type", "") == "error" and len(diagnostics["console_errors"]) < 10:
-                    diagnostics["console_errors"].append(
-                        _mask_secret_values(str(msg.text)[:300], secret_map)
-                    )
+                if getattr(msg, "type", "") != "error" or len(diagnostics["console_errors"]) >= 10:
+                    return
+                text = str(msg.text)
+                if block_heavy_assets and "net::ERR_FAILED" in text:
+                    return
+                diagnostics["console_errors"].append(
+                    _mask_secret_values(text[:300], secret_map)
+                )
 
             def _on_pageerror(err: Any) -> None:
                 if len(diagnostics["page_errors"]) < 10:

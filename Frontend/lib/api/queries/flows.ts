@@ -231,3 +231,35 @@ export function deleteUserFlow(flowId: string) {
 export function runUserFlow(flowId: string) {
   return apiFetch<FlowExecutionRead>(`/flows/${flowId}/run`, { method: "POST" });
 }
+
+export type SuggestedFlowStep = {
+  name: string;
+  step_type: FlowStepType;
+  selector: string | null;
+  value: string | null;
+  expected_value: string | null;
+};
+
+export type SuggestedFlowCandidate = {
+  name: string;
+  category: string;
+  start_path: string;
+  description: string;
+  requires_credentials: boolean;
+  requires_approval: boolean;
+  warning: string | null;
+  steps: SuggestedFlowStep[];
+};
+
+export type FlowDiscoveryResponse = {
+  base_url: string;
+  suggestions: SuggestedFlowCandidate[];
+  warnings: string[];
+};
+
+export function discoverUserFlows(projectId: string, url: string) {
+  return apiFetch<FlowDiscoveryResponse>(`/projects/${projectId}/flows/discover`, {
+    method: "POST",
+    body: { url },
+  });
+}
