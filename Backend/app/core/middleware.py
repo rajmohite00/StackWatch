@@ -23,6 +23,7 @@ CSRF_EXEMPT_PREFIXES = (
     "/api/v1/webhooks/",
     "/api/v1/ingest/",
     "/api/v1/billing/stripe/",
+    "/api/v1/flows/runner/",
 )
 
 CSRF_EXEMPT_EXACT = frozenset(

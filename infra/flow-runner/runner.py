@@ -59,9 +59,12 @@ def post_progress(
     payload: dict[str, Any],
 ) -> None:
     try:
-        client.post(callback_url, json=payload, headers=headers, timeout=10.0)
-    except Exception:
-        pass  # Never crash the runner if one intermediate progress ping drops.
+        resp = client.post(callback_url, json=payload, headers=headers, timeout=10.0)
+        if resp.status_code >= 400:
+            step_info = f"step={payload.get('step_order')}" if payload.get("step_order") else f"run={payload.get('run_status')}"
+            print(f"[runner] progress callback rejected ({step_info}): HTTP {resp.status_code}", flush=True)
+    except Exception as exc:
+        print(f"[runner] progress callback failed: {type(exc).__name__}", flush=True)
 
 
 def run_step(page: Any, step: dict[str, Any], base_url: str, start_path: str, secrets: dict[str, str]) -> None:
