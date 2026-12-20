@@ -6,6 +6,8 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
   HelpCircle,
   Plus,
   ShieldCheck,
@@ -286,6 +288,7 @@ export function FlowBuilderDialog({
   const [confirmedTestEnv, setConfirmedTestEnv] = useState(true);
   const [steps, setSteps] = useState<FlowStepInput[]>([defaultStep()]);
   const [secretRows, setSecretRows] = useState<SecretRow[]>([]);
+  const [revealedSecrets, setRevealedSecrets] = useState<Record<number, boolean>>({});
   const [removedSecretKeys, setRemovedSecretKeys] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -298,6 +301,7 @@ export function FlowBuilderDialog({
     setSteps(draft.steps.map((s) => ({ ...s, config: s.config || {} })));
     if (draft.secretKeys && draft.secretKeys.length > 0) {
       setSecretRows(draft.secretKeys.map((k) => ({ key: k, value: "" })));
+      setRevealedSecrets({});
     }
     toast.success(`Loaded "${draft.name}" template — just fill in your URL & values!`);
   };
@@ -328,6 +332,7 @@ export function FlowBuilderDialog({
           : [defaultStep()]
       );
       setSecretRows([]);
+      setRevealedSecrets({});
       setRemovedSecretKeys([]);
     } else if (initialDraft) {
       setName(initialDraft.name);
@@ -342,6 +347,7 @@ export function FlowBuilderDialog({
       setConfirmedTestEnv(true);
       setSteps(initialDraft.steps.map((s) => ({ ...s, config: s.config || {} })));
       setSecretRows((initialDraft.secretKeys || []).map((k) => ({ key: k, value: "" })));
+      setRevealedSecrets({});
       setRemovedSecretKeys([]);
     } else {
       setName("");
@@ -365,6 +371,7 @@ export function FlowBuilderDialog({
         },
       ]);
       setSecretRows([]);
+      setRevealedSecrets({});
       setRemovedSecretKeys([]);
     }
   }, [open, existingFlow, initialDraft, defaultBaseUrl]);
@@ -852,17 +859,34 @@ export function FlowBuilderDialog({
                       placeholder="Label (e.g. TEST_EMAIL)"
                       className="font-mono text-xs"
                     />
-                    <Input
-                      type="password"
-                      value={row.value}
-                      onChange={(e) =>
-                        setSecretRows((prev) =>
-                          prev.map((r, idx) => (idx === i ? { ...r, value: e.target.value } : r))
-                        )
-                      }
-                      placeholder="Actual test email or password"
-                      className="text-xs"
-                    />
+                    <div className="relative">
+                      <Input
+                        type={revealedSecrets[i] ? "text" : "password"}
+                        value={row.value}
+                        onChange={(e) =>
+                          setSecretRows((prev) =>
+                            prev.map((r, idx) => (idx === i ? { ...r, value: e.target.value } : r))
+                          )
+                        }
+                        placeholder="Actual test email or password"
+                        className="pr-9 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRevealedSecrets((prev) => ({ ...prev, [i]: !prev[i] }))
+                        }
+                        aria-label={revealedSecrets[i] ? "Hide value" : "Show value"}
+                        title={revealedSecrets[i] ? "Hide value" : "Show value"}
+                        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted hover:text-text"
+                      >
+                        {revealedSecrets[i] ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
                     <Button
                       type="button"
                       variant="ghost"
