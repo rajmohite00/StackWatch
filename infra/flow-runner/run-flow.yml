@@ -1,0 +1,50 @@
+name: StackWatch Flow Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      execution_id:
+        description: "StackWatch execution UUID"
+        required: true
+        type: string
+      api_base_url:
+        description: "StackWatch API base URL (e.g. https://stack-watch-n1.vercel.app)"
+        required: true
+        type: string
+      runner_token:
+        description: "Short-lived HMAC token scoped to this single execution"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stackwatch-flow-${{ inputs.execution_id }}
+  cancel-in-progress: false
+
+jobs:
+  run-flow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout public runner script
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright and Chromium
+        run: |
+          pip install --quiet playwright httpx
+          playwright install chromium --with-deps
+
+      - name: Execute user flow and report live step progress
+        env:
+          EXECUTION_ID: ${{ inputs.execution_id }}
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          RUNNER_TOKEN: ${{ inputs.runner_token }}
+        run: |
+          python runner.py

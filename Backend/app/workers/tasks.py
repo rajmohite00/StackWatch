@@ -12,4 +12,5 @@ from app.modules.notifications import tasks as notifications_tasks  # noqa: F401
 from app.modules.organizations import tasks as org_tasks  # noqa: F401
 from app.modules.reports import tasks as reports_tasks  # noqa: F401
 from app.modules.suggestions import tasks as suggestions_tasks  # noqa: F401
+from app.modules.user_flows import tasks as user_flows_tasks  # noqa: F401
 from app.workers import maintenance  # noqa: F401

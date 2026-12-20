@@ -16,6 +16,7 @@ export function ProjectTabs({ orgSlug, projectId }: ProjectTabsProps) {
   const tabs = [
     { href: base, label: "Overview", exact: true },
     { href: `${base}/monitors`, label: "Monitors", exact: false },
+    { href: `${base}/flows`, label: "User Flows", exact: false },
     { href: `${base}/deployments`, label: "Deployments", exact: false },
     { href: `${base}/settings`, label: "Settings", exact: false },
   ];

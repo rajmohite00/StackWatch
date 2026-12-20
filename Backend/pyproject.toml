@@ -21,6 +21,11 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
 ]
 
+[project.optional-dependencies]
+flows = [
+    "playwright>=1.49.0",
+]
+
 [dependency-groups]
 dev = [
     "import-linter>=2.1",

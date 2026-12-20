@@ -61,6 +61,7 @@ celery_app.conf.update(
         "checks.dispatch_ssl_due": {"queue": "checks"},
         "checks.run_ssl_check": {"queue": "checks"},
         "checks.rollup_hour": {"queue": "default"},
+        "user_flows.*": {"queue": "checks"},
         "maintenance.*": {"queue": "default"},
         "github.*": {"queue": "webhooks"},
         "comparisons.*": {"queue": "analysis"},
@@ -74,6 +75,10 @@ celery_app.conf.update(
         "checks-dispatch-due": {
             "task": "checks.dispatch_due",
             "schedule": 15.0,
+        },
+        "user-flows-dispatch-due": {
+            "task": "user_flows.dispatch_due",
+            "schedule": 60.0,
         },
         "checks-dispatch-ssl-due": {
             "task": "checks.dispatch_ssl_due",

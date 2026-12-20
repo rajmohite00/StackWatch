@@ -55,6 +55,7 @@ from app.modules.organizations.router import router as organizations_router
 from app.modules.projects.router import router as projects_router
 from app.modules.reports.router import router as reports_router
 from app.modules.suggestions.router import router as suggestions_router
+from app.modules.user_flows.router import router as user_flows_router
 from app.modules.users.router import router as users_router
 
 logger = structlog.get_logger(__name__)
@@ -261,6 +262,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(deployments_router, prefix="/api/v1")
     app.include_router(error_events_router, prefix="/api/v1")
     app.include_router(comparisons_router, prefix="/api/v1")
+    app.include_router(user_flows_router, prefix="/api/v1")
     if cfg.app_env == "test":
         app.include_router(test_support_router, prefix="/api/v1")
 

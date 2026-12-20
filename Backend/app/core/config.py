@@ -94,6 +94,16 @@ class Settings(BaseSettings):
     check_worker_region: str = "us-east"
     rate_limit_enabled: bool = True
 
+    # User Flow Monitoring (Playwright)
+    flow_runner_mode: Literal["local", "github_actions"] = "local"
+    flow_browser_enabled: bool = True
+    flow_github_repo: str = ""
+    flow_github_workflow: str = "run-flow.yml"
+    flow_github_token: SecretStr = SecretStr("")
+    flow_runner_callback_secret: SecretStr = SecretStr("")
+    limit_flows_per_org: int = 20
+    limit_steps_per_flow: int = 25
+
     # Default organization limits (PRD §6)
     limit_orgs_per_user: int = 10
     limit_members_per_org: int = 25
