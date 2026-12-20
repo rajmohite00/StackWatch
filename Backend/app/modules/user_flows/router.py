@@ -111,6 +111,30 @@ def discover_project_flows(
     return flow_discovery.discover_flows_for_url(payload.url)
 
 
+@router.get("/flows/runner-status")
+def get_runner_status(
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Safe diagnostic endpoint showing active runner mode (never exposes secrets)."""
+    import os
+
+    from app.core.config import get_settings
+    from app.modules.user_flows.browser import is_playwright_available
+
+    _ = user
+    cfg = get_settings()
+    return {
+        "effective_runner_mode": flow_service._effective_runner_mode(),
+        "configured_runner_mode": cfg.flow_runner_mode,
+        "env_flow_runner_mode_present": "FLOW_RUNNER_MODE" in os.environ,
+        "browser_enabled": cfg.flow_browser_enabled,
+        "github_repo_configured": bool(cfg.flow_github_repo.strip()),
+        "github_token_configured": bool(cfg.flow_github_token.get_secret_value().strip()),
+        "github_workflow": cfg.flow_github_workflow,
+        "playwright_available": is_playwright_available(),
+    }
+
+
 @router.get("/flows/{flow_id}", response_model=UserFlowDetailRead)
 def get_flow(
     ctx: UserFlowContext = Depends(_load_flow_for_user(MembershipRole.VIEWER)),
