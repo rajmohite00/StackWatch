@@ -258,14 +258,36 @@ def analyze_html_for_flows(base_url: str, html: str) -> FlowDiscoveryResponse:
 
 
 def discover_flows_for_url(raw_url: str) -> FlowDiscoveryResponse:
-    """Safely fetch a public URL (SSRF-guarded GET) and return candidate flow suggestions."""
+    """Safely fetch a public URL (SSRF-guarded GET with safe redirects) and suggest flows."""
+    from app.core.errors import BadRequestError
+
     settings = get_settings()
     allow_private = settings.check_allow_private_targets
-    validated = validate_url(raw_url, allow_private=allow_private)
-    resolved = resolve_and_check(validated.url, allow_private=allow_private, dns_timeout_s=3.0)
+    current_url = raw_url.strip()
+    html = ""
 
-    with safe_target_client(resolved, timeout_ms=10_000, follow_redirects=True) as client:
-        resp: Any = client.get(validated.url)
-        html = resp.text[:_MAX_BYTES]
+    try:
+        for _hop in range(4):
+            validated = validate_url(current_url, allow_private=allow_private)
+            resolved = resolve_and_check(
+                validated.url, allow_private=allow_private, dns_timeout_s=3.0
+            )
+            with safe_target_client(resolved, timeout_s=10.0) as client:
+                resp: Any = client.get(validated.url)
+                if resp.status_code in (301, 302, 303, 307, 308):
+                    location = resp.headers.get("location")
+                    if not location:
+                        break
+                    current_url = urljoin(validated.url, location)
+                    continue
+                html = (resp.text or "")[:_MAX_BYTES]
+                break
+    except (BadRequestError, ValueError):
+        raise
+    except Exception as exc:
+        raise BadRequestError(
+            code="discovery_fetch_failed",
+            message=redact_text(f"Could not fetch website for scanning: {exc}"),
+        ) from exc
 
-    return analyze_html_for_flows(redact_text(validated.url), html)
+    return analyze_html_for_flows(redact_text(current_url), html)
