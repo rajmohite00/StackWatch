@@ -57,7 +57,7 @@ export default function IncidentsPage() {
         description="Track outages, latency regressions, and SSL certificate alerts."
       />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         <select
           aria-label="Filter by status"
           value={statusFilter}
@@ -65,7 +65,7 @@ export default function IncidentsPage() {
             setCursor(null);
             setStatusFilter(e.target.value as IncidentStatus | "");
           }}
-          className="h-9 rounded-md border border-border-strong bg-surface px-3 text-sm text-text"
+          className="h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text sm:w-auto"
         >
           <option value="">All statuses</option>
           <option value="open">Open</option>
@@ -80,7 +80,7 @@ export default function IncidentsPage() {
             setCursor(null);
             setSeverityFilter(e.target.value as IncidentSeverity | "");
           }}
-          className="h-9 rounded-md border border-border-strong bg-surface px-3 text-sm text-text"
+          className="h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text sm:w-auto"
         >
           <option value="">All severities</option>
           <option value="critical">Critical</option>
@@ -95,7 +95,7 @@ export default function IncidentsPage() {
             setCursor(null);
             setProjectFilter(e.target.value);
           }}
-          className="h-9 rounded-md border border-border-strong bg-surface px-3 text-sm text-text"
+          className="h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text sm:w-auto"
         >
           <option value="">All projects</option>
           {(projectsQuery.data ?? []).map((proj) => (
@@ -110,7 +110,52 @@ export default function IncidentsPage() {
         <ErrorState error={incidentsQuery.error} onRetry={() => void incidentsQuery.refetch()} />
       ) : (
         <>
-          <DataTable
+          {/* Mobile card layout (avoids horizontal table scrolling on phones) */}
+          <div className="space-y-2.5 md:hidden">
+            {incidentsQuery.isLoading ? (
+              <div className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+                Loading incidents…
+              </div>
+            ) : incidents.length === 0 ? (
+              <EmptyState
+                icon={CheckCircle2}
+                title="No incidents"
+                description="No incidents. All monitors are healthy."
+              />
+            ) : (
+              incidents.map((row) => (
+                <Link
+                  key={row.id}
+                  href={`/o/${orgSlug}/incidents/${row.id}`}
+                  className="block space-y-2 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-raised/60"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <SeverityBadge severity={row.severity} />
+                    <IncidentStatusBadge status={row.status} />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="break-words text-sm font-medium text-text">{row.title}</p>
+                    {row.summary && (
+                      <p className="line-clamp-2 break-words text-xs text-muted">{row.summary}</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted">
+                    <span className="truncate">
+                      {row.project_name ?? row.project_id}
+                      {row.monitor_name ? ` · ${row.monitor_name}` : ""}
+                    </span>
+                    <span className="shrink-0">
+                      <RelativeTime value={row.opened_at} />
+                    </span>
+                  </div>
+                </Link>
+              ))
+            )}
+          </div>
+
+          {/* Desktop table layout (unchanged) */}
+          <div className="hidden md:block">
+            <DataTable
             loading={incidentsQuery.isLoading}
             rows={incidents}
             rowKey={(row) => row.id}
@@ -176,7 +221,8 @@ export default function IncidentsPage() {
                 description="No incidents. All monitors are healthy."
               />
             }
-          />
+            />
+          </div>
 
           {nextCursor && (
             <div className="flex justify-end">

@@ -71,9 +71,9 @@ export function IncidentHeader({
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-surface p-5">
+    <div className="min-w-0 space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <SeverityBadge severity={incident.severity} />
             <IncidentStatusBadge status={incident.status} />
@@ -81,13 +81,15 @@ export function IncidentHeader({
               {TYPE_LABELS[incident.type] ?? incident.type}
             </Badge>
           </div>
-          <h1 className="text-xl font-medium tracking-[-0.01em] text-text">{incident.title}</h1>
+          <h1 className="break-words text-lg font-medium leading-snug tracking-[-0.01em] text-text sm:text-xl">
+            {incident.title}
+          </h1>
           {incident.summary && (
-            <p className="max-w-3xl text-sm text-muted">{incident.summary}</p>
+            <p className="max-w-3xl break-words text-sm text-muted">{incident.summary}</p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           {hasReport && (
             <>
               <Button

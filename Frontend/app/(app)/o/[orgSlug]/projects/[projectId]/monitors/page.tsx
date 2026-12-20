@@ -77,7 +77,97 @@ export default function MonitorsListPage() {
         )}
       </div>
 
-      <DataTable
+      {/* Mobile card layout */}
+      <div className="space-y-2.5 md:hidden">
+        {monitorsQuery.isLoading ? (
+          <div className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+            Loading monitors…
+          </div>
+        ) : (monitorsQuery.data ?? []).length === 0 ? (
+          <EmptyState
+            icon={Activity}
+            title="No monitors configured"
+            description="Create an HTTP or API monitor to start checking this project automatically."
+            action={
+              canManage ? (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+                    Scan &amp; add multiple
+                  </Button>
+                  <Button asChild size="sm">
+                    <Link href={`/o/${params.orgSlug}/projects/${params.projectId}/monitors/new`}>
+                      Add monitor
+                    </Link>
+                  </Button>
+                </div>
+              ) : undefined
+            }
+          />
+        ) : (
+          (monitorsQuery.data ?? []).map((row) => (
+            <div
+              key={row.id}
+              className="space-y-2.5 rounded-xl border border-border bg-surface p-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <Link
+                  href={`/o/${params.orgSlug}/projects/${params.projectId}/monitors/${row.id}`}
+                  className="min-w-0 break-words text-sm font-medium text-text hover:text-accent hover:underline"
+                >
+                  {row.name}
+                </Link>
+                <StatusBadge
+                  status={
+                    row.status === "paused"
+                      ? "paused"
+                      : ((row.current_state as MonitorStatusValue) || "unknown")
+                  }
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                <Badge variant="secondary">
+                  {row.type.toUpperCase()} · {row.method}
+                </Badge>
+                <span>{formatDurationSeconds(row.interval_seconds)}</span>
+                <span>
+                  {row.last_checked_at ? (
+                    <RelativeTime value={row.last_checked_at} />
+                  ) : (
+                    "Pending"
+                  )}
+                </span>
+              </div>
+              {canManage && (
+                <div className="border-t border-border pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => void togglePause(row)}
+                  >
+                    {row.status === "paused" ? (
+                      <>
+                        <Play className="h-3.5 w-3.5" />
+                        <span>Resume</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="h-3.5 w-3.5" />
+                        <span>Pause</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop table layout (unchanged) */}
+      <div className="hidden md:block">
+        <DataTable
         loading={monitorsQuery.isLoading}
         rows={monitorsQuery.data ?? []}
         rowKey={(row) => row.id}
@@ -183,7 +273,8 @@ export default function MonitorsListPage() {
             }
           />
         }
-      />
+        />
+      </div>
 
       <BulkMonitorDialog
         projectId={params.projectId}

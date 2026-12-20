@@ -39,8 +39,8 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="sw-fade-in min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
-      <div className="overflow-x-auto">
+    <div className="sw-fade-in w-full max-w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
+      <div className="w-full overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="border-border bg-surface-raised/60 hover:bg-surface-raised/60">

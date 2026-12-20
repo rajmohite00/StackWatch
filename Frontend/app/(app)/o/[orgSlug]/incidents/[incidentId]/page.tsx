@@ -160,7 +160,7 @@ export default function IncidentDetailPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <Card>
             <CardHeader>
               <CardTitle>Timeline</CardTitle>
@@ -237,7 +237,7 @@ export default function IncidentDetailPage() {
           </Card>
         </div>
 
-        <div className="space-y-6 lg:col-span-5">
+        <div className="min-w-0 space-y-6 lg:col-span-5">
           <AnalysisPanel
             orgSlug={params.orgSlug}
             projectId={incident.project_id}
@@ -265,7 +265,7 @@ export default function IncidentDetailPage() {
                   {(suggestionsQuery.data ?? []).map((sug) => (
                     <li
                       key={sug.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-xs"
+                      className="flex flex-col items-start justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-xs sm:flex-row sm:items-center"
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
