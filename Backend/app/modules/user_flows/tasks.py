@@ -43,6 +43,7 @@ def dispatch_due_flows(db: Session, *, max_per_tick: int = _MAX_DISPATCH_PER_TIC
     if not settings.flow_browser_enabled:
         return 0
 
+    flow_service.expire_stale_executions(db)
     now = utcnow()
     due_flows = list(
         db.scalars(

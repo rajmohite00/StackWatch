@@ -60,6 +60,32 @@ logger = structlog.get_logger(__name__)
 
 _ACTIVE_RUN_STATUSES = (FlowRunStatus.QUEUED, FlowRunStatus.RUNNING)
 _RUNNER_TOKEN_TTL_SECONDS = 900  # 15 minutes
+_STALE_EXECUTION_MINUTES = 5
+
+
+def expire_stale_executions(db: Session, *, flow_id: UUID | None = None) -> int:
+    """Mark stuck queued/running executions older than 5 min as ERROR so flows never deadlock."""
+    cutoff = utcnow() - timedelta(minutes=_STALE_EXECUTION_MINUTES)
+    stmt = select(UserFlowExecution).where(
+        UserFlowExecution.status.in_(_ACTIVE_RUN_STATUSES),
+        UserFlowExecution.created_at < cutoff,
+    )
+    if flow_id is not None:
+        stmt = stmt.where(UserFlowExecution.flow_id == flow_id)
+    stale_rows = list(db.scalars(stmt).all())
+    now = utcnow()
+    for execution in stale_rows:
+        execution.status = FlowRunStatus.ERROR
+        execution.error_message = (
+            "Execution timed out waiting for the browser runner (no callback received within 5 minutes)."
+        )
+        execution.current_step_order = None
+        execution.current_step_name = None
+        execution.finished_at = now
+        logger.warning("user_flow.execution_expired_stale", execution_id=str(execution.id))
+    if stale_rows:
+        db.flush()
+    return len(stale_rows)
 
 
 def _encrypt_secrets_dict(secrets: dict[str, str]) -> bytes:
@@ -452,6 +478,9 @@ def queue_flow_execution(
             message="User flow browser execution is currently disabled on this instance.",
         )
 
+    # Clear any stuck runs older than 5 minutes so the flow can never deadlock.
+    expire_stale_executions(db, flow_id=flow.id)
+
     # Prevent overlapping runs of the same flow.
     existing_active = db.scalar(
         select(UserFlowExecution.id).where(
@@ -559,6 +588,12 @@ def _dispatch_github_actions_runner(execution_id: UUID) -> None:
             "runner_token": runner_token,
         },
     }
+    logger.info(
+        "user_flow.github_dispatch_started",
+        execution_id=str(execution_id),
+        repo=repo,
+        workflow=workflow,
+    )
     try:
         resp = httpx.post(
             url,
@@ -570,10 +605,16 @@ def _dispatch_github_actions_runner(execution_id: UUID) -> None:
             },
             timeout=10.0,
         )
+        logger.info(
+            "user_flow.github_dispatch_response",
+            execution_id=str(execution_id),
+            status_code=resp.status_code,
+        )
         if resp.status_code not in (200, 201, 204):
+            detail = redact_text((resp.text or "")[:200])
             _mark_execution_error(
                 execution_id,
-                f"Failed to dispatch GitHub Actions runner (HTTP {resp.status_code}).",
+                f"Failed to dispatch GitHub Actions runner (HTTP {resp.status_code}): {detail}",
             )
     except Exception as exc:
         _mark_execution_error(
