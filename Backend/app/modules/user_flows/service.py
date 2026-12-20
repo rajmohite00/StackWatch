@@ -892,19 +892,48 @@ def apply_runner_progress(
                     flow.next_run_at = now + timedelta(seconds=flow.interval_seconds)
 
                 if payload.run_status in (FlowRunStatus.FAILED, FlowRunStatus.ERROR):
-                    analysis = flow_ai.analyze_flow_failure(
-                        flow_name=flow.name,
-                        base_url=flow.base_url,
-                        failed_step_name=execution.failed_step_name,
-                        failed_step_order=execution.failed_step_order,
-                        error_message=execution.error_message,
-                        diagnostics=execution.diagnostics,
-                    )
-                    if analysis is not None:
-                        execution.ai_analysis = analysis
-                    flow_alerts.send_flow_failure_alerts(db, flow=flow, execution=execution)
+                    exec_id = execution.id
+                    after_commit(db, lambda: _run_post_failure_hooks(exec_id))
 
     db.flush()
+
+
+def _run_post_failure_hooks(execution_id: UUID) -> None:
+    """Run AI failure analysis and email alerts asynchronously after final status commits."""
+    import threading
+
+    def _worker() -> None:
+        try:
+            with session_scope() as db:
+                execution = db.get(UserFlowExecution, execution_id)
+                if execution is None:
+                    return
+                flow = db.get(UserFlow, execution.flow_id)
+                if flow is None:
+                    return
+                analysis = flow_ai.analyze_flow_failure(
+                    flow_name=flow.name,
+                    base_url=flow.base_url,
+                    failed_step_name=execution.failed_step_name,
+                    failed_step_order=execution.failed_step_order,
+                    error_message=execution.error_message,
+                    diagnostics=execution.diagnostics,
+                )
+                if analysis is not None:
+                    execution.ai_analysis = analysis
+                flow_alerts.send_flow_failure_alerts(db, flow=flow, execution=execution)
+        except Exception as exc:
+            logger.warning(
+                "user_flow.post_failure_hooks_failed",
+                execution_id=str(execution_id),
+                error=redact_text(str(exc)),
+            )
+
+    threading.Thread(
+        target=_worker,
+        name=f"sw-flow-hooks-{str(execution_id)[:8]}",
+        daemon=True,
+    ).start()
 
 
 def list_executions_for_flow(
